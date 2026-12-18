@@ -36,8 +36,9 @@ export default {
       const key = `daily:${mode === 'expert' ? 'x:' : ''}${day}`;
       const saved = daily ? store.get(key, { rows: [], done: false, won: false }) : { rows: [], done: false, won: false };
       let rows = saved.rows, current = [], hints = 0;
-      const board = h('div', { style: { display: 'grid', gap: '6px', width: `min(92vw,${LEN === 5 ? 400 : 360}px)` } });
-      const palette = h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(6,1fr)', gap: '8px', width: 'min(92vw,360px)' } });
+      // La grille rétrécit sur les écrans bas (portable, téléphone) pour que la palette et « Valider » restent visibles
+      const board = h('div', { style: { display: 'grid', gap: '6px', width: `min(92vw, ${LEN === 5 ? 400 : 360}px, max(170px, calc(((100dvh - ${330 + 6 * (TRIES - 1)}px) / ${TRIES} - 6px) * ${LEN} + 60px)))` } });
+      const palette = h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(6,1fr)', gap: '8px', width: 'min(92vw,360px,max(240px,44vh))' } });
       const actions = h('div.btn-row', { style: { flexWrap: 'wrap', justifyContent: 'center' } });
       const status = h('p.muted', { style: { minHeight: '1.4em', textAlign: 'center' } });
       const title = daily ? `${C.label.toUpperCase()} #${num}${archive ? ' · archive' : ''}` : 'ENTRAÎNEMENT · code au hasard';

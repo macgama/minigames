@@ -42,9 +42,9 @@ export default {
       const ok = h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => res(+s) }, 'Valider');
       scene.replaceChildren(
         who ? h('div.faint', `${who.emoji} ${who.name}`) : '',
-        h('div', { style: { fontSize: '72px' }, class: 'anim-pop' }, item[0]), h('div.big-msg', { style: { fontSize: 'clamp(20px,5vw,30px)', maxWidth: '520px' } }, item[1]),
+        h('div', { style: { fontSize: 'clamp(36px,8vh,72px)' }, class: 'anim-pop' }, item[0]), h('div.big-msg', { style: { fontSize: 'clamp(20px,5vw,30px)', maxWidth: '520px' } }, item[1]),
         disp,
-        h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '8px', width: 'min(80vw,300px)' } }, ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '⌫'].map((k) => h('button.btn', { style: { minHeight: '54px', fontSize: '22px', fontWeight: 800 }, onclick: () => key(k) }, k))),
+        h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '8px', width: 'min(80vw,300px)' } }, ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '⌫'].map((k) => h('button.btn', { style: { minHeight: 'clamp(38px,6.5vh,54px)', fontSize: '22px', fontWeight: 800 }, onclick: () => key(k) }, k))),
         h('div', { style: { width: 'min(80vw,300px)' } }, ok));
       paint();
       keyFn = (e) => { if (/^[0-9]$/.test(e.key)) key(e.key); if (e.key === ',' || e.key === '.') key(','); if (e.key === 'Backspace') key('⌫'); if (e.key === 'Enter' && +s > 0) res(+s); };

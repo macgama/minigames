@@ -13,7 +13,7 @@ export default {
     const durs = Array.from({ length: ROUNDS }, (_, i) => +R.float(1.5 + i * 0.5, 4 + i).toFixed(1));
     let round = 0, total = 0, streak = 0, bestStreak = 0, exact = false;
     const hist = [];
-    const orb = h('div', { style: { width: 'min(46vw,220px)', aspectRatio: '1', borderRadius: '50%', background: 'radial-gradient(circle at 35% 30%,#fff3,#ff9f4322 60%,transparent)', border: '2px solid rgba(255,255,255,.12)', display: 'grid', placeItems: 'center', fontSize: '64px', transition: 'transform .1s, box-shadow .1s' } }, '⏳');
+    const orb = h('div', { style: { width: 'min(46vw,220px,26vh)', aspectRatio: '1', borderRadius: '50%', background: 'radial-gradient(circle at 35% 30%,#fff3,#ff9f4322 60%,transparent)', border: '2px solid rgba(255,255,255,.12)', display: 'grid', placeItems: 'center', fontSize: '64px', transition: 'transform .1s, box-shadow .1s' } }, '⏳');
     const title = h('div.big-msg', { style: { fontSize: 'clamp(22px,5vw,32px)' } });
     const sub = h('p.muted', { style: { minHeight: '1.4em' } });
     const zone = h('div', { style: { display: 'grid', gap: '12px', justifyItems: 'center', width: 'min(92vw,420px)' } });

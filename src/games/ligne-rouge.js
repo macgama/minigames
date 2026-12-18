@@ -7,6 +7,7 @@ const COLORS = ['#4cc9f0', '#ff3d5a', '#3ddc97', '#ffc857'];
 const NAMES = ['Toi', 'Rouge', 'Vert', 'Jaune'];
 const ROUNDS = 3, PTS = [3, 2, 1, 0];
 
+import { padName, kbd, keyHint } from '../core/keys.js';
 export default {
   async start(ctx) {
     const duo = ctx.mode === 'duo';
@@ -43,10 +44,14 @@ export default {
       });
       ctx.on(window, 'pointerup', () => { if (down && !moved && state) { const now = performance.now(); if (now - lastTap < 300) boost(state.bikes[0]); lastTap = now; } down = false; });
     } else {
-      const pad = (i, top) => h('div', { style: { position: 'absolute', left: 0, right: 0, [top ? 'top' : 'bottom']: '10px', display: 'flex', justifyContent: 'space-between', padding: '0 10px', transform: top ? 'rotate(180deg)' : '', zIndex: 3, pointerEvents: 'none' } },
+      const pad = (i, top) => h('div', { style: { position: 'absolute', left: 0, right: 0, [top ? 'top' : 'bottom']: '10px', display: 'flex', justifyContent: 'space-between', padding: '0 10px', transform: top ? 'rotate(180deg)' : '', zIndex: 3, pointerEvents: 'none' }, class: 'touch-pad' },
         ...[['↺', -1], ['⚡', 0], ['↻', 1]].map(([s, v]) => h('button.btn', { style: { width: '68px', height: '68px', fontSize: '26px', borderColor: COLORS[i], color: COLORS[i], background: 'rgba(0,0,0,.45)', pointerEvents: 'auto' }, onpointerdown: (e) => { e.preventDefault(); const b = state?.bikes[i]; v ? rel(b, v) : boost(b); } }, s)));
       ctx.stage.append(pad(0, false), pad(1, true));
     }
+    const hint = duo
+      ? keyHint(h('span', '🔵 Joueur 1 : ', padName(0), ' + ', kbd('Space'), ' turbo'), h('span', '🔴 Joueur 2 : ', padName(1), ' + ', kbd('Enter'), ' turbo'))
+      : keyHint(h('span', 'Diriger : ', padName(1), ' ou ', padName(0), ' · turbo : ', kbd('Space')));
+    hint.classList.add('floating'); ctx.stage.append(hint);
 
     for (let r = 0; r < ROUNDS && ctx.alive; r++) {
       const ranking = await round(r);

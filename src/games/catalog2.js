@@ -119,7 +119,7 @@ export const NEW_GAMES = [
   { id: 'air-hockey', num: 37, title: 'Air Hockey', emoji: '🏒', c1: '#4cc9f0', c2: '#ff3d77', cat: ['solo', 'duel'], players: '1–2', duration: '2 min',
     tagline: 'Face à face sur le même écran. Premier à 7 buts.',
     rules: ['Déplace ton poussoir avec le doigt (ou la souris) dans ta moitié de table.', 'Frappe le palet dans le but adverse. Premier à 7.', 'Contre l’ordi : 3 niveaux, du débutant au mur.'],
-    modes: [{ id: 'duo', label: '2 joueurs', desc: 'Un téléphone posé à plat entre vous deux.' }, { id: 'facile', label: 'Ordi facile' }, { id: 'normal', label: 'Ordi normal' }, { id: 'expert', label: 'Ordi expert' }],
+    modes: [{ id: 'duo', label: '2 joueurs', desc: 'Un téléphone posé à plat entre vous deux, ou un ordinateur : ZQSD (WASD) contre les flèches.' }, { id: 'facile', label: 'Ordi facile' }, { id: 'normal', label: 'Ordi normal' }, { id: 'expert', label: 'Ordi expert' }],
     medals: { default: [1, 3, 5, 7], normal: [1, 3, 5, 7], expert: [1, 3, 5, 7] }, fmt: (v) => `+${v}`, fmtGap: (v) => `${v} but${v > 1 ? 's' : ''} d’écart`,
     feats: { blanchi: F('🧱', 'Le mur', 'Gagne 7 à 0'), expert: F('🏆', 'Champion de bar', 'Bats l’ordi expert'), canon: F('💥', 'Boulet de canon', 'Un tir ultra rapide qui marque') },
     load: () => import('./air-hockey.js') },
