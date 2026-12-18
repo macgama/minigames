@@ -1,5 +1,5 @@
 /**
- * État des offres (prototype : aucun paiement réel, tout est simulé en local).
+ * État des offres. SALES_OPEN = false : offres « bientôt disponibles », tout est offert (Premium et Mode Fête).
  * - Abo Premium : salons privés, stats, défis exclusifs et archives, jeux hors ligne, Mode Fête inclus.
  * - Pass Soirée : achat unique, débloque le Mode Fête multi-écrans pendant 24 h pour l'hôte (invités gratuits).
  */
@@ -11,7 +11,9 @@ export const OFFERS = {
   pass: { name: 'Pass Soirée', price: 'CHF 4.90', duration: '24 h',
     perks: ['Mode Fête multi-écrans débloqué 24 h', 'Jusqu’à 8 manettes (les téléphones des invités)', 'Invités : rien à payer, rien à installer', 'Paiement unique, sans abonnement'] },
 };
-export const isPremium = () => !!store.get('premium')?.active;
+/** Tant que le vrai paiement n'est pas branché, les offres sont « bientôt disponibles » et tout est offert à tous. */
+export const SALES_OPEN = false;
+export const isPremium = () => !SALES_OPEN || !!store.get('premium')?.active;
 export const passUntil = () => store.get('pass')?.until || 0;
 export const hasPass = () => passUntil() > Date.now();
 export const canParty = () => isPremium() || hasPass();

@@ -1,0 +1,155 @@
+/**
+ * Compte ManiGames : un seul compte pour tous les jeux ManiGames (Pixel Sports, LightHouse, Minigames…).
+ *
+ * - Sans compte : tout reste dans ce navigateur, comme avant.
+ * - Connecté (ici ou dans un autre jeu *.manigames.online) : la progression de Minigames (XP, records, médailles,
+ *   succès, séries, quêtes) est aussi gardée en ligne et se retrouve sur tous les appareils.
+ *
+ * Le module partagé https://manigames.online/compte/compte.js gère la connexion, la fenêtre du compte et l'envoi.
+ * Ici on ne fait que le brancher sur le stockage local de Minigames (clés « mg:… »).
+ */
+import { onStoreChange, STORE_PREFIX } from './store.js';
+import { GAMES, byId } from '../games/index.js';
+
+const SCRIPT = 'https://manigames.online/compte/compte.js';
+const GAME = 'minigames';
+const K_SAVE = 'manigames.save.' + GAME; // sauvegarde lue par compte.js
+// Réglages propres à l'appareil, jamais envoyés : son, joueurs de la soirée, filtre, offres de démo.
+const DEVICE_ONLY = /^(muted|playerCount|players|cat|premium|pass)$/;
+
+const listeners = new Set();
+/** fn() à chaque changement du compte (connexion, déconnexion, synchro). */
+export const onAccountChange = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
+const MG = () => window.ManiGames || null;
+export const account = () => MG()?.account || null;
+export const accountStatus = () => MG()?.status || '';
+export const accountReady = () => !!MG();
+export function openAccount() { MG()?.open(); }
+
+/* ---------- Instantané du stockage local ---------- */
+function snapshot() {
+  const out = {};
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith(STORE_PREFIX)) continue;
+      const key = k.slice(STORE_PREFIX.length);
+      if (DEVICE_ONLY.test(key)) continue;
+      try { out[key] = JSON.parse(localStorage.getItem(k)); } catch { /* ignore */ }
+    }
+  } catch { /* stockage indisponible */ }
+  return out;
+}
+function apply(data) {
+  if (!data || typeof data !== 'object') return;
+  for (const [key, v] of Object.entries(data)) {
+    if (DEVICE_ONLY.test(key) || v === undefined) continue;
+    try { localStorage.setItem(STORE_PREFIX + key, JSON.stringify(v)); } catch { /* ignore */ }
+  }
+}
+
+/* ---------- Fusion appareil + compte (rien ne se perd) ---------- */
+const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
+const union = (a = [], b = []) => [...new Set([...a, ...b])];
+function better(key, a, b) {
+  const low = a.low || b.low || !!byId(key.slice(5).split(':')[0])?.lowerIsBetter;
+  if (typeof a.score !== 'number') return b;
+  if (typeof b.score !== 'number') return a;
+  return (low ? b.score < a.score : b.score > a.score) ? b : a;
+}
+function mergeKey(key, a, b) {
+  if (a === undefined) return b;
+  if (b === undefined) return a;
+  if (typeof a === 'number' && typeof b === 'number') return Math.max(a, b); // plays:, medal:
+  if (!isObj(a) || !isObj(b)) return a;
+  if (key === 'profile') {
+    const [hi, lo] = (b.xp || 0) > (a.xp || 0) ? [b, a] : [a, b];
+    return { ...lo, ...hi, name: hi.name || lo.name || '', created: Math.min(a.created || Infinity, b.created || Infinity) || Date.now() };
+  }
+  if (key.startsWith('best:')) return better(key, a, b);
+  if (key === 'totals') return { games: Math.max(a.games || 0, b.games || 0), multi: Math.max(a.multi || 0, b.multi || 0), played: union(a.played, b.played) };
+  if (key === 'ach') { const o = { ...b, ...a }; for (const k in b) if (a[k]) o[k] = Math.min(a[k], b[k]); return o; }
+  if (key === 'featdefs') return { ...b, ...a };
+  if (key === 'gravite:prog') {
+    const o = { ...b, ...a };
+    for (const k in b) if (a[k]) o[k] = { stars: Math.max(a[k].stars || 0, b[k].stars || 0), time: Math.min(a[k].time ?? Infinity, b[k].time ?? Infinity) };
+    return o;
+  }
+  if (key.startsWith('ghost:')) return (b.time ?? Infinity) < (a.time ?? Infinity) ? b : a;
+  if (key === 'quests') {
+    if (a.day !== b.day) return String(b.day) > String(a.day) ? b : a;
+    const list = (a.list || []).map((it, i) => { const o = b.list?.[i]; return o && o.t === it.t ? { ...it, p: Math.max(it.p || 0, o.p || 0), done: !!(it.done || o.done) } : it; });
+    return { ...a, list, seen: union(a.seen, b.seen) };
+  }
+  if ('last' in a && 'n' in a) { // séries de jours (streak, dailyStreak…)
+    const [hi, lo] = String(b.last || '') > String(a.last || '') ? [b, a] : [a, b];
+    return { ...hi, best: Math.max(hi.best || 0, lo.best || 0, hi.n || 0, lo.n || 0) };
+  }
+  return a;
+}
+export function mergeSaves(device, cloud) {
+  const out = {};
+  for (const key of union(Object.keys(device || {}), Object.keys(cloud || {}))) out[key] = mergeKey(key, device?.[key], cloud?.[key]);
+  return out;
+}
+
+/* ---------- Résumé affiché sur la page « Mon compte » de manigames.online ---------- */
+function summary(d) {
+  const t = d.totals || {}; const ach = Object.keys(d.ach || {}).length;
+  let gold = 0; for (const k in d) if (k.startsWith('medal:') && d[k] >= 3) gold++;
+  const xp = d.profile?.xp || 0;
+  let lvl = 1; while (xp >= Math.round(80 * Math.pow(lvl, 1.45))) lvl++;
+  const s = {
+    'Niveau': lvl,
+    'Parties jouées': t.games || 0,
+    'Jeux essayés': `${(t.played || []).length} / ${GAMES.length}`,
+    'Médailles d’or': gold,
+    'Succès': ach,
+  };
+  if (d.streak?.best) s['Record de série'] = `${d.streak.best} j`;
+  return s;
+}
+
+/* ---------- Branchement ---------- */
+export function setupAccount(rerender) {
+  if (typeof window === 'undefined' || window.__mgCompte) return;
+  window.__mgCompte = true;
+  window.ManiGamesMerge = mergeSaves;
+
+  // La sauvegarde de l'appareil doit exister avant que compte.js la lise (première visite depuis l'ajout du compte).
+  try {
+    const snap = snapshot();
+    const cur = JSON.parse(localStorage.getItem(K_SAVE) || 'null');
+    if (Object.keys(snap).length && (!cur || JSON.stringify(cur.data) !== JSON.stringify(snap))) localStorage.setItem(K_SAVE, JSON.stringify({ data: snap, savedAt: Date.now() }));
+  } catch { /* ignore */ }
+
+  let timer = 0; let lastRev = 0; let lastAcc = '';
+  const push = () => {
+    const mg = MG(); if (!mg) return;
+    const d = snapshot();
+    mg.save(d);
+    if (mg.account) mg.stats(summary(d));
+  };
+  onStoreChange((key) => { if (DEVICE_ONLY.test(key)) return; clearTimeout(timer); timer = setTimeout(push, 600); });
+
+  const s = document.createElement('script');
+  s.src = SCRIPT; s.defer = true;
+  s.dataset.game = GAME; s.dataset.lang = 'fr'; s.dataset.button = 'none';
+  s.onload = () => {
+    const mg = MG(); if (!mg) return;
+    lastRev = mg.rev;
+    const inGame = () => /^#\/?(jeu|manette)\b/.test(location.hash);
+    mg.onchange(() => {
+      const acc = mg.account ? mg.account.id + ':' + mg.account.name : '';
+      if (mg.rev !== lastRev) { // données venues du compte (connexion, autre appareil)
+        lastRev = mg.rev;
+        apply(mg.load());
+        if (!inGame()) rerender();
+      } else if (acc !== lastAcc && !inGame()) rerender();
+      lastAcc = acc;
+      listeners.forEach((f) => { try { f(); } catch { /* ignore */ } });
+    });
+    mg.ready.then(() => { if (mg.account) mg.stats(summary(snapshot())); lastAcc = mg.account ? mg.account.id + ':' + mg.account.name : ''; if (!inGame()) rerender(); });
+  };
+  document.head.appendChild(s);
+}

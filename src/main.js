@@ -5,6 +5,7 @@ import { mountGame } from './shell.js';
 import { home, premiumPage, profilePage, setRerender } from './pages.js';
 import { setupPWA, installPrompt } from './pwa.js';
 import { isPremium } from './core/premium.js';
+import { setupAccount } from './core/compte.js';
 
 const root = document.getElementById('app');
 let unmount = null;
@@ -25,3 +26,4 @@ addEventListener('hashchange', route);
 installPrompt.onChange(() => { if (!location.hash.startsWith('#/jeu')) route(); });
 setupPWA(isPremium);
 route();
+setupAccount(() => { if (!/^#\/?(jeu|manette)\b/.test(location.hash)) route(); });
