@@ -1,4 +1,5 @@
 import { h } from '../core/dom.js';
+import { kbd, sideBySide } from '../core/keys.js';
 import { sfx, vibrate } from '../core/sfx.js';
 
 // [question, bonne réponse, 3 fausses]
@@ -31,17 +32,28 @@ const QS = [
 
 export default {
   start(ctx) {
-    const bot = ctx.mode === 'bot', R = ctx.rng, QN = 10;
+    const bot = ctx.mode === 'bot', R = ctx.rng, QN = 10, wide = sideBySide();
     const names = bot ? ['Toi', 'L’ordi'] : ['Bleu', 'Rouge'];
     const pts = [0, 0], jok = [{ f: 1, d: 1, g: 1 }, { f: 1, d: 1, g: 1 }];
     let qi = 0, cur = null, fastOk = false, usedAll = false, botT = null;
     const qs = R.shuffle(QS).slice(0, QN).map(([q, a, ...w]) => ({ q, a, opts: R.shuffle([a, ...w]) }));
     const side = (k) => {
-      const el = h('div', { style: { flex: 1, display: 'flex', flexDirection: 'column', gap: '8px', justifyContent: 'center', alignItems: 'center', padding: '8px', transform: k === 1 ? 'rotate(180deg)' : '', background: k === 0 ? 'linear-gradient(180deg,transparent,rgba(76,201,240,.12))' : 'linear-gradient(180deg,transparent,rgba(255,92,122,.12))' } });
+      const el = h('div', { style: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '8px', justifyContent: 'center', alignItems: 'center', padding: '8px', transform: k === 1 && !wide ? 'rotate(180deg)' : '', background: k === 0 ? 'linear-gradient(180deg,transparent,rgba(76,201,240,.12))' : 'linear-gradient(180deg,transparent,rgba(255,92,122,.12))' } });
       return el;
     };
     const S = [side(0), side(1)];
-    ctx.stage.append(h('div', { style: { position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column-reverse' } }, S[0], h('div', { style: { height: '3px', background: 'var(--brand-grad)' } }), S[1]));
+    ctx.stage.append(h('div', { style: { position: 'absolute', inset: 0, display: 'flex', flexDirection: wide ? 'row' : 'column-reverse' } }, S[0], h('div', { style: { [wide ? 'width' : 'height']: '3px', background: 'var(--brand-grad)' } }), S[1]));
+    // Clavier : chaque joueur a ses touches (réponses 1-4 / 7-0, jokers S D F / J K L)
+    const KEYS = [{ ans: ['Digit1', 'Digit2', 'Digit3', 'Digit4'], jok: ['KeyS', 'KeyD', 'KeyF'] }, { ans: ['Digit7', 'Digit8', 'Digit9', 'Digit0'], jok: ['KeyJ', 'KeyK', 'KeyL'] }];
+    const JK = ['f', 'd', 'g'];
+    ctx.on(window, 'keydown', (e) => {
+      if (e.repeat || !cur) return;
+      for (let k = 0; k < 2; k++) {
+        if (bot && k === 1) continue;
+        const a = KEYS[k].ans.indexOf(e.code); if (a >= 0) { e.preventDefault(); const o = cur.opts[a]; if (o != null && !cur.st[k].cut.includes(o)) answer(k, o); }
+        const j = KEYS[k].jok.indexOf(e.code); if (j >= 0) { e.preventDefault(); joker(k, JK[j]); }
+      }
+    });
     const hud = () => ctx.hud({ score: `🔵 ${pts[0]} – ${pts[1]} 🔴`, q: `❓ ${Math.min(qi + 1, QN)}/${QN}` });
     const paint = (k) => {
       const c = cur, st = c.st[k];
@@ -49,13 +61,13 @@ export default {
       if (bot && k === 1) { S[1].replaceChildren(h('div', { style: { fontSize: '44px' } }, '🤖'), h('div', { style: { fontWeight: 800 } }, c.done ? '' : frozen ? '❄️ Gelé !' : st.wrong ? '❌ Raté' : 'réfléchit…'), h('div.faint', `${pts[1]} pts`)); return; }
       S[k].replaceChildren(
         h('div', { style: { fontWeight: 800, fontSize: 'clamp(15px,4.2vw,19px)', textAlign: 'center', maxWidth: '440px' } }, c.q),
-        h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', width: 'min(94vw,440px)' } }, c.opts.map((o) => {
+        h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', width: wide ? 'min(100%,440px)' : 'min(94vw,440px)' } }, c.opts.map((o, oi) => {
           const hidden = st.cut.includes(o), right = c.done && o === c.a, mine = st.pick === o;
-          return h('button.btn', { style: { minHeight: '46px', fontSize: '14px', fontWeight: 700, padding: '4px 6px', visibility: hidden ? 'hidden' : 'visible', pointerEvents: locked || frozen ? 'none' : '', opacity: frozen ? 0.4 : 1, background: right ? 'var(--ok)' : mine && o !== c.a ? 'var(--bad)' : '' }, onpointerdown: (e) => { e.preventDefault(); answer(k, o); } }, o);
+          return h('button.btn', { style: { minHeight: '46px', fontSize: '14px', fontWeight: 700, padding: '4px 6px', visibility: hidden ? 'hidden' : 'visible', pointerEvents: locked || frozen ? 'none' : '', opacity: frozen ? 0.4 : 1, background: right ? 'var(--ok)' : mine && o !== c.a ? 'var(--bad)' : '' }, onpointerdown: (e) => { e.preventDefault(); answer(k, o); } }, kbd(KEYS[k].ans[oi]), ' ', o);
         })),
         h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center' } },
           h('span', { style: { fontWeight: 900, minWidth: '52px', color: k === 0 ? '#4cc9f0' : '#ff5c7a' } }, `${pts[k]} pts`),
-          ...[['f', '50/50'], ['d', st.double ? '×2 ✓' : '×2'], ['g', '❄️ Gel']].map(([j, l]) => h('button.btn.btn-sm', { disabled: !jok[k][j] || locked || frozen, onpointerdown: (e) => { e.preventDefault(); joker(k, j); } }, l))),
+          ...[['f', '50/50'], ['d', st.double ? '×2 ✓' : '×2'], ['g', '❄️ Gel']].map(([j, l], ji) => h('button.btn.btn-sm', { disabled: !jok[k][j] || locked || frozen, onpointerdown: (e) => { e.preventDefault(); joker(k, j); } }, kbd(KEYS[k].jok[ji]), l))),
         frozen ? h('div', { style: { fontWeight: 900, color: '#4cc9f0' } }, '❄️ Gelé !') : '');
     };
     const paintAll = () => { paint(0); paint(1); };

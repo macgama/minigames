@@ -1,4 +1,5 @@
 import { h } from '../core/dom.js';
+import { ONE, kbd, sideBySide } from '../core/keys.js';
 import { sfx, vibrate, tone } from '../core/sfx.js';
 
 const FAKES = ['PAF', 'PIN', 'PAS', 'BAN', '🌵', 'PFF', 'PANG ?'];
@@ -6,15 +7,16 @@ const FAKES = ['PAF', 'PIN', 'PAS', 'BAN', '🌵', 'PFF', 'PANG ?'];
 export default {
   start(ctx) {
     const mode = ctx.mode || 'duo', bot = mode === 'bot', piege = mode === 'piege', R = ctx.rng;
-    const names = bot ? ['Toi', 'Le shérif'] : ['Joueur bas', 'Joueur haut'];
+    const wide = sideBySide();
+    const names = bot ? ['Toi', 'Le shérif'] : wide ? ['Joueur gauche', 'Joueur droite'] : ['Joueur bas', 'Joueur haut'];
     const wins = [0, 0];
     let state = 'idle', drawAt = 0, best = Infinity, early = 0, roundN = 0, botTimer = null;
-    const half = (k) => h('div', { style: { flex: 1, display: 'grid', placeItems: 'center', position: 'relative', touchAction: 'none', transform: k === 1 ? 'rotate(180deg)' : '', background: k === 1 ? 'linear-gradient(0deg,rgba(255,92,122,.12),transparent)' : 'linear-gradient(180deg,rgba(76,201,240,.12),transparent)' } });
+    const half = (k) => h('div', { style: { flex: 1, display: 'grid', placeItems: 'center', position: 'relative', touchAction: 'none', transform: k === 1 && !wide ? 'rotate(180deg)' : '', background: k === 1 ? 'linear-gradient(0deg,rgba(255,92,122,.12),transparent)' : 'linear-gradient(180deg,rgba(76,201,240,.12),transparent)' } });
     const H = [half(0), half(1)];
     const info = [h('div', { style: { textAlign: 'center' } }), h('div', { style: { textAlign: 'center' } })];
-    H.forEach((el, k) => el.append(info[k]));
+    H.forEach((el, k) => el.append(info[k], (!bot || k === 0) ? h('div.key-hint', { style: { marginTop: '8px' } }, h('span', 'Ta touche : ', kbd(ONE[k][0]), bot ? h('span', ' ou ', kbd('Space')) : '')) : ''));
     const sign = h('div', { style: { position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', fontSize: 'clamp(40px,14vw,84px)', fontWeight: 900, zIndex: 3, pointerEvents: 'none', textShadow: '0 6px 0 rgba(0,0,0,.35)', whiteSpace: 'nowrap' } });
-    const wrap = h('div', { style: { position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column-reverse' } }, H[0], h('div', { style: { height: '4px', background: 'repeating-linear-gradient(90deg,#c8762c 0 12px,transparent 12px 20px)' } }), H[1], sign);
+    const wrap = h('div', { style: { position: 'absolute', inset: 0, display: 'flex', flexDirection: wide ? 'row' : 'column-reverse' } }, H[0], h('div', { style: { [wide ? 'width' : 'height']: '4px', background: wide ? 'repeating-linear-gradient(0deg,#c8762c 0 12px,transparent 12px 20px)' : 'repeating-linear-gradient(90deg,#c8762c 0 12px,transparent 12px 20px)' } }), H[1], sign);
     ctx.stage.append(wrap);
     const paint = (k, big, sub) => info[k].replaceChildren(h('div', { style: { fontSize: '56px' } }, k === 0 ? '🤠' : bot ? '⭐' : '🤠'), h('div', { style: { fontWeight: 900, fontSize: '22px' } }, big), h('div.faint', sub || `${names[k]} · ${wins[k]} manche${wins[k] > 1 ? 's' : ''}`));
     const say = (t, c = '#fff', anim = true) => { sign.textContent = t; sign.style.color = c; if (anim) sign.animate([{ transform: 'translate(-50%,-50%) scale(1.6)' }, { transform: 'translate(-50%,-50%) scale(1)' }], { duration: 220 }); };
@@ -57,7 +59,12 @@ export default {
       round();
     };
     H.forEach((el, k) => el.addEventListener('pointerdown', (e) => { e.preventDefault(); if (bot && k === 1) return; shoot(k); }));
-    ctx.on(window, 'keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); shoot(0); } if (!bot && e.key === 'Enter') shoot(1); });
+    // Clavier : J1 S (ou Espace), J2 L (ou Entrée). Contre le shérif, Entrée tire aussi pour toi.
+    ctx.on(window, 'keydown', (e) => {
+      if (e.repeat) return;
+      const k = ONE[0].includes(e.code) || (bot && ONE[1].includes(e.code)) ? 0 : ONE[1].includes(e.code) ? 1 : -1;
+      if (k >= 0) { e.preventDefault(); shoot(k); }
+    });
     const finish = () => {
       const w = wins[0] > wins[1] ? 0 : 1;
       if (!bot) return ctx.end({ multi: true, win: true, emoji: '🤠', display: `${wins[0]} – ${wins[1]}`, title: `${names[w]} est le plus rapide !`, label: best < Infinity ? `Réaction la plus rapide du bas : ${best} ms` : 'Premier à 3 manches' });
