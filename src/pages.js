@@ -14,6 +14,7 @@ import { account, accountStatus, accountReady, openAccount } from './core/compte
 function topbar() {
   const prem = isPremium();
   return h('header.topbar', h('div.container',
+    h('a.btn.btn-sm.btn-ghost.back-manigames', { href: 'https://manigames.online/', title: 'Retour à manigames.online', 'aria-label': 'Retour à manigames.online', html: icon('back', 18) + '<span class="hide-sm">ManiGames</span>' }),
     h('a.logo', { href: '#/' }, h('span.logo-mark', { html: icon('logo') }), h('span.name', 'Minigames', h('small.by', 'par Manigames'))),
     h('div.spacer'),
     installPrompt.available() && h('button.btn.btn-sm.hide-sm', { onclick: () => installPrompt.prompt(), html: icon('download', 18) + ' Installer' }),
@@ -95,7 +96,7 @@ export function home(root) {
       h('section',
         h('div.section-head', h('h2', 'Aller plus loin'), h('p.muted', SALES_OPEN ? 'Zéro pub, pour toujours. Tous les jeux restent gratuits en ligne.' : 'Zéro pub, pour toujours. Les offres arrivent bientôt : en attendant, tout est offert, Mode Fête et jeu hors ligne compris.')),
         offers()),
-      h('footer.footer', h('p', 'Minigames, une plateforme ManiGames · ', h('a', { href: '#/premium' }, 'Offres'), ' · ', h('a', { href: '#/profil' }, 'Profil')))));
+      h('footer.footer', h('p', 'Minigames, une plateforme ', h('a', { href: 'https://manigames.online/' }, 'ManiGames'), ' · ', h('a', { href: '#/premium' }, 'Offres'), ' · ', h('a', { href: '#/profil' }, 'Profil')))));
   paint();
 }
 
