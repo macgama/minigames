@@ -1,11 +1,19 @@
-# Déploiement manuel vers Infomaniak (SFTP). Lancer depuis l'onglet Actions.
-# Secrets requis : INFOMANIAK_HOST, INFOMANIAK_USER, INFOMANIAK_PASSWORD, INFOMANIAK_PATH (dossier du site).
+# Mise en ligne automatique vers Infomaniak (SFTP) à chaque mise à jour de main.
+# Peut aussi être lancée à la main depuis l'onglet Actions.
+# Secrets requis : INFOMANIAK_HOST, INFOMANIAK_USER, INFOMANIAK_PASSWORD.
+# INFOMANIAK_PATH (facultatif) : dossier du site, par défaut sites/minigames.manigames.online (relatif au dossier personnel).
 name: Deploy (Infomaniak)
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
+concurrency:
+  group: deploy
+  cancel-in-progress: false
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,5 +29,15 @@ jobs:
           PASS: ${{ secrets.INFOMANIAK_PASSWORD }}
           DEST: ${{ secrets.INFOMANIAK_PATH }}
         run: |
+          if [ -z "$HOST" ] || [ -z "$USER" ] || [ -z "$PASS" ]; then
+            echo "::error::Secrets INFOMANIAK_HOST, INFOMANIAK_USER et INFOMANIAK_PASSWORD manquants (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          DEST="${DEST:-sites/minigames.manigames.online}"
           sudo apt-get update -qq && sudo apt-get install -y -qq lftp
-          lftp -u "$USER","$PASS" "sftp://$HOST" -e "set sftp:auto-confirm yes; mirror -R --delete --verbose dist/ $DEST; bye"
+          # Pas de --delete : rien n'est effacé sur le serveur, les fichiers sont seulement ajoutés ou remplacés.
+          lftp -u "$USER","$PASS" "sftp://$HOST" -e "set sftp:auto-confirm yes; set net:timeout 20; set net:max-retries 3; set cmd:fail-exit yes; cd $DEST; mirror -R --verbose dist/ ./; bye"
+      - name: Vérifier le site en ligne
+        run: |
+          sleep 5
+          curl -fsS https://minigames.manigames.online/ | grep -q 'id="app"' && echo "Minigames est en ligne."

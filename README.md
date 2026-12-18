@@ -21,7 +21,11 @@ Node 20+ recommandé.
 1. `npm run build`
 2. Envoyer **le contenu** du dossier `dist/` à la racine du site `minigames.manigames.online` (FTP/SFTP ou gestionnaire de fichiers Infomaniak).
    Le fichier `.htaccess` inclus force le HTTPS et règle le cache (le service worker n’est jamais mis en cache trop longtemps).
-3. Optionnel : le workflow GitHub **Deploy (Infomaniak)** (lancement manuel dans l’onglet *Actions*) fait le build et l’envoi par SFTP. Il faut d’abord ajouter les secrets `INFOMANIAK_HOST`, `INFOMANIAK_USER`, `INFOMANIAK_PASSWORD` et `INFOMANIAK_PATH` dans *Settings → Secrets and variables → Actions*.
+3. Automatique : le workflow GitHub **Deploy (Infomaniak)** fait le build et l’envoi par SFTP à chaque mise à jour de `main` (et peut être relancé à la main dans l’onglet *Actions*). Secrets nécessaires : `INFOMANIAK_HOST`, `INFOMANIAK_USER`, `INFOMANIAK_PASSWORD` (*Settings → Secrets and variables → Actions*) ; `INFOMANIAK_PATH` est facultatif (par défaut `sites/minigames.manigames.online`).
+
+## Compte ManiGames
+
+Le module partagé `https://manigames.online/compte/compte.js` est chargé par `src/core/compte.js` : connexion commune à tous les jeux ManiGames, progression (clés `mg:…` sauf réglages de l’appareil) sauvegardée en ligne et fusionnée sans perte entre appareils, résumé affiché sur https://manigames.online/compte/. Sans compte, tout reste dans le navigateur.
 
 Le routage se fait par `#/…` : aucune règle de réécriture serveur n’est nécessaire.
 
