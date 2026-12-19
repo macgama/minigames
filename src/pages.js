@@ -14,7 +14,7 @@ import { account, accountStatus, accountReady, openAccount } from './core/compte
 function topbar() {
   const prem = isPremium();
   return h('header.topbar', h('div.container',
-    h('a.logo', { href: '#/' }, h('span.logo-mark', { html: icon('logo') }), h('span.name', 'Minigames', h('small.by', 'par Manigames'))),
+    h('a.logo', { href: '#/' }, h('span.logo-mark', { html: icon('logo') }), h('span.name', 'Minigames', h('small.by', h('span.by-studio', 'par Manigames'), h('span.by-ea', 'Accès anticipé')))), h('span.ea.hide-sm', { title: 'Le jeu est jouable et continue d’évoluer : de nouveaux jeux et réglages arrivent régulièrement.' }, 'Accès anticipé'),
     h('div.spacer'),
     installPrompt.available() && h('button.btn.btn-sm.hide-sm', { onclick: () => installPrompt.prompt(), html: icon('download', 18) + ' Installer' }),
     (() => { const p = profile(); const s = streak(); return h('a.btn.btn-sm.btn-ghost', { href: '#/profil', 'aria-label': 'Mon profil' }, h('span', { style: { fontSize: '20px' } }, p.avatar), h('span', `Niv. ${p.lvl}`), s.n > 0 && h('span.hide-sm', `🔥${s.n}`)); })(),

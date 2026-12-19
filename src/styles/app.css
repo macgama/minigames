@@ -17,6 +17,8 @@
 .topbar .spacer { flex: 1; }
 .logo .by { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; color: var(--text-3); margin-top: -3px; }
 .logo .name { line-height: 1.1; }
+.logo .by-ea { display: none; color: #c9b8ff; }
+.ea { margin-left: 10px; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #c9b8ff; box-shadow: inset 0 0 0 1px rgba(124, 92, 255, 0.6); white-space: nowrap; }
 
 /* ---------- Héros ---------- */
 .hero { padding: clamp(28px, 6vw, 64px) 0 clamp(20px, 4vw, 40px); }
@@ -155,6 +157,8 @@ section { margin-bottom: 48px; }
   .logo span.name { font-size: 18px; }
   .game-header .title h1 { font-size: 16px; }
   .hide-sm { display: none !important; }
+  .logo .by-studio { display: none; }
+  .logo .by-ea { display: inline; }
 }
 
 /* Mobile : grille 2 colonnes compacte et mises en avant défilantes */
