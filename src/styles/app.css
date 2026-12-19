@@ -249,3 +249,9 @@ kbd.key { display: inline-grid; place-items: center; min-width: 1.7em; height: 1
 /* Écrans bas (portable 1024×600, téléphone à l'horizontale) : le contenu centré défile au lieu d'être coupé en haut et en bas */
 .center-stage { overflow-y: auto; justify-content: safe center; }
 @media (max-height: 680px) { .center-stage { gap: 10px; padding-top: 8px; padding-bottom: 8px; } }
+
+/* Petits téléphones (320–360 px) : une grille ne doit jamais s'élargir à la taille de son contenu */
+.panel, .card, .players-list { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.player-row > .input { flex: 1; min-width: 0; width: 0; }
+/* Lien « Tous les jeux » : cible tactile d'au moins 40 px */
+.back-link { min-height: 40px; padding: 8px 4px 8px 0; margin-bottom: 12px; }

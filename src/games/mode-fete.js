@@ -185,7 +185,7 @@ export function controller(root, params) {
   const wrap = h('div', { style: { position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '20px', padding: '20px', textAlign: 'center' } });
   clear(root).append(wrap);
   const join = () => {
-    const input = h('input.input', { placeholder: 'Ton prénom', maxLength: 14, style: { textAlign: 'center', fontSize: '20px' } });
+    const input = h('input.input', { placeholder: 'Ton prénom', maxLength: 14, style: { textAlign: 'center', fontSize: '20px', width: 'min(100%,340px)' } });
     wrap.replaceChildren(h('div.logo', h('span.logo-mark', { html: icon('logo') }), 'Minigames'), h('h2', `Salon ${room || '????'}`), input,
       h('button.btn.btn-primary.btn-lg.btn-block', { style: { maxWidth: '340px' }, onclick: () => { net.send({ type: 'join', id, name: input.value.trim() }); wrap.replaceChildren(h('p.muted', 'Connexion à l’écran…')); } }, 'Rejoindre'));
   };
