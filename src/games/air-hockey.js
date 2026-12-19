@@ -1,5 +1,7 @@
 import { createCanvas, loop, roundRect } from '../core/canvas.js';
 import { sfx, vibrate } from '../core/sfx.js';
+import { h } from '../core/dom.js';
+import { PADS, padName, heldKeys, padAxis, keyHint, GAME_KEYS } from '../core/keys.js';
 
 const TW = 300, TH = 520, GW = 110, PR = 14, MR = 24, WIN = 7;
 const AI = { facile: { spd: 300, react: 0.25, aim: 0.3 }, normal: { spd: 520, react: 0.12, aim: 0.7 }, expert: { spd: 820, react: 0.04, aim: 1 } };
@@ -21,6 +23,24 @@ export default {
     ctx.on(view.canvas, 'pointerdown', (e) => { const p = toT(view.pos(e)); const k = duo && p.y < TH / 2 ? 1 : 0; ptrs.set(e.pointerId, k); own(k, p); view.canvas.setPointerCapture?.(e.pointerId); });
     ctx.on(view.canvas, 'pointermove', (e) => { const p = toT(view.pos(e)); let k = ptrs.get(e.pointerId); if (k == null) { if (e.pointerType !== 'mouse') return; k = duo && p.y < TH / 2 ? 1 : 0; } own(k, p); });
     const up = (e) => ptrs.delete(e.pointerId); ctx.on(view.canvas, 'pointerup', up); ctx.on(view.canvas, 'pointercancel', up);
+    // Clavier : J1 (bas) ZQSD/WASD, J2 (haut) flèches. En solo, les deux croix pilotent ton maillet.
+    const held = heldKeys(ctx, { prevent: GAME_KEYS });
+    const KSPD = 430;
+    const keyMove = (dt) => {
+      for (let k = 0; k < 2; k++) {
+        if (!duo && k === 1) continue;
+        const a = padAxis(held, PADS[k]);
+        if (!duo) { const b = padAxis(held, PADS[1]); a.x = Math.sign(a.x + b.x); a.y = Math.sign(a.y + b.y); }
+        if (!a.x && !a.y) continue;
+        const n = Math.hypot(a.x, a.y), m = M[k];
+        if (Math.hypot(m.tx - m.x, m.ty - m.y) > 40) { m.tx = m.x; m.ty = m.y; } // reprend la main après la souris
+        own(k, { x: m.tx + (a.x / n) * KSPD * dt, y: m.ty + (a.y / n) * KSPD * dt });
+      }
+    };
+    ctx.stage.append(keyHint(...(duo
+      ? [h('span', '🔵 Bleu (bas) : ', padName(0)), h('span', '🌸 Rose (haut) : ', padName(1))]
+      : [h('span', '🔵 Ton maillet : souris, ', padName(0), ' ou ', padName(1))])));
+    ctx.stage.lastChild.classList.add('floating');
 
     const think = (dt) => {
       aiT -= dt; if (aiT > 0) return; aiT = ai.react;
@@ -38,6 +58,7 @@ export default {
     };
     const step = (dt) => {
       t += dt;
+      keyMove(dt);
       if (!duo) think(dt);
       M.forEach((m, k) => {
         const px = m.x, py = m.y;

@@ -10,6 +10,7 @@ import { rng } from '../core/rng.js';
 import { PCOLORS, PEMOJI } from '../core/players.js';
 import { confetti } from '../core/fx.js';
 import { icon } from '../icons.js';
+import { ONE, kbd } from '../core/keys.js';
 
 const GOAL = 60;
 const transport = (room) => {
@@ -41,7 +42,10 @@ export default {
     let onTap = null; // gestionnaire de l'épreuve en cours
     const tap = (id) => { const p = players.get(id); if (p && onTap) onTap(p); };
     net.on((m) => { if (m.type === 'join') addPlayer(m.id, m.name); if (m.type === 'leave') { players.delete(m.id); lobby(); } if (m.type === 'tap') tap(m.id); if (m.type === 'hello' && phase !== 'lobby') net.send({ type: 'state', phase: 'pause', text: 'Partie en cours, regarde l’écran' }); });
-    const localPads = () => h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' } }, [...players.values()].filter((p) => p.local).map((p) => h('button.btn', { style: { minHeight: '60px', minWidth: '120px', borderColor: p.color, color: p.color }, onpointerdown: (e) => { e.preventDefault(); tap(p.id); } }, `${p.emoji} ${p.name}`)));
+    const localPads = () => h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' } }, [...players.values()].filter((p) => p.local).map((p) => h('button.btn', { style: { minHeight: '60px', minWidth: '120px', borderColor: p.color, color: p.color }, onpointerdown: (e) => { e.preventDefault(); tap(p.id); } }, `${p.emoji} ${p.name}`, keyOf(p) ? h('span', ' ', kbd(keyOf(p)[0])) : '')));
+    // Joueurs sur cet écran : les 4 premiers ont aussi une touche du clavier (S, L, V, P)
+    const keyOf = (p) => ONE[[...players.values()].filter((q) => q.local).indexOf(p)];
+    ctx.on(window, 'keydown', (e) => { if (e.repeat || phase === 'lobby') return; const locals = [...players.values()].filter((q) => q.local); const i = ONE.findIndex((ks) => ks.includes(e.code)); if (i >= 0 && locals[i]) { e.preventDefault(); tap(locals[i].id); } });
     function lobby() {
       if (phase !== 'lobby') return;
       const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
@@ -55,7 +59,7 @@ export default {
             h('button.btn.btn-sm', { onclick: () => window.open(url, '_blank'), html: icon('share', 16) + ' Ouvrir une manette (nouvel onglet)' })),
           h('div.panel', { style: { padding: '22px', display: 'grid', gap: '14px' } },
             h('h2', { style: { fontSize: '24px' } }, `Joueurs (${list.length}/8)`),
-            list.length ? h('div.players-list', list.map((p) => h('div.player-row.anim-pop', h('span', { style: { fontSize: '26px' } }, p.emoji), h('b', { style: { color: p.color, flex: 1 } }, p.name), h('span.chip', p.local ? 'sur cet écran' : '📱 manette'))))
+            list.length ? h('div.players-list', list.map((p) => h('div.player-row.anim-pop', h('span', { style: { fontSize: '26px' } }, p.emoji), h('b', { style: { color: p.color, flex: 1 } }, p.name), h('span.chip', p.local ? 'sur cet écran' : '📱 manette', p.local && keyOf(p) ? kbd(keyOf(p)[0]) : ''))))
               : h('p.muted', 'En attente des manettes… Scanne le QR code avec un téléphone, ou ajoute des joueurs sur cet écran pour tester.'),
             h('button.btn', { onclick: () => addPlayer('local-' + players.size, null, true), disabled: players.size >= 8 }, '+ Joueur sur cet écran'),
             h('button.btn.btn-primary.btn-lg', { disabled: players.size < 1, onclick: () => soiree() }, '🎉 Lancer la soirée (3 épreuves)'),
@@ -181,7 +185,7 @@ export function controller(root, params) {
   const wrap = h('div', { style: { position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '20px', padding: '20px', textAlign: 'center' } });
   clear(root).append(wrap);
   const join = () => {
-    const input = h('input.input', { placeholder: 'Ton prénom', maxLength: 14, style: { textAlign: 'center', fontSize: '20px' } });
+    const input = h('input.input', { placeholder: 'Ton prénom', maxLength: 14, style: { textAlign: 'center', fontSize: '20px', width: 'min(100%,340px)' } });
     wrap.replaceChildren(h('div.logo', h('span.logo-mark', { html: icon('logo') }), 'Minigames'), h('h2', `Salon ${room || '????'}`), input,
       h('button.btn.btn-primary.btn-lg.btn-block', { style: { maxWidth: '340px' }, onclick: () => { net.send({ type: 'join', id, name: input.value.trim() }); wrap.replaceChildren(h('p.muted', 'Connexion à l’écran…')); } }, 'Rejoindre'));
   };

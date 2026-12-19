@@ -31,7 +31,7 @@ export const EXTRAS = {
   },
   'dernier-debout': {
     rules: ['Ton sumo tourne sur lui-même : appuie sur ton bouton pour foncer.', 'Ramasse les bonus : 💪 Costaud, ⚡ Turbo, 🧊 Glissant (pour toi… attention).', 'L’arène rétrécit. Premier à 3 manches gagnées.'],
-    modes: [{ id: '1', label: '1 joueur + bots', desc: 'Tournoi contre 3 bots de plus en plus vifs.' }, { id: '2', label: '2 joueurs' }, { id: '3', label: '3 joueurs' }, { id: '4', label: '4 joueurs' }],
+    modes: [{ id: '1', label: '1 joueur + bots', desc: 'Tournoi contre 3 bots de plus en plus vifs.' }, { id: '2', label: '2 joueurs', desc: 'Au clavier : S et L.' }, { id: '3', label: '3 joueurs', desc: 'Au clavier : S, L et V.' }, { id: '4', label: '4 joueurs', desc: 'Au clavier : S, L, V et P.' }],
     medals: [500, 900, 1400, 1900], fmt: (v) => `${v} pts`,
     feats: { yokozuna: { icon: '🏆', name: 'Yokozuna', desc: 'Remporte un tournoi contre les bots' }, invaincu: { icon: '🛡️', name: 'Intouchable', desc: 'Gagne un tournoi 3 manches à 0' }, bulldozer: { icon: '🚜', name: 'Bulldozer', desc: 'Éjecte 6 adversaires dans un tournoi' } },
   },

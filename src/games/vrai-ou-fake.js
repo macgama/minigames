@@ -1,4 +1,5 @@
 import { h } from '../core/dom.js';
+import { kbd, sideBySide } from '../core/keys.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { makeRng, todayKey } from '../core/rng.js';
 
@@ -57,7 +58,9 @@ const QN = 12, TIME = 8;
 
 export default {
   start(ctx) {
-    const mode = ctx.mode || 'solo', duel = mode === 'duel';
+    const mode = ctx.mode || 'solo', duel = mode === 'duel', wide = duel && sideBySide();
+    // Clavier : J1 Q/A = fake, D = vrai · J2 ← = fake, → = vrai (en solo, les deux marchent)
+    const KEYS = [['KeyA', 'KeyD'], ['ArrowLeft', 'ArrowRight']];
     const R = mode === 'jour' ? makeRng('vraifake-' + todayKey()) : ctx.rng;
     const qs = R.shuffle(FACTS).slice(0, QN);
     let i = 0, score = 0, lives = 3, streak = 0, best = 0, good = 0, fast = 0, t0 = 0, cur = null;
@@ -66,17 +69,24 @@ export default {
     const expl = h('div', { style: { minHeight: '64px', maxWidth: '420px', textAlign: 'center', fontSize: '15px' } });
     const bar = h('div.bar', { style: { width: 'min(88vw,420px)' } }, h('i'));
     const head = h('div.faint', { style: { fontSize: '12px', fontWeight: 700, letterSpacing: '.1em' } });
-    const pair = (k) => h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', width: 'min(88vw,420px)', transform: k === 1 ? 'rotate(180deg)' : '' } },
-      h('button.btn.btn-lg', { style: { background: 'rgba(255,61,90,.25)', fontWeight: 900 }, onpointerdown: (e) => { e.preventDefault(); answer(false, k); } }, '❌ Fake'),
-      h('button.btn.btn-lg', { style: { background: 'rgba(61,220,151,.25)', fontWeight: 900 }, onpointerdown: (e) => { e.preventDefault(); answer(true, k); } }, '✅ Vrai'));
-    const topLabel = h('div.faint', { style: { transform: 'rotate(180deg)', fontWeight: 800 } });
-    ctx.stage.append(h('div.center-stage', { style: { gap: '12px' } }, duel ? pair(1) : '', duel ? topLabel : '', head, card, bar, expl, pair(0)));
+    const pair = (k) => h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', width: wide ? 'min(45vw,400px)' : 'min(88vw,420px)', transform: k === 1 && !wide ? 'rotate(180deg)' : '' } },
+      h('button.btn.btn-lg', { style: { background: 'rgba(255,61,90,.25)', fontWeight: 900 }, onpointerdown: (e) => { e.preventDefault(); answer(false, k); } }, kbd(KEYS[k][0]), ' ❌ Fake'),
+      h('button.btn.btn-lg', { style: { background: 'rgba(61,220,151,.25)', fontWeight: 900 }, onpointerdown: (e) => { e.preventDefault(); answer(true, k); } }, kbd(KEYS[k][1]), ' ✅ Vrai'));
+    const topLabel = h('div.faint', { style: { transform: wide ? '' : 'rotate(180deg)', fontWeight: 800 } });
+    ctx.stage.append(wide
+      ? h('div.center-stage', { style: { gap: '12px' } }, topLabel, head, card, bar, expl, h('div', { style: { display: 'flex', gap: '24px', justifyContent: 'center' } },
+        h('div', { style: { display: 'grid', gap: '6px', justifyItems: 'center' } }, h('b', { style: { color: 'var(--p1)' } }, '🔵 Bleu'), pair(0)),
+        h('div', { style: { display: 'grid', gap: '6px', justifyItems: 'center' } }, h('b', { style: { color: 'var(--p2)' } }, '🔴 Rouge'), pair(1))))
+      : h('div.center-stage', { style: { gap: '12px' } }, duel ? pair(1) : '', duel ? topLabel : '', head, card, bar, expl, pair(0)));
     const hud = () => duel ? ctx.hud({ score: `🔵 ${dp[0]} – ${dp[1]} 🔴` }) : ctx.hud({ pts: `${score} pts`, lives: '❤️'.repeat(lives) + '🖤'.repeat(3 - lives), streak: streak >= 3 ? `🔥 ${streak}` : null });
     // Glisser la carte (solo)
     let sx = null;
     card.addEventListener('pointerdown', (e) => (sx = e.clientX));
     card.addEventListener('pointerup', (e) => { if (sx == null) return; const dx = e.clientX - sx; sx = null; if (Math.abs(dx) > 50 && !duel) answer(dx > 0, 0); });
-    ctx.on(window, 'keydown', (e) => { if (e.key === 'ArrowRight') answer(true, 0); if (e.key === 'ArrowLeft') answer(false, 0); });
+    ctx.on(window, 'keydown', (e) => {
+      if (e.repeat) return;
+      KEYS.forEach((ks, k) => { const v = ks.indexOf(e.code); if (v < 0) return; e.preventDefault(); answer(v === 1, duel ? k : 0); });
+    });
 
     const ask = () => {
       if (i >= QN || (!duel && lives <= 0)) return finish();
@@ -113,7 +123,7 @@ export default {
     }, 50);
     const finish = () => {
       cur = null;
-      if (duel) { const w = dp[0] === dp[1] ? null : dp[0] > dp[1] ? 0 : 1; return ctx.end({ multi: true, win: true, emoji: '🤔', display: `${dp[0]} – ${dp[1]}`, title: w == null ? 'Égalité parfaite !' : `${w === 0 ? '🔵 Bas' : '🔴 Haut'} flaire les fakes !`, label: `${QN} anecdotes` }); }
+      if (duel) { const w = dp[0] === dp[1] ? null : dp[0] > dp[1] ? 0 : 1; return ctx.end({ multi: true, win: true, emoji: '🤔', display: `${dp[0]} – ${dp[1]}`, title: w == null ? 'Égalité parfaite !' : `${w === 0 ? '🔵 Bleu' : '🔴 Rouge'} flaire les fakes !`, label: `${QN} anecdotes` }); }
       ctx.end({
         score, display: `${score} pts`, emoji: '🤔', board: mode === 'jour' ? 'jour' : null,
         title: good === QN ? 'Détecteur de fake' : score >= 1200 ? 'Esprit critique affûté' : score >= 600 ? 'Pas facile à berner' : 'Les fakes t’ont eu',

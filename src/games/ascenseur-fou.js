@@ -13,12 +13,14 @@ export default {
     let left = 90, lives = 3, delivered = 0, angry = 0, bestDrop = 0, over = false, spawnT = 1, t = 0;
     const lift = { pos: 0, target: 0, doors: 0, riders: [] };
     const waiting = Array.from({ length: NF }, () => []);
-    const wrap = h('div', { style: { position: 'absolute', inset: '8px 8px 8px 8px', display: 'grid', gridTemplateColumns: '54px 64px 1fr', gridTemplateRows: `repeat(${NF},1fr)`, gap: '0 6px' } });
+    const wrap = h('div', { style: { position: 'absolute', inset: '8px 8px 8px 8px', display: 'grid', gridTemplateColumns: '54px 64px 1fr', gridTemplateRows: `repeat(${NF},minmax(0,1fr))`, gap: '0 6px' } });
     ctx.stage.append(wrap);
+    // Clavier : chiffres 0 (RDC) à 9 pour appeler un étage
+    ctx.on(window, 'keydown', (e) => { const m = /^(Digit|Numpad)(\d)$/.exec(e.code); if (m && +m[2] < NF) { e.preventDefault(); go(+m[2]); } });
     const rows = [];
     for (let f = NF - 1; f >= 0; f--) {
       const r = NF - 1 - f;
-      const btn = h('button.btn', { style: { gridColumn: 1, gridRow: r + 1, margin: '3px 0', padding: 0, fontWeight: 900, fontSize: '18px' }, onpointerdown: (e) => { e.preventDefault(); go(f); } }, f === 0 ? 'RDC' : String(f));
+      const btn = h('button.btn', { style: { gridColumn: 1, gridRow: r + 1, margin: '2px 0', padding: 0, minHeight: 0, height: 'auto', fontWeight: 900, fontSize: 'clamp(13px,2.6vh,18px)' }, onpointerdown: (e) => { e.preventDefault(); go(f); } }, f === 0 ? 'RDC' : String(f));
       const hall = h('div', { style: { gridColumn: 3, gridRow: r + 1, display: 'flex', alignItems: 'center', gap: '4px', borderBottom: '2px solid rgba(255,255,255,.08)', overflow: 'hidden', padding: '0 4px' } });
       wrap.append(btn, hall); rows[f] = { btn, hall };
     }

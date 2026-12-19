@@ -2,9 +2,10 @@ import { h } from '../core/dom.js';
 import { createCanvas, loop } from '../core/canvas.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { PCOLORS, PEMOJI } from '../core/players.js';
+import { ONE, kbd, sideBySide } from '../core/keys.js';
 
-const KEYS = [['Space', 'KeyA'], ['Enter', 'KeyL'], ['KeyQ'], ['KeyP']];
-const KEYLBL = ['Espace', 'Entrée', 'Q', 'P'];
+// Clavier : une touche par joueur (S, L, V, P ; Espace et Entrée marchent aussi pour J1 et J2)
+const KEYS = ONE;
 const WIN_ROUNDS = 3, N = 4;
 const POWERS = [{ id: 'big', icon: '💪', name: 'Costaud' }, { id: 'turbo', icon: '⚡', name: 'Turbo' }, { id: 'ice', icon: '🧊', name: 'Glissant' }];
 
@@ -23,13 +24,16 @@ export default {
       if (s.human) { sfx.pop(); vibrate(12); }
     };
     const corners = [{ left: '12px', bottom: '12px' }, { right: '12px', top: '12px', transform: 'rotate(180deg)' }, { right: '12px', bottom: '12px' }, { left: '12px', top: '12px', transform: 'rotate(180deg)' }];
-    const score = h('div', { style: { position: 'absolute', top: '8px', left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: '6px', zIndex: 3, pointerEvents: 'none' } });
+    // Sur ordinateur : J1 et J3 à gauche du clavier (S, V), J2 et J4 à droite (L, P), sans boutons retournés
+    if (sideBySide()) corners.splice(0, 4, { left: '12px', bottom: '12px' }, { right: '12px', bottom: '12px' }, { left: '12px', top: '12px' }, { right: '12px', top: '12px' });
+    // Les scores restent entre les boutons des coins (sinon ils passent dessous sur téléphone)
+    const score = h('div', { style: { position: 'absolute', top: '8px', left: humans > 1 ? 'calc(clamp(84px,22vmin,130px) + 18px)' : '8px', right: humans > 1 ? 'calc(clamp(84px,22vmin,130px) + 18px)' : '8px', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '6px', zIndex: 3, pointerEvents: 'none' } });
     ctx.stage.append(score);
     const paintScore = () => score.replaceChildren(...wins.map((w, i) => h('span.chip', { style: { borderColor: PCOLORS[i] } }, `${PEMOJI[i]} ${'★'.repeat(w)}${'☆'.repeat(WIN_ROUNDS - w)}`)));
     for (let i = 0; i < humans; i++) {
       ctx.stage.append(h('button', { 'aria-label': `Foncer, ${name(i)}`, onpointerdown: (e) => { e.preventDefault(); dash(sumos?.[i]); },
         style: { position: 'absolute', zIndex: 3, width: 'clamp(84px,22vmin,130px)', aspectRatio: '1', borderRadius: '50%', border: `3px solid ${PCOLORS[i]}`, background: `radial-gradient(circle at 35% 30%, ${PCOLORS[i]}aa, ${PCOLORS[i]}33)`, color: '#fff', fontWeight: 800, fontSize: '15px', boxShadow: `0 0 30px ${PCOLORS[i]}55`, touchAction: 'none', ...corners[i] } },
-        h('div', { style: { fontSize: '30px' } }, PEMOJI[i]), KEYLBL[i]));
+        h('div', { style: { fontSize: '30px' } }, PEMOJI[i]), kbd(KEYS[i][0])));
     }
     ctx.on(window, 'keydown', (e) => { if (e.repeat || !sumos) return; KEYS.forEach((ks, i) => { if (i < humans && ks.includes(e.code)) { e.preventDefault(); dash(sumos[i]); } }); });
 

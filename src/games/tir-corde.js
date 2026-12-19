@@ -1,10 +1,11 @@
 import { h } from '../core/dom.js';
 import { sfx, vibrate, tone } from '../core/sfx.js';
 import { createCanvas, loop } from '../core/canvas.js';
+import { HALVES, keyHint, keysName, sideBySide } from '../core/keys.js';
 
 export default {
   start(ctx) {
-    const bot = ctx.mode === 'bot', R = ctx.rng;
+    const bot = ctx.mode === 'bot', R = ctx.rng, wide = sideBySide();
     const view = createCanvas(ctx.stage, { onResize: () => {} }); ctx.onCleanup(view.destroy);
     const { g } = view;
     const wins = [0, 0]; let pos = 0, vel = 0, state = 'wait', taps = [0, 0], t = 0, roundT = 0, bestRate = 0, multi = [false, false], teamWin = false, botAcc = 0, roundN = 0;
@@ -18,7 +19,18 @@ export default {
     ctx.on(view.canvas, 'pointerdown', (e) => { e.preventDefault(); const k = side(view.pos(e).y); if (bot && k === 1) return; active[k].add(e.pointerId); if (active[k].size >= 2) multi[k] = true; pull(k); const p = view.pos(e); fx.push({ x: p.x, y: p.y, life: 0.4, k }); });
     const up = (e) => { active[0].delete(e.pointerId); active[1].delete(e.pointerId); };
     ctx.on(view.canvas, 'pointerup', up); ctx.on(view.canvas, 'pointercancel', up);
-    ctx.on(window, 'keydown', (e) => { if (e.repeat) return; if (e.code === 'Space' || e.key === 'ArrowUp') pull(0); if (!bot && (e.key === 'a' || e.key === 'q')) pull(1); });
+    // Clavier : Bleu tape sur la moitié gauche du clavier, Rouge sur la moitié droite (plusieurs touches = plusieurs équipiers)
+    const held = [new Set(), new Set()];
+    ctx.on(window, 'keydown', (e) => {
+      if (e.repeat) return;
+      const k = bot ? (HALVES[0].has(e.code) || HALVES[1].has(e.code) || e.code === 'Space' ? 0 : -1) : e.code === 'Space' ? 0 : HALVES[0].has(e.code) ? 0 : HALVES[1].has(e.code) ? 1 : -1;
+      if (k < 0) return; e.preventDefault();
+      held[k].add(e.code); if (held[k].size >= 2) multi[k] = true; pull(k);
+    });
+    ctx.on(window, 'keyup', (e) => { held[0].delete(e.code); held[1].delete(e.code); });
+    const hint = bot ? keyHint(h('span', '🔵 Tape sur n’importe quelle touche (ou Espace)'))
+      : keyHint(h('span', '🔵 Bleu : moitié gauche du clavier (', keysName(['KeyA', 'KeyS', 'KeyD', 'KeyF'], ' '), '…)'), h('span', '🔴 Rouge : moitié droite (', keysName(['KeyJ', 'KeyK', 'KeyL'], ' '), ', ← ↑ →…)'));
+    hint.classList.add('floating'); ctx.stage.append(hint);
     const startRound = async () => {
       roundN++; pos = 0; vel = 0; taps = [0, 0]; multi = [false, false]; roundT = 0; state = 'count';
       for (const n of ['3', '2', '1']) { cd = n; sfx.count?.(); tone(500, 0.08, { vol: 0.1 }); await ctx.wait(600); if (!ctx.alive) return; }
@@ -64,7 +76,7 @@ export default {
       for (const f of fx) { f.life -= dt; g.globalAlpha = Math.max(0, f.life * 2.5); g.strokeStyle = f.k ? '#ff5c7a' : '#4cc9f0'; g.lineWidth = 3; g.beginPath(); g.arc(f.x, f.y, 40 * (1 - f.life * 2), 0, 7); g.stroke(); } g.globalAlpha = 1;
       for (let i = fx.length - 1; i >= 0; i--) if (fx[i].life <= 0) fx.splice(i, 1);
       g.font = '800 16px Outfit, sans-serif'; g.fillStyle = 'rgba(255,255,255,.75)';
-      g.fillText(`🔵 ${taps[0]} tapes`, W / 2, H * 0.62); g.save(); g.translate(W / 2, H * 0.38); g.rotate(Math.PI); g.fillText(`🔴 ${taps[1]} tapes`, 0, 0); g.restore();
+      g.fillText(`🔵 ${taps[0]} tapes`, W / 2, H * 0.62); g.save(); g.translate(W / 2, H * 0.38); if (!wide) g.rotate(Math.PI); g.fillText(`🔴 ${taps[1]} tapes`, 0, 0); g.restore();
       if (cd) { g.font = '900 54px Outfit, sans-serif'; g.fillStyle = '#fff'; g.fillText(cd, W / 2, cy); }
       if (state === 'wait') { g.font = '800 18px Outfit, sans-serif'; g.fillStyle = '#fff'; g.fillText(bot ? 'Tape le plus vite possible en bas !' : 'Bleus en bas, Rouges en haut · plusieurs doigts OK', W / 2, cy, W - 20); }
     };
