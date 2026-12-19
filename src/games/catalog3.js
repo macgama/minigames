@@ -71,7 +71,7 @@ export const GAMES_41_60 = [
     load: () => import('./vrai-ou-fake.js') },
   { id: 'orchestre', num: 50, title: 'Orchestre', emoji: '🥁', c1: '#7c5cff', c2: '#ff4fa3', cat: ['solo', 'duel'], players: '1–2', duration: '90 s',
     tagline: 'Batterie, basse, piano, cymbale : joue ta partition en rythme. À deux, chacun son pupitre.',
-    rules: ['Les notes descendent dans 4 couloirs. Touche le couloir quand la note arrive sur la ligne.', 'Parfait, Bien, Raté : la précision fait le score et le combo.', 'À deux : un musicien à gauche, un à droite, même partition.'],
+    rules: ['Les notes descendent dans 4 couloirs. Touche le couloir quand la note arrive sur la ligne. Sur ordinateur : touches D F J K.', 'Parfait, Bien, Raté : la précision fait le score et le combo.', 'À la souris, pas de notes simultanées : le clavier ou le tactile jouent la partition complète.', 'À deux : un musicien à gauche (D F), un à droite (J K), même partition.'],
     modes: [{ id: 'solo', label: 'Soliste', desc: 'Les 4 instruments pour toi.' }, { id: 'duo', label: 'Duo', desc: 'Deux musiciens, un score commun.' }, { id: 'presto', label: 'Presto', desc: 'Tempo rapide.' }],
     medals: { default: [3000, 6000, 9000, 12000], duo: [3000, 6000, 9000, 12000], presto: [3000, 6000, 9000, 12000] }, fmt: pts,
     feats: { parfait: F('🎯', 'Métronome', '30 « Parfait » d’affilée'), maestro: F('🎼', 'Maestro', '95 % de précision'), presto: F('⚡', 'Virtuose', '9000 pts en Presto') },
