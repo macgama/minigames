@@ -93,7 +93,7 @@ export const GAMES = [
   { id: 'mode-fete', num: 20, title: 'Mode Fête', emoji: '🎉', c1: '#7c5cff', c2: '#00d1b2', cat: ['fete'], players: '2–8', duration: '2 min', premium: 'pass',
     tagline: 'Un écran pour la partie, les téléphones comme manettes. Sans compte.',
     rules: ['Un appareil affiche la course (télé, ordi, tablette).', 'Les joueurs scannent le QR code : leur téléphone devient une manette.', 'Tapez le plus vite possible pour faire avancer votre fusée.'],
-    online: 'Prototype : les manettes se connectent depuis d’autres onglets du même appareil. Entre vrais téléphones : relais WebRTC/WebSocket à ajouter.',
+    online: 'Les téléphones des invités scannent le QR code et deviennent des manettes (connexion directe, aucune appli).',
     load: () => import('./mode-fete.js') },
 ];
 import { EXTRAS } from './extras.js';

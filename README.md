@@ -90,7 +90,7 @@ scripts/build-maps.mjs    régénère public/data/cartes.json (Natural Earth via
 | 17 | Pierre-Feuille-Ciseaux+ | Prof Hibou, L’échelle, 2 joueurs | 5 ordis qui apprennent tes habitudes | Duel en ligne |
 | 18 | Équilibriste | Traversée, Tempête | Distance, rafales annoncées, oiseaux, décors | Sensibilité par appareil |
 | 19 | Chasse à l’Intrus | Chrono, Grille du jour, Zen | 5 types d’intrus, combos | Emojis en images |
-| 20 | Mode Fête | Soirée en 3 épreuves | Course, Réflexe, Compte les moutons | **Relais WebSocket/WebRTC** |
+| 20 | Mode Fête | Soirée en 3 épreuves | Course, Réflexe, Compte les moutons | WebRTC (PeerJS), fait |
 | 21 | Chrono Inversé | Classique, Brouillage, Du jour | 8 manches, durées croissantes, réglage au dixième | — |
 | 22 | Mémoire Éclair | Solo, Contre l’ordi, 2 joueurs | 5 grilles chrono, combos, ordi à mémoire imparfaite | — |
 | 23 | Dé Menteur | 2 ou 4 avec ordis, Local | Enchères, jokers ⚀, ordis qui calculent | Version en ligne |

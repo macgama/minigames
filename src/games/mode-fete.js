@@ -1,54 +1,71 @@
 /**
  * Mode Fête : un écran hôte + des téléphones manettes.
- * Prototype : transport BroadcastChannel (onglets du même appareil) + joueurs locaux.
- * Version complète : remplacer `transport()` par un relais WebSocket/WebRTC (voir docs/ARCHITECTURE.md).
+ * Liaison : WebRTC entre appareils (PeerJS) + BroadcastChannel entre onglets, voir core/party-net.js.
  */
 import qrcode from 'qrcode-generator';
 import { h, clear } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
-import { rng } from '../core/rng.js';
 import { PCOLORS, PEMOJI } from '../core/players.js';
 import { confetti } from '../core/fx.js';
 import { icon } from '../icons.js';
 import { ONE, kbd } from '../core/keys.js';
+import { hostNet, padNet, newRoomCode } from '../core/party-net.js';
 
 const GOAL = 60;
-const transport = (room) => {
-  const bc = 'BroadcastChannel' in window ? new BroadcastChannel('mg-party-' + room) : null;
-  const subs = new Set();
-  if (bc) bc.onmessage = (e) => subs.forEach((f) => f(e.data));
-  return { send: (m) => bc?.postMessage(m), on: (f) => subs.add(f), close: () => bc?.close() };
-};
 
 // Le salon survit aux revanches : les manettes restent connectées.
 let session = null;
+const STATUS = {
+  connecting: ['⏳', 'Ouverture du salon en ligne…'],
+  online: ['🟢', 'Salon en ligne : les téléphones peuvent scanner le QR code (Wi-Fi ou 4G/5G).'],
+  offline: ['🔴', 'Salon en ligne injoignable (pas d’Internet ?). Seules les manettes de ce navigateur et les joueurs sur cet écran fonctionnent.'],
+};
 export default {
   start(ctx) {
-    session ||= { room: Array.from({ length: 4 }, () => rng.pick('ABCDEFGHJKLMNPQRSTUVWXYZ'.split(''))).join(''), players: new Map() };
-    const room = session.room;
-    const net = transport(room); ctx.onCleanup(net.close);
-    const url = `${location.href.split('#')[0]}#/manette?room=${room}`;
+    session ||= { room: newRoomCode(), players: new Map(), net: null, status: 'connecting' };
+    const openRoom = () => {
+      session.net = hostNet(session.room, (st) => {
+        if (st === 'taken') { session.net.close(); session.room = newRoomCode(); openRoom(); listen(); lobby(); return; }
+        session.status = st; session.onStatus?.();
+      });
+    };
+    const net = { send: (m) => session.net?.send(m) };
+    const roomUrl = () => `${location.href.split('#')[0]}#/manette?room=${session.room}`;
+    let unsub = null;
+    const listen = () => { unsub?.(); unsub = session.net.on(onMessage); };
     const players = session.players; // id -> {name,color,emoji,pos,local}
     let phase = 'lobby';
     const scene = h('div.center-stage', { style: { gap: '18px', overflowY: 'auto', justifyContent: 'flex-start', paddingTop: '20px' } }); ctx.stage.append(scene);
 
     const addPlayer = (id, name, local = false) => {
-      if (players.has(id) || players.size >= 8) return;
+      if (players.has(id)) { const p = players.get(id); net.send({ type: 'welcome', id, color: p.color, emoji: p.emoji, room: session.room }); if (phase !== 'lobby') net.send({ type: 'state', phase: 'pause', text: 'Partie en cours, regarde l’écran' }); return; }
+      if (players.size >= 8) return;
       const i = players.size;
       players.set(id, { id, name: (name || `Joueur ${i + 1}`).slice(0, 14), color: PCOLORS[i], emoji: PEMOJI[i], pos: 0, local });
-      net.send({ type: 'welcome', id, color: PCOLORS[i], emoji: PEMOJI[i], room });
+      net.send({ type: 'welcome', id, color: PCOLORS[i], emoji: PEMOJI[i], room: session.room });
       sfx.pop(); lobby();
     };
     let onTap = null; // gestionnaire de l'épreuve en cours
     const tap = (id) => { const p = players.get(id); if (p && onTap) onTap(p); };
-    net.on((m) => { if (m.type === 'join') addPlayer(m.id, m.name); if (m.type === 'leave') { players.delete(m.id); lobby(); } if (m.type === 'tap') tap(m.id); if (m.type === 'hello' && phase !== 'lobby') net.send({ type: 'state', phase: 'pause', text: 'Partie en cours, regarde l’écran' }); });
+    function onMessage(m) {
+      if (m.type === 'join' && typeof m.id === 'string') addPlayer(m.id, String(m.name || ''));
+      if (m.type === 'leave' && phase === 'lobby' && players.has(m.id)) { players.delete(m.id); lobby(); }
+      if (m.type === 'tap') tap(m.id);
+      if (m.type === 'hello' && phase !== 'lobby' && !players.has(m.id)) net.send({ type: 'state', phase: 'pause', text: 'Partie en cours, regarde l’écran' });
+    }
+    if (!session.net) openRoom();
+    listen();
+    session.onStatus = () => lobby();
+    ctx.onCleanup(() => { unsub?.(); session.onStatus = null; });
     const localPads = () => h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' } }, [...players.values()].filter((p) => p.local).map((p) => h('button.btn', { style: { minHeight: '60px', minWidth: '120px', borderColor: p.color, color: p.color }, onpointerdown: (e) => { e.preventDefault(); tap(p.id); } }, `${p.emoji} ${p.name}`, keyOf(p) ? h('span', ' ', kbd(keyOf(p)[0])) : '')));
     // Joueurs sur cet écran : les 4 premiers ont aussi une touche du clavier (S, L, V, P)
     const keyOf = (p) => ONE[[...players.values()].filter((q) => q.local).indexOf(p)];
     ctx.on(window, 'keydown', (e) => { if (e.repeat || phase === 'lobby') return; const locals = [...players.values()].filter((q) => q.local); const i = ONE.findIndex((ks) => ks.includes(e.code)); if (i >= 0 && locals[i]) { e.preventDefault(); tap(locals[i].id); } });
     function lobby() {
       if (phase !== 'lobby') return;
+      const room = session.room, url = roomUrl();
       const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
+      const [dot, stText] = STATUS[session.status] || STATUS.connecting;
       const list = [...players.values()];
       scene.replaceChildren(
         h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,280px),1fr))', gap: '18px', width: '100%', maxWidth: '900px', alignItems: 'start' } },
@@ -64,7 +81,7 @@ export default {
             h('button.btn', { onclick: () => addPlayer('local-' + players.size, null, true), disabled: players.size >= 8 }, '+ Joueur sur cet écran'),
             h('button.btn.btn-primary.btn-lg', { disabled: players.size < 1, onclick: () => soiree() }, '🎉 Lancer la soirée (3 épreuves)'),
             h('button.btn', { disabled: players.size < 1, onclick: () => soiree(['race']) }, '🚀 Juste une course'),
-            h('p.note', '🛰️ Prototype : les manettes se connectent depuis d’autres onglets de ce navigateur. Entre téléphones différents, il faudra le relais en ligne (WebSocket/WebRTC).'))));
+            h('p.note', { 'data-net': session.status }, `${dot} ${stText}`))));
     }
 
     const GAMESET = {
@@ -177,17 +194,40 @@ export default {
 
 /** Écran manette (ouvert via le QR code). */
 export function controller(root, params) {
-  const room = (params.get('room') || '').toUpperCase();
+  const room = (params.get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
   const id = 'c-' + Math.random().toString(36).slice(2, 8);
-  const net = transport(room);
-  let me = null;
+  let me = null, name = '', joined = false, waitTimer = null, status = 'connecting';
+  const net = padNet(room, (st) => { status = st; showStatus(); if (st === 'online' && joined && me) net.send({ type: 'join', id, name }); });
   document.title = 'Manette · Minigames';
   const wrap = h('div', { style: { position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '20px', padding: '20px', textAlign: 'center' } });
-  clear(root).append(wrap);
+  const statusEl = h('p.faint', { style: { position: 'fixed', left: 0, right: 0, bottom: '12px', margin: 0, fontSize: '13px', textAlign: 'center', pointerEvents: 'none' } });
+  clear(root).append(wrap, statusEl);
+  const STATUS_TXT = { connecting: '⏳ Connexion à l’écran…', online: '🟢 Connecté à l’écran', lost: '🟠 Connexion perdue, reconnexion…', noroom: `🔴 Aucun écran trouvé pour le salon ${room || '????'}`, offline: '🔴 Pas d’Internet, nouvel essai…' };
+  function showStatus() { statusEl.textContent = STATUS_TXT[status] || ''; }
+  showStatus();
+
   const join = () => {
-    const input = h('input.input', { placeholder: 'Ton prénom', maxLength: 14, style: { textAlign: 'center', fontSize: '20px', width: 'min(100%,340px)' } });
+    const input = h('input.input', { placeholder: 'Ton prénom', maxLength: 14, value: name, style: { textAlign: 'center', fontSize: '20px', width: 'min(100%,340px)' } });
+    const go = () => {
+      name = input.value.trim(); joined = true;
+      net.send({ type: 'join', id, name });
+      waiting();
+    };
+    input.onkeydown = (e) => { if (e.key === 'Enter') go(); };
     wrap.replaceChildren(h('div.logo', h('span.logo-mark', { html: icon('logo') }), 'Minigames'), h('h2', `Salon ${room || '????'}`), input,
-      h('button.btn.btn-primary.btn-lg.btn-block', { style: { maxWidth: '340px' }, onclick: () => { net.send({ type: 'join', id, name: input.value.trim() }); wrap.replaceChildren(h('p.muted', 'Connexion à l’écran…')); } }, 'Rejoindre'));
+      h('button.btn.btn-primary.btn-lg.btn-block', { style: { maxWidth: '340px' }, onclick: go }, 'Rejoindre'));
+  };
+  const waiting = () => {
+    wrap.replaceChildren(h('div.spinner', { style: { fontSize: '48px' } }, '📡'), h('p.muted', 'Connexion à l’écran…'));
+    clearTimeout(waitTimer);
+    waitTimer = setTimeout(() => { if (!me) stuck(); }, 15000);
+  };
+  const stuck = () => {
+    wrap.replaceChildren(h('div', { style: { fontSize: '60px' } }, '😕'), h('div.big-msg', 'L’écran ne répond pas'),
+      h('p.muted', { style: { maxWidth: '360px' } }, status === 'noroom'
+        ? `Aucun écran n’a ouvert le salon ${room}. Vérifie que le Mode Fête est bien ouvert sur le grand écran, puis rescanne son QR code (le code change si la page a été rechargée).`
+        : 'Vérifie que ce téléphone et le grand écran ont Internet, puis réessaie.'),
+      h('button.btn.btn-primary.btn-lg', { onclick: () => { net.retry(); net.send({ type: 'join', id, name }); waiting(); } }, 'Réessayer'));
   };
   const pad = (msg) => {
     const b = h('button', { style: { width: 'min(80vw,60vh)', aspectRatio: '1', borderRadius: '50%', border: 0, background: `radial-gradient(circle at 35% 30%, #fff8, ${me.color})`, boxShadow: `0 20px 60px ${me.color}88`, fontSize: '90px', touchAction: 'manipulation' },
@@ -195,7 +235,10 @@ export function controller(root, params) {
     wrap.replaceChildren(h('div.big-msg', msg), b, h('p.muted', 'Regarde le grand écran et tape ici.'));
   };
   net.on((m) => {
-    if (m.type === 'welcome' && m.id === id) { me = m; wrap.replaceChildren(h('div', { style: { fontSize: '90px' } }, m.emoji), h('div.big-msg', 'C’est bon !'), h('p.muted', 'Regarde le grand écran, la course va commencer.')); vibrate(30); }
+    if (m.type === 'welcome' && m.id === id) {
+      const first = !me; me = m; clearTimeout(waitTimer);
+      if (first) { wrap.replaceChildren(h('div', { style: { fontSize: '90px' } }, m.emoji), h('div.big-msg', 'C’est bon !'), h('p.muted', 'Regarde le grand écran, la partie va commencer.')); vibrate(30); }
+    }
     if (!me) return;
     if (m.type === 'state' && m.phase === 'play') pad(m.label || 'GO !');
     if (m.type === 'state' && m.phase === 'countdown') wrap.replaceChildren(h('div.countdown', '3…'));
@@ -204,5 +247,5 @@ export function controller(root, params) {
   });
   net.send({ type: 'hello', id });
   join();
-  return () => net.close();
+  return () => { clearTimeout(waitTimer); if (me) net.send({ type: 'leave', id }); net.close(); };
 }
