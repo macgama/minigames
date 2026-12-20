@@ -60,7 +60,7 @@ export function mountGame(root, meta) {
       seg, meta.modes && modeDesc,
       medalRow(meta, null, bestMedal(meta.id)),
       meta.online && h('p.note', '🛰️ ', meta.online),
-      h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => { sfx.unlock(); sfx.go(); start(mode); } }, challenge ? 'Relever le défi' : 'Jouer'),
+      h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => { if (meta.premium === 'pass' && !canParty()) { clear(stage); return locked(); } sfx.unlock(); sfx.go(); start(mode); } }, challenge ? 'Relever le défi' : 'Jouer'),
       best && h('p.faint', `Ton record : ${best.display}`));
     stage.append(h('div.overlay', card));
   }
