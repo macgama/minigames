@@ -15,6 +15,11 @@
 .logo-mark { width: 36px; height: 36px; border-radius: 11px; background: var(--brand-grad); display: grid; place-items: center; box-shadow: 0 6px 20px rgba(255, 79, 163, 0.35); }
 .logo-mark svg { width: 22px; height: 22px; }
 .topbar .spacer { flex: 1; }
+/* La barre ne doit jamais dépasser l'écran : sinon le navigateur mobile élargit toute la page (et la fenêtre du compte). */
+.topbar .container > * { flex-shrink: 0; }
+.topbar .logo { flex-shrink: 1; min-width: 0; }
+.topbar .logo .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar .logo .by { overflow: hidden; text-overflow: ellipsis; }
 .back-manigames { flex-shrink: 0; gap: 4px; padding-left: 8px; }
 @media (max-width: 520px) { .back-manigames { padding: 0 6px; } }
 .logo .by { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; color: var(--text-3); margin-top: -3px; }
@@ -166,6 +171,16 @@ section { margin-bottom: 48px; }
   .hide-sm { display: none !important; }
   .logo .by-studio { display: none; }
   .logo .by-ea { display: inline; }
+  .topbar .container { gap: 4px; }
+  .topbar .btn-sm, .topbar .chip { padding: 0 8px; gap: 5px; }
+  .topbar .spacer { min-width: 2px; }
+  .tb-offres .tb-lbl { display: none; }
+  .tb-offres { width: 36px; justify-content: center; padding: 0; }
+}
+@media (max-width: 370px) {
+  .tb-niv { display: none; }
+  .logo-mark { width: 32px; height: 32px; }
+  .logo span.name { font-size: 16px; }
 }
 
 /* Mobile : grille 2 colonnes compacte et mises en avant défilantes */

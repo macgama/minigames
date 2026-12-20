@@ -18,16 +18,16 @@ function topbar() {
     h('a.logo', { href: '#/' }, h('span.logo-mark', { html: icon('logo') }), h('span.name', 'Minigames', h('small.by', h('span.by-studio', 'par Manigames'), h('span.by-ea', 'Accès anticipé')))), h('span.ea.hide-sm', { title: 'Le jeu est jouable et continue d’évoluer : de nouveaux jeux et réglages arrivent régulièrement.' }, 'Accès anticipé'),
     h('div.spacer'),
     installPrompt.available() && h('button.btn.btn-sm.hide-sm', { onclick: () => installPrompt.prompt(), html: icon('download', 18) + ' Installer' }),
-    (() => { const p = profile(); const s = streak(); return h('a.btn.btn-sm.btn-ghost', { href: '#/profil', 'aria-label': 'Mon profil' }, h('span', { style: { fontSize: '20px' } }, p.avatar), h('span', `Niv. ${p.lvl}`), s.n > 0 && h('span.hide-sm', `🔥${s.n}`)); })(),
+    (() => { const p = profile(); const s = streak(); return h('a.btn.btn-sm.btn-ghost.tb-profile', { href: '#/profil', 'aria-label': `Mon profil, niveau ${p.lvl}` }, h('span', { style: { fontSize: '20px' } }, p.avatar), h('span', h('span.tb-niv', 'Niv. '), p.lvl), s.n > 0 && h('span.hide-sm', `🔥${s.n}`)); })(),
     accountButton(),
-    salesOpen() && h('a.chip.chip-premium', { href: '#/premium', style: { textDecoration: 'none', height: '36px' } }, prem ? '★ Premium' : '★ Offres')));
+    salesOpen() && h('a.chip.chip-premium.tb-offres', { href: '#/premium', 'aria-label': prem ? 'Premium' : 'Offres', style: { textDecoration: 'none', height: '36px' } }, '★', h('span.tb-lbl', prem ? 'Premium' : 'Offres'))));
 }
 
 /** Bouton du compte ManiGames (connexion partagée avec tous les jeux ManiGames). */
 function accountButton() {
   if (!accountReady()) return null;
   const a = account();
-  return h('button.btn.btn-sm.btn-ghost', { onclick: openAccount, title: a ? `Connecté en tant que ${a.name}` : 'Compte ManiGames : sauvegarde en ligne, sur tous tes appareils', 'aria-label': 'Compte ManiGames' },
+  return h('button.btn.btn-sm.btn-ghost.tb-account', { onclick: openAccount, title: a ? `Connecté en tant que ${a.name}` : 'Compte ManiGames : sauvegarde en ligne, sur tous tes appareils', 'aria-label': 'Compte ManiGames' },
     h('span', { style: { width: '8px', height: '8px', borderRadius: '50%', background: a ? '#3ddc84' : '#ffb547', display: 'inline-block' } }),
     h('span.hide-sm', a ? a.name : 'Compte'), h('span', { 'aria-hidden': 'true' }, '👤'));
 }
