@@ -12,7 +12,7 @@
 | Besoin | Jeux / fonctions | Piste |
 |--------|------------------|-------|
 | Temps réel (salles, synchro) | Tap Royale, Pixel War, Glouton en ligne, duels en ligne, paris de Bluff Pixel | Serveur WebSocket (Node.js) |
-| Relais des manettes | Mode Fête entre téléphones | WebSocket simple (le salon ne vit que pendant la partie) ; WebRTC possible plus tard |
+| Relais des manettes | Mode Fête entre téléphones | **Fait** : WebRTC direct (PeerJS, serveur de présentation public 0.peerjs.com), voir src/core/party-net.js |
 | Classements et fantômes partagés | Défi du jour, Course de Mots, Gravité Folle | Petite API + base de données |
 | Comptes légers et achats | Premium, Pass Soirée, salons privés | Paiement Stripe (cartes, TWINT, Apple/Google Pay) + webhook qui active l’offre |
 
