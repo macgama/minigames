@@ -48,7 +48,7 @@ src/
   games/*.js         un fichier par jeu, chargé à la demande
 public/
   data/              dictionnaire français (Course de Mots, Chaîne de Mots), tirages, cartes (Carte Mentale)
-  icons/, manifest   PWA
+  logos/, manifest   PWA (pas « icons/ » : Apache réserve ce chemin)
 scripts/build-words.mjs   régénère le dictionnaire (source : an-array-of-french-words, MIT)
 scripts/build-maps.mjs    régénère public/data/cartes.json (Natural Earth via world-atlas, domaine public) : npm run maps
 ```
