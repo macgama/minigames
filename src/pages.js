@@ -3,7 +3,7 @@ import { h, clear } from './core/dom.js';
 import { GAMES, CATS } from './games/index.js';
 import { getBest, store, totalPlays } from './core/store.js';
 import { icon } from './icons.js';
-import { OFFERS, SALES_OPEN, isPremium, hasPass, passUntil, activatePremium, activatePass, cancelPremium, cancelPass } from './core/premium.js';
+import { OFFERS, PRODUCT, salesOpen, testMode, isPremium, hasPremium, hasPass, passUntil, premiumUntil, me, checkout, managePremium } from './core/premium.js';
 import { dayNumber } from './core/rng.js';
 import { toast, confetti } from './core/fx.js';
 import { installPrompt } from './pwa.js';
@@ -20,7 +20,7 @@ function topbar() {
     installPrompt.available() && h('button.btn.btn-sm.hide-sm', { onclick: () => installPrompt.prompt(), html: icon('download', 18) + ' Installer' }),
     (() => { const p = profile(); const s = streak(); return h('a.btn.btn-sm.btn-ghost', { href: '#/profil', 'aria-label': 'Mon profil' }, h('span', { style: { fontSize: '20px' } }, p.avatar), h('span', `Niv. ${p.lvl}`), s.n > 0 && h('span.hide-sm', `🔥${s.n}`)); })(),
     accountButton(),
-    SALES_OPEN && h('a.chip.chip-premium', { href: '#/premium', style: { textDecoration: 'none', height: '36px' } }, prem ? '★ Premium' : '★ Premium')));
+    salesOpen() && h('a.chip.chip-premium', { href: '#/premium', style: { textDecoration: 'none', height: '36px' } }, prem ? '★ Premium' : '★ Offres')));
 }
 
 /** Bouton du compte ManiGames (connexion partagée avec tous les jeux ManiGames). */
@@ -94,38 +94,71 @@ export function home(root) {
         h('div.section-head', h('h2', 'Tous les jeux')),
         search, filters, grid),
       h('section',
-        h('div.section-head', h('h2', 'Aller plus loin'), h('p.muted', SALES_OPEN ? 'Zéro pub, pour toujours. Tous les jeux restent gratuits en ligne.' : 'Zéro pub, pour toujours. Les offres arrivent bientôt : en attendant, tout est offert, Mode Fête et jeu hors ligne compris.')),
+        h('div.section-head', h('h2', 'Aller plus loin'), h('p.muted', salesOpen() ? 'Zéro pub, pour toujours. Tous les jeux restent gratuits en ligne.' : 'Zéro pub, pour toujours. Les offres arrivent bientôt : en attendant, tout est offert, Mode Fête et jeu hors ligne compris.')),
         offers()),
       h('footer.footer', h('p', 'Minigames, une plateforme ', h('a', { href: 'https://manigames.online/' }, 'ManiGames'), ' · ', h('a', { href: '#/premium' }, 'Offres'), ' · ', h('a', { href: '#/profil' }, 'Profil')))));
   paint();
 }
 
+const fmtDate = (t) => new Date(t).toLocaleDateString('fr-CH', { day: 'numeric', month: 'long', year: 'numeric' });
+const fmtTime = (t) => new Date(t).toLocaleString('fr-CH', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
+let busy = '';
+
 function offers() {
-  const prem = isPremium(); const pass = hasPass();
-  return h('div.offers',
-    h('div.offer.premium.panel',
-      h('span.chip.chip-premium', { style: { alignSelf: 'flex-start' } }, '★ Abonnement'),
-      h('h3', OFFERS.premium.name),
-      h('div.price', OFFERS.premium.monthly, h('small', ' / mois  ·  ou ' + OFFERS.premium.yearly + ' / an')),
-      h('ul', OFFERS.premium.perks.map((p) => h('li', p))),
-      !SALES_OPEN ? h('button.btn.btn-lg.btn-block', { disabled: true }, 'Bientôt disponible')
-        : prem ? h('p.owned', '✓ Premium actif sur cet appareil (démo)')
-        : h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => buy('premium') }, 'Passer Premium')),
-    h('div.offer.party.panel',
-      h('span.chip', { style: { alignSelf: 'flex-start' } }, '🎟️ Achat unique'),
-      h('h3', OFFERS.pass.name),
-      h('div.price', OFFERS.pass.price, h('small', ' · valable ' + OFFERS.pass.duration)),
-      h('ul', OFFERS.pass.perks.map((p) => h('li', p))),
-      !SALES_OPEN ? h('button.btn.btn-lg.btn-block', { disabled: true }, 'Bientôt disponible')
-        : pass ? h('p.owned', `✓ Pass actif jusqu’à ${new Date(passUntil()).toLocaleTimeString('fr-CH', { hour: '2-digit', minute: '2-digit' })} (démo)`)
-        : h('button.btn.btn-lg.btn-block', { onclick: () => buy('pass'), style: { background: 'linear-gradient(120deg,#4cc9f0,#3ddc97)', color: '#06281c', border: 0 } }, 'Acheter le Pass Soirée')));
+  const open = salesOpen();
+  const m = me();
+  const soon = () => h('button.btn.btn-lg.btn-block', { disabled: true }, 'Bientôt disponible');
+  const premiumAction = () => {
+    if (!open) return soon();
+    if (hasPremium()) return h('div.owned-box',
+      h('p.owned', m?.ending ? `✓ Premium actif jusqu’au ${fmtDate(premiumUntil())} (résilié, ne sera pas renouvelé)` : `✓ Premium actif · ${m?.plan === 'year' ? 'annuel' : 'mensuel'}, renouvelé le ${fmtDate(premiumUntil())}`),
+      m?.manage && h('button.btn.btn-sm', { onclick: manage, disabled: !!busy }, 'Gérer mon abonnement (carte, reçus, résiliation)'));
+    return h('div.buy-row',
+      h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => buy(PRODUCT.year), disabled: !!busy }, busy === PRODUCT.year ? 'Ouverture du paiement…' : `${OFFERS.premium.yearly} / an`, h('small.save', ` ${OFFERS.premium.saving}`)),
+      h('button.btn.btn-lg.btn-block', { onclick: () => buy(PRODUCT.month), disabled: !!busy }, busy === PRODUCT.month ? 'Ouverture du paiement…' : `${OFFERS.premium.monthly} / mois`));
+  };
+  const passAction = () => {
+    if (!open) return soon();
+    if (hasPremium()) return h('p.owned', '✓ Inclus dans ton Premium');
+    return h('div.owned-box',
+      hasPass() && h('p.owned', `✓ Pass actif jusqu’à ${fmtTime(passUntil())}`),
+      h('button.btn.btn-lg.btn-block', { onclick: () => buy(PRODUCT.pass), disabled: !!busy, style: { background: 'linear-gradient(120deg,#4cc9f0,#3ddc97)', color: '#06281c', border: 0 } },
+        busy === PRODUCT.pass ? 'Ouverture du paiement…' : hasPass() ? 'Prolonger de 24 h' : 'Acheter le Pass Soirée'));
+  };
+  return h('div',
+    open && testMode() && h('p.panel.test-banner', '🧪 Paiements de test (réservés aux testeurs) : carte 4242 4242 4242 4242, date future, n’importe quel code. Aucun argent n’est débité.'),
+    h('div.offers',
+      h('div.offer.premium.panel',
+        h('span.chip.chip-premium', { style: { alignSelf: 'flex-start' } }, '★ Abonnement'),
+        h('h3', OFFERS.premium.name),
+        h('div.price', OFFERS.premium.monthly, h('small', ' / mois  ·  ou ' + OFFERS.premium.yearly + ' / an')),
+        h('ul', OFFERS.premium.perks.map((p) => h('li', p))),
+        premiumAction()),
+      h('div.offer.party.panel',
+        h('span.chip', { style: { alignSelf: 'flex-start' } }, '🎟️ Achat unique'),
+        h('h3', OFFERS.pass.name),
+        h('div.price', OFFERS.pass.price, h('small', ' · valable ' + OFFERS.pass.duration)),
+        h('ul', OFFERS.pass.perks.map((p) => h('li', p))),
+        passAction())),
+    open && h('p.muted.small-print', 'Paiement sécurisé par Stripe (carte, TWINT, Apple Pay, Google Pay). Achat rattaché à ton compte ManiGames, valable sur tous tes appareils. Premium se résilie en deux clics, sans engagement.'));
 }
 
-function buy(kind) {
-  // Prototype : à remplacer par Stripe Checkout / Payment Link + vérification serveur.
-  if (kind === 'premium') activatePremium(); else activatePass();
-  confetti(); toast(kind === 'premium' ? 'Premium activé (démo, aucun paiement)' : 'Pass Soirée activé 24 h (démo, aucun paiement)');
-  route();
+async function buy(productId) {
+  if (busy) return;
+  busy = productId; route();
+  const r = await checkout(productId);
+  if (!r) return; // redirection vers Stripe
+  busy = ''; route();
+  toast(r.error);
+  if (r.login) openAccount();
+}
+async function manage() {
+  if (busy) return;
+  busy = 'portal'; route();
+  const err = await managePremium();
+  if (!err) return;
+  busy = ''; route();
+  toast(err);
 }
 let route = () => {};
 export const setRerender = (f) => { route = f; };
@@ -135,10 +168,12 @@ export function premiumPage(root) {
   clear(root).append(topbar(), h('div.container.page',
     h('a.back-link', { href: '#/', html: icon('back', 18) + ' Tous les jeux' }),
     h('h1', 'Jouer sans pub, ', h('span.grad-text', 'soutenir le projet')),
-    h('p.muted', { style: { marginBottom: '28px', maxWidth: '60ch' } }, `Les ${GAMES.length} jeux restent gratuits en ligne. Deux options pour aller plus loin : l’abonnement Premium (jeu hors ligne, salons privés, stats…) pour les joueurs réguliers, et le Pass Soirée pour un soir de fête avec le Mode Fête multi-écrans. ${SALES_OPEN ? 'Prototype : les boutons activent l’offre en local, sans paiement.' : 'Les offres arrivent bientôt. En attendant, tout est offert : Mode Fête, jeu hors ligne et archives du Défi du jour.'}`),
+    h('p.muted', { style: { marginBottom: '28px', maxWidth: '60ch' } }, `Les ${GAMES.length} jeux restent gratuits en ligne. Deux options pour aller plus loin : l’abonnement Premium (jeu hors ligne, salons privés, stats…) pour les joueurs réguliers, et le Pass Soirée pour un soir de fête avec le Mode Fête multi-écrans. ${salesOpen() ? 'Sans pub, pour toujours.' : 'Les offres arrivent bientôt. En attendant, tout est offert : Mode Fête, jeu hors ligne et archives du Défi du jour.'}`),
     offers(),
-    SALES_OPEN && (isPremium() || hasPass()) && h('div.btn-row', { style: { marginTop: '24px', justifyContent: 'flex-start' } },
-      h('button.btn.btn-sm', { onclick: () => { cancelPremium(); cancelPass(); toast('Offres réinitialisées'); route(); } }, 'Réinitialiser la démo'))));
+    salesOpen() && !account() && h('div.panel.lock-card', { style: { marginTop: '24px' } },
+      h('span.icon', '👤'),
+      h('div', { style: { flex: 1 } }, h('b', 'Un compte ManiGames pour acheter'), h('p.muted', { style: { fontSize: '14px' } }, 'Gratuit et sans e-mail : ton achat te suit sur tous tes appareils et ne se perd jamais.')),
+      h('button.btn.btn-sm.btn-primary', { onclick: openAccount }, 'Se connecter'))));
 }
 
 /** Profil + quêtes du jour, en haut de l'accueil. */
@@ -185,7 +220,7 @@ export function profilePage(root) {
           h('span', { style: { fontSize: '26px', opacity: m ? 1 : 0.25 } }, m ? MEDALS[m - 1].icon : '🏅'))))),
     h('section', h('div.section-head', h('h2', `Succès (${all.filter((a) => ach[a.id]).length}/${all.length})`)),
       h('div.ach-grid', all.map((a) => h('div.ach', { class: ach[a.id] ? '' : 'locked' }, h('span', a.icon), h('div', h('b', a.name), h('small', a.desc + (a.game ? ` · ${a.game}` : ''))))))),
-    SALES_OPEN && h('div.panel.lock-card', { style: { marginTop: '8px' } },
+    salesOpen() && h('div.panel.lock-card', { style: { marginTop: '8px' } },
       h('span.icon', isPremium() ? '📈' : '🔒'),
       h('div', { style: { flex: 1 } }, h('b', 'Statistiques avancées'), h('p.muted', { style: { fontSize: '14px' } }, 'Courbes de progression et comparaison avec tes amis, avec Premium.')),
       !isPremium() && h('a.btn.btn-sm.btn-primary', { href: '#/premium' }, 'Débloquer'))));
