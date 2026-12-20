@@ -99,7 +99,9 @@ export const ACHIEVEMENTS = [
   { id: 'explorer', icon: '🧭', name: 'Explorateur·rice', desc: 'Essaie 10 jeux différents' },
   { id: 'all20', icon: '🗺️', name: 'Grand voyageur', desc: 'Joue à 20 jeux différents' },
   { id: 'all40', icon: '🌍', name: 'Tour du monde', desc: 'Joue à 40 jeux différents' },
-  { id: 'all60', icon: '🏆', name: 'Tour complet', desc: 'Joue aux 60 jeux' },
+  { id: 'all60', icon: '🏆', name: 'Grand tour', desc: 'Joue à 60 jeux différents' },
+  { id: 'all80', icon: '🎡', name: 'Globe-trotteur', desc: 'Joue à 80 jeux différents' },
+  { id: 'all100', icon: '👑', name: 'Tour complet', desc: 'Joue aux 100 jeux' },
   { id: 'gold1', icon: '🥇', name: 'Premier or', desc: 'Décroche une médaille d’or' },
   { id: 'gold5', icon: '🏅', name: 'Collection dorée', desc: 'Décroche 5 médailles d’or' },
   { id: 'plat1', icon: '💎', name: 'Platine !', desc: 'Décroche une médaille de platine' },
@@ -182,6 +184,8 @@ export function recordGame(meta, res, games) {
   if (totals.played.length >= 20) unlock('all20', out.achievements);
   if (totals.played.length >= 40) unlock('all40', out.achievements);
   if (totals.played.length >= 60) unlock('all60', out.achievements);
+  if (totals.played.length >= 80) unlock('all80', out.achievements);
+  if (totals.played.length >= 100) unlock('all100', out.achievements);
   if (totals.multi >= 5) unlock('party', out.achievements);
   if (st.n >= 3) unlock('streak3', out.achievements);
   if (st.n >= 7) unlock('streak7', out.achievements);

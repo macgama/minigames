@@ -26,3 +26,19 @@ export function scoreTable(players, key = 'pts', unit = 'pts') {
 export const posIn = (stage, el) => { const r = el.getBoundingClientRect(), s = stage.getBoundingClientRect(); return [r.left - s.left + r.width / 2, r.top - s.top]; };
 
 export const fr = (v, d = 1) => v.toFixed(d).replace('.', ',');
+
+/**
+ * Terrain logique LW × LH mis à l'échelle dans le canvas (bandes sur les côtés si besoin).
+ * f.begin(g) applique la transformation ; f.local(e) donne la position d'un pointeur en unités logiques.
+ */
+export function fitField(view, LW, LH) {
+  const f = { LW, LH, s: 1, ox: 0, oy: 0 };
+  f.update = () => { f.s = Math.min(view.w / LW, view.h / LH); f.ox = (view.w - LW * f.s) / 2; f.oy = (view.h - LH * f.s) / 2; return f; };
+  f.begin = (g) => { f.update(); g.setTransform(view.dpr * f.s, 0, 0, view.dpr * f.s, view.dpr * f.ox, view.dpr * f.oy); };
+  f.end = (g) => g.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+  f.local = (e) => { const p = view.pos(e); f.update(); return { x: (p.x - f.ox) / f.s, y: (p.y - f.oy) / f.s }; };
+  return f.update();
+}
+
+/** Mode « jour » : même graine pour tout le monde aujourd'hui. */
+export const daySeed = (id) => `${id}-${new Date().getFullYear()}-${new Date().getMonth() + 1}-${new Date().getDate()}`;

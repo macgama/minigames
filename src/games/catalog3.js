@@ -147,4 +147,3 @@ export const GAMES_41_60 = [
     feats: { blanchi: F('🧱', 'Grand chelem', 'Gagne sans que l’ordi marque'), joker: F('🃏', 'Stratège', 'Utilise les 3 jokers et gagne'), eclair: F('⚡', 'Buzzer', 'Réponds juste en moins de 1,5 s') },
     load: () => import('./quiz-duel.js') },
 ];
-GAMES_41_60.forEach((g) => (g.isNew = true));
