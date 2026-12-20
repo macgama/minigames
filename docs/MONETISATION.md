@@ -2,9 +2,9 @@
 
 Décision : **pas de pub**. Les 20 jeux sont gratuits en ligne pour tous (le Mode Fête multi-écrans demande le Pass Soirée ou Premium). Le jeu hors ligne est réservé à Premium. Prix validés le 27.11.2026.
 
-## Manigames Premium (abonnement)
+## Minigames Premium (achat unique)
 
-Prix indicatifs : CHF 3.90 / mois ou CHF 29.90 / an.
+CHF 9.99, une fois, à vie (décidé le 20.12.2026, comme les autres jeux de manigames.online). Les nouveaux jeux sont inclus et téléchargés pour le hors ligne à la visite suivante.
 
 - Tous les jeux téléchargés pour jouer hors ligne
 - Salons privés pour défier ses amis
@@ -14,7 +14,7 @@ Prix indicatifs : CHF 3.90 / mois ou CHF 29.90 / an.
 
 ## Pass Soirée (achat unique)
 
-Prix indicatif : CHF 4.90, valable 24 h.
+CHF 2.99, valable 24 h (20.12.2026). Essai gratuit du Mode Fête : 10 minutes, une fois par appareil.
 
 - Débloque le Mode Fête multi-écrans (un écran hôte, jusqu’à 8 téléphones manettes)
 - Seul l’hôte paie : les invités n’ont rien à installer ni à payer

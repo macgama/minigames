@@ -3,7 +3,7 @@ import { h, clear } from './core/dom.js';
 import { GAMES, CATS } from './games/index.js';
 import { getBest, store, totalPlays } from './core/store.js';
 import { icon } from './icons.js';
-import { OFFERS, PRODUCT, salesOpen, testMode, isPremium, hasPremium, hasPass, passUntil, premiumUntil, me, checkout, managePremium } from './core/premium.js';
+import { OFFERS, PRODUCT, salesOpen, testMode, isPremium, hasPremium, hasPass, passUntil, premiumUntil, me, checkout, managePremium, trialState, trialLeft } from './core/premium.js';
 import { dayNumber } from './core/rng.js';
 import { toast, confetti } from './core/fx.js';
 import { installPrompt } from './pwa.js';
@@ -110,18 +110,23 @@ function offers() {
   const soon = () => h('button.btn.btn-lg.btn-block', { disabled: true }, 'Bientôt disponible');
   const premiumAction = () => {
     if (!open) return soon();
+    if (m?.lifetime) return h('div.owned-box',
+      h('p.owned', '✓ Premium à vie, merci !'),
+      m?.manage && h('button.btn.btn-sm', { onclick: manage, disabled: !!busy }, 'Mes reçus'));
+    // ancien abonnement de test (décembre 2026) : on l'affiche tant qu'il court
     if (hasPremium()) return h('div.owned-box',
-      h('p.owned', m?.ending ? `✓ Premium actif jusqu’au ${fmtDate(premiumUntil())} (résilié, ne sera pas renouvelé)` : `✓ Premium actif · ${m?.plan === 'year' ? 'annuel' : 'mensuel'}, renouvelé le ${fmtDate(premiumUntil())}`),
-      m?.manage && h('button.btn.btn-sm', { onclick: manage, disabled: !!busy }, 'Gérer mon abonnement (carte, reçus, résiliation)'));
+      h('p.owned', `✓ Premium actif jusqu’au ${fmtDate(premiumUntil())}${m?.ending ? ' (résilié)' : ''}`),
+      m?.manage && h('button.btn.btn-sm', { onclick: manage, disabled: !!busy }, 'Gérer mon abonnement'));
     return h('div.buy-row',
-      h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => buy(PRODUCT.year), disabled: !!busy }, busy === PRODUCT.year ? 'Ouverture du paiement…' : `${OFFERS.premium.yearly} / an`, h('small.save', ` ${OFFERS.premium.saving}`)),
-      h('button.btn.btn-lg.btn-block', { onclick: () => buy(PRODUCT.month), disabled: !!busy }, busy === PRODUCT.month ? 'Ouverture du paiement…' : `${OFFERS.premium.monthly} / mois`));
+      h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => buy(PRODUCT.premium), disabled: !!busy }, busy === PRODUCT.premium ? 'Ouverture du paiement…' : `Acheter Premium · ${OFFERS.premium.price}`));
   };
   const passAction = () => {
     if (!open) return soon();
     if (hasPremium()) return h('p.owned', '✓ Inclus dans ton Premium');
+    const t = trialState();
     return h('div.owned-box',
       hasPass() && h('p.owned', `✓ Pass actif jusqu’à ${fmtTime(passUntil())}`),
+      !hasPass() && t !== 'over' && h('a.btn.btn-block', { href: '#/jeu/mode-fete' }, t === 'running' ? `Essai en cours · encore ${Math.ceil(trialLeft() / 60000)} min` : 'Essayer gratuitement 10 min'),
       h('button.btn.btn-lg.btn-block', { onclick: () => buy(PRODUCT.pass), disabled: !!busy, style: { background: 'linear-gradient(120deg,#4cc9f0,#3ddc97)', color: '#06281c', border: 0 } },
         busy === PRODUCT.pass ? 'Ouverture du paiement…' : hasPass() ? 'Prolonger de 24 h' : 'Acheter le Pass Soirée'));
   };
@@ -129,18 +134,18 @@ function offers() {
     open && testMode() && h('p.panel.test-banner', '🧪 Paiements de test (réservés aux testeurs) : carte 4242 4242 4242 4242, date future, n’importe quel code. Aucun argent n’est débité.'),
     h('div.offers',
       h('div.offer.premium.panel',
-        h('span.chip.chip-premium', { style: { alignSelf: 'flex-start' } }, '★ Abonnement'),
+        h('span.chip.chip-premium', { style: { alignSelf: 'flex-start' } }, '★ Achat unique'),
         h('h3', OFFERS.premium.name),
-        h('div.price', OFFERS.premium.monthly, h('small', ' / mois  ·  ou ' + OFFERS.premium.yearly + ' / an')),
+        h('div.price', OFFERS.premium.price, h('small', ' · une fois, à vie')),
         h('ul', OFFERS.premium.perks.map((p) => h('li', p))),
         premiumAction()),
       h('div.offer.party.panel',
-        h('span.chip', { style: { alignSelf: 'flex-start' } }, '🎟️ Achat unique'),
+        h('span.chip', { style: { alignSelf: 'flex-start' } }, '🎟️ Pour un soir'),
         h('h3', OFFERS.pass.name),
         h('div.price', OFFERS.pass.price, h('small', ' · valable ' + OFFERS.pass.duration)),
         h('ul', OFFERS.pass.perks.map((p) => h('li', p))),
         passAction())),
-    open && h('p.muted.small-print', 'Paiement sécurisé par Stripe (carte, TWINT, Apple Pay, Google Pay). Achat rattaché à ton compte ManiGames, valable sur tous tes appareils. Premium se résilie en deux clics, sans engagement.'));
+    open && h('p.muted.small-print', 'Paiement sécurisé par Stripe (carte, TWINT, Apple Pay, Google Pay). Achats rattachés à ton compte ManiGames, valables sur tous tes appareils. Pas d’abonnement : tu paies une fois.'));
 }
 
 async function buy(productId) {
@@ -168,7 +173,7 @@ export function premiumPage(root) {
   clear(root).append(topbar(), h('div.container.page',
     h('a.back-link', { href: '#/', html: icon('back', 18) + ' Tous les jeux' }),
     h('h1', 'Jouer sans pub, ', h('span.grad-text', 'soutenir le projet')),
-    h('p.muted', { style: { marginBottom: '28px', maxWidth: '60ch' } }, `Les ${GAMES.length} jeux restent gratuits en ligne. Deux options pour aller plus loin : l’abonnement Premium (jeu hors ligne, salons privés, stats…) pour les joueurs réguliers, et le Pass Soirée pour un soir de fête avec le Mode Fête multi-écrans. ${salesOpen() ? 'Sans pub, pour toujours.' : 'Les offres arrivent bientôt. En attendant, tout est offert : Mode Fête, jeu hors ligne et archives du Défi du jour.'}`),
+    h('p.muted', { style: { marginBottom: '28px', maxWidth: '60ch' } }, `Les ${GAMES.length} jeux restent gratuits en ligne. Deux options pour aller plus loin : Premium (achat unique : jeu hors ligne, salons privés, stats…) pour les joueurs réguliers, et le Pass Soirée pour un soir de fête avec le Mode Fête multi-écrans. ${salesOpen() ? 'Sans pub, pour toujours.' : 'Les offres arrivent bientôt. En attendant, tout est offert : Mode Fête, jeu hors ligne et archives du Défi du jour.'}`),
     offers(),
     salesOpen() && !account() && h('div.panel.lock-card', { style: { marginTop: '24px' } },
       h('span.icon', '👤'),

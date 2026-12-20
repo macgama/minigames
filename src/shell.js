@@ -4,7 +4,7 @@ import { sfx, vibrate } from './core/sfx.js';
 import { confetti, toast } from './core/fx.js';
 import { getBest, submitScore } from './core/store.js';
 import { share } from './core/share.js';
-import { canParty } from './core/premium.js';
+import { canParty, canPartyNow, trialState, trialLeft, startTrial, TRIAL_MS, OFFERS } from './core/premium.js';
 import { makeRng } from './core/rng.js';
 import { MEDALS, medalFor, nextMedal, bestMedal, recordGame, profile, saveProfile, noteChallengeSent } from './core/progress.js';
 import { GAMES } from './games/index.js';
@@ -31,11 +31,27 @@ export function mountGame(root, meta) {
   const paintMute = () => { muteBtn.innerHTML = icon(sfx.muted ? 'mute' : 'sound'); muteBtn.setAttribute('aria-label', sfx.muted ? 'Activer le son' : 'Couper le son'); };
   paintMute();
   const stage = h('main.stage');
+  // essai gratuit du Mode Fête : minuteur visible, la partie s'arrête à la fin des 10 minutes
+  const isParty = meta.premium === 'pass';
+  const trialChip = h('span.chip.trial-chip', { title: 'Essai gratuit du Mode Fête', style: { display: 'none' } });
+  const showChip = (on) => { trialChip.style.display = on ? '' : 'none'; };
+  let trialTimer = 0;
+  function watchTrial() {
+    if (!isParty || trialTimer) return;
+    const tick = () => {
+      if (canParty() || destroyed) { showChip(false); clearInterval(trialTimer); trialTimer = 0; return; }
+      const left = trialLeft();
+      showChip(true);
+      trialChip.textContent = `Essai ${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
+      if (left <= 0) { clearInterval(trialTimer); trialTimer = 0; showChip(false); stop(); clear(stage); locked(true); sfx.click?.(); }
+    };
+    trialTimer = setInterval(tick, 1000); tick();
+  }
   const shell = h('div.game-shell', { style: { '--c1': meta.c1, '--c2': meta.c2, '--c1-a': meta.c1 + '40', '--c2-a': meta.c2 + '30' } },
     h('header.game-header',
       h('a.btn.btn-icon.btn-ghost', { href: '#/', 'aria-label': 'Retour à l’accueil', html: icon('back') }),
       h('div.title', h('span.emoji', meta.emoji), h('h1', meta.title)),
-      hudEl, muteBtn,
+      trialChip, hudEl, muteBtn,
       h('button.btn.btn-icon.btn-ghost', { 'aria-label': 'Règles', html: icon('help'), onclick: () => { stop(); intro(); } })),
     stage);
   clear(root).append(shell);
@@ -44,7 +60,12 @@ export function mountGame(root, meta) {
   function stop() { cleanups.forEach((f) => { try { f(); } catch (e) { console.error(e); } }); cleanups = []; hudEl.replaceChildren(); clear(stage); }
 
   function intro() {
-    if (meta.premium === 'pass' && !canParty()) return locked();
+    if (isParty && !canParty()) {
+      const t = trialState();
+      if (t === 'unused') return trialOffer();
+      if (t === 'over') return locked(true);
+      watchTrial();
+    }
     let mode = challenge?.mode || meta.modes?.[0]?.id;
     const seg = meta.modes && !challenge && h('div.seg', { role: 'group', 'aria-label': 'Mode de jeu' }, meta.modes.map((m) => h('button', {
       'aria-pressed': String(m.id === mode), onclick: (e) => { mode = m.id; [...seg.children].forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); sfx.click(); paintModeDesc(); },
@@ -60,15 +81,26 @@ export function mountGame(root, meta) {
       seg, meta.modes && modeDesc,
       medalRow(meta, null, bestMedal(meta.id)),
       meta.online && h('p.note', '🛰️ ', meta.online),
-      h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => { if (meta.premium === 'pass' && !canParty()) { clear(stage); return locked(); } sfx.unlock(); sfx.go(); start(mode); } }, challenge ? 'Relever le défi' : 'Jouer'),
+      h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => { if (isParty && !canPartyNow()) { stop(); clear(stage); return intro(); } sfx.unlock(); sfx.go(); start(mode); } }, challenge ? 'Relever le défi' : 'Jouer'),
       best && h('p.faint', `Ton record : ${best.display}`));
     stage.append(h('div.overlay', card));
   }
 
-  function locked() {
+  function trialOffer() {
+    stage.append(h('div.overlay', h('div.card.intro-card',
+      h('div.tile', meta.emoji), h('h2', meta.title), h('p.muted', meta.tagline),
+      h('ol.rules', meta.rules.map((r, i) => h('li', h('span', i + 1), h('span', r)))),
+      h('p', `Essaie-le gratuitement pendant ${TRIAL_MS / 60000} minutes, avec tes invités. Ensuite, le Pass Soirée (${OFFERS.pass.price}, 24 h) ou Premium le débloquent.`),
+      h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => { startTrial(); stop(); clear(stage); intro(); } }, `Essayer gratuitement ${TRIAL_MS / 60000} min`),
+      h('a.btn.btn-block', { href: '#/premium' }, `Pass Soirée · ${OFFERS.pass.price}`))));
+  }
+
+  function locked(trialOver = false) {
     stage.append(h('div.overlay', h('div.card',
-      h('div.tile', '🔒'), h('h2', 'Pass Soirée requis'),
-      h('p.muted', 'Le Mode Fête transforme les téléphones de tes invités en manettes. Il se débloque avec le Pass Soirée (paiement unique, 24 h) ou l’abonnement Premium.'),
+      h('div.tile', trialOver ? '⏱️' : '🔒'), h('h2', trialOver ? 'Fin de l’essai gratuit' : 'Pass Soirée requis'),
+      h('p.muted', trialOver
+        ? `Ces ${TRIAL_MS / 60000} minutes vous ont plu ? Le Pass Soirée (${OFFERS.pass.price}) débloque le Mode Fête pendant 24 h, pour toi et tous tes invités. Premium l’inclut à vie.`
+        : 'Le Mode Fête transforme les téléphones de tes invités en manettes. Il se débloque avec le Pass Soirée (paiement unique, 24 h) ou Premium.'),
       h('a.btn.btn-primary.btn-lg.btn-block', { href: '#/premium' }, 'Voir les offres'),
       h('a.btn.btn-block', { href: '#/' }, 'Retour aux jeux'))));
   }
@@ -183,5 +215,5 @@ export function mountGame(root, meta) {
   }
 
   intro();
-  return () => { destroyed = true; stop(); };
+  return () => { destroyed = true; clearInterval(trialTimer); stop(); };
 }
