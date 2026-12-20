@@ -1,7 +1,7 @@
 // Robot de test : lance chaque jeu dans chaque mode et joue au hasard (doigt, souris, clavier).
 // Signale les erreurs JavaScript, et dit si la partie est allée jusqu'à l'écran de résultats.
 // Usage : npx vite --port 5173 &  puis  node scripts/playtest.mjs [id1,id2] [secondes] [appareil]
-//   appareil : phone | tablet | desktop (défaut desktop)
+//   appareil : phone | tablet | desktop | small (portable 1024×600) (défaut desktop)
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 const require = createRequire(import.meta.url);
@@ -12,7 +12,7 @@ const BASE = process.env.BASE || 'http://localhost:5173/';
 const ids = process.argv[2] && process.argv[2] !== 'all' ? process.argv[2].split(',') : null;
 const secs = Number(process.argv[3] || 25);
 const device = process.argv[4] || 'desktop';
-const ctxOpts = device === 'phone' ? devices['iPhone 13'] : device === 'tablet' ? { viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true } : { viewport: { width: 1366, height: 768 } };
+const ctxOpts = device === 'phone' ? devices['iPhone 13'] : device === 'tablet' ? { viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true } : device === 'small' ? { viewport: { width: 1024, height: 600 } } : { viewport: { width: 1366, height: 768 } };
 
 const browser = await chromium.launch();
 const context = await browser.newContext(ctxOpts);
