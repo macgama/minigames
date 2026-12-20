@@ -99,8 +99,9 @@ export const GAMES = [
 import { EXTRAS } from './extras.js';
 import { NEW_GAMES } from './catalog2.js';
 import { GAMES_41_60 } from './catalog3.js';
+import { GAMES_61_80 } from './catalog4.js';
 for (const g of GAMES) Object.assign(g, EXTRAS[g.id] || {});
-GAMES.push(...NEW_GAMES, ...GAMES_41_60);
+GAMES.push(...NEW_GAMES, ...GAMES_41_60, ...GAMES_61_80);
 export const byId = (id) => GAMES.find((g) => g.id === id);
 export const CATS = [
   { id: 'all', label: 'Tous' },

@@ -144,4 +144,3 @@ export const NEW_GAMES = [
     online: 'Prototype : un téléphone qu’on se passe. Version « un téléphone par joueur » : relais en ligne à ajouter (comme le Mode Fête).',
     load: () => import('./loup-garou.js') },
 ];
-NEW_GAMES.forEach((g) => (g.isNew = true));
