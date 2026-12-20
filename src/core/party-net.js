@@ -67,7 +67,7 @@ export function hostNet(room, onStatus = () => {}) {
 }
 
 /**
- * Téléphone manette. onStatus('connecting' | 'online' | 'lost' | 'noroom' | 'offline').
+ * Téléphone manette. onStatus('signal' | 'connecting' | 'blocked' | 'online' | 'lost' | 'noroom' | 'offline').
  * Les messages envoyés avant la connexion attendent et partent dès qu'elle est prête.
  */
 export function padNet(room, onStatus = () => {}) {
@@ -82,7 +82,9 @@ export function padNet(room, onStatus = () => {}) {
     if (!tries) onStatus('connecting');
     const c = peer.connect(PREFIX + room, { reliable: true });
     conn = c;
-    c.on('open', () => { if (conn !== c) return; tries = 0; onStatus('online'); queue.splice(0).forEach((m) => c.send(m)); });
+    // L'écran est trouvé mais la liaison directe ne s'ouvre pas (routeur, pare-feu) : on le dit et on réessaie.
+    const stall = setTimeout(() => { if (conn !== c || c.open || dead) return; conn = null; c.close(); tries++; onStatus('blocked'); again(1500); }, 10000);
+    c.on('open', () => { clearTimeout(stall); if (conn !== c) return; tries = 0; onStatus('online'); queue.splice(0).forEach((m) => c.send(m)); });
     c.on('data', (m) => b.deliver(m));
     c.on('close', () => { if (conn !== c || dead) return; conn = null; onStatus('lost'); again(1500); });
     c.on('error', () => { if (conn !== c || dead) return; conn = null; again(2000); });

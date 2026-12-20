@@ -196,13 +196,13 @@ export default {
 export function controller(root, params) {
   const room = (params.get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
   const id = 'c-' + Math.random().toString(36).slice(2, 8);
-  let me = null, name = '', joined = false, waitTimer = null, status = 'connecting';
+  let me = null, name = '', joined = false, waitTimer = null, status = 'signal';
   const net = padNet(room, (st) => { status = st; showStatus(); if (st === 'online' && joined && me) net.send({ type: 'join', id, name }); });
   document.title = 'Manette · Minigames';
   const wrap = h('div', { style: { position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '20px', padding: '20px', textAlign: 'center' } });
   const statusEl = h('p.faint', { style: { position: 'fixed', left: 0, right: 0, bottom: '12px', margin: 0, fontSize: '13px', textAlign: 'center', pointerEvents: 'none' } });
   clear(root).append(wrap, statusEl);
-  const STATUS_TXT = { connecting: '⏳ Connexion à l’écran…', online: '🟢 Connecté à l’écran', lost: '🟠 Connexion perdue, reconnexion…', noroom: `🔴 Aucun écran trouvé pour le salon ${room || '????'}`, offline: '🔴 Pas d’Internet, nouvel essai…' };
+  const STATUS_TXT = { signal: '⏳ Recherche du salon en ligne…', connecting: '⏳ Liaison directe avec l’écran…', blocked: '🟠 Le réseau bloque la liaison directe, nouvel essai…', online: '🟢 Connecté à l’écran', lost: '🟠 Connexion perdue, reconnexion…', noroom: `🔴 Aucun écran trouvé pour le salon ${room || '????'}`, offline: '🔴 Pas d’Internet, nouvel essai…' };
   function showStatus() { statusEl.textContent = STATUS_TXT[status] || ''; }
   showStatus();
 
@@ -226,7 +226,9 @@ export function controller(root, params) {
     wrap.replaceChildren(h('div', { style: { fontSize: '60px' } }, '😕'), h('div.big-msg', 'L’écran ne répond pas'),
       h('p.muted', { style: { maxWidth: '360px' } }, status === 'noroom'
         ? `Aucun écran n’a ouvert le salon ${room}. Vérifie que le Mode Fête est bien ouvert sur le grand écran, puis rescanne son QR code (le code change si la page a été rechargée).`
-        : 'Vérifie que ce téléphone et le grand écran ont Internet, puis réessaie.'),
+        : status === 'blocked' || status === 'connecting'
+          ? 'Le salon est trouvé, mais le réseau (box Wi-Fi ou pare-feu) empêche ce téléphone de se relier directement à l’écran. Essaie avec ce téléphone en 4G/5G (Wi-Fi coupé), puis réessaie.'
+          : 'Vérifie que ce téléphone et le grand écran ont Internet, puis réessaie.'),
       h('button.btn.btn-primary.btn-lg', { onclick: () => { net.retry(); net.send({ type: 'join', id, name }); waiting(); } }, 'Réessayer'));
   };
   const pad = (msg) => {
