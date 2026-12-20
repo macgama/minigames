@@ -1,7 +1,7 @@
-# Minigames · 60 mini-jeux de 30 secondes (par Manigames)
+# Minigames · 100 mini-jeux de 30 secondes (par Manigames)
 
 Plateforme web de mini-jeux rapides (30 s à 3 min), à jouer seul, à deux ou en soirée.
-Responsive (mobile, tablette, ordinateur), installable comme une appli (PWA). Les 60 jeux sont gratuits en ligne, sans publicité. Le **jeu hors ligne est réservé à Premium** : le service worker n'est installé que pour les abonnés.
+Responsive (mobile, tablette, ordinateur), installable comme une appli (PWA). Les 100 jeux sont gratuits en ligne, sans publicité. Le **jeu hors ligne est réservé à Premium** : le service worker n'est installé que pour les abonnés.
 
 Cible : **minigames.manigames.online** (hébergement Infomaniak, fichiers statiques).
 
@@ -43,7 +43,10 @@ src/
   games/extras.js    profondeur des jeux 1 à 20 : modes, seuils de médailles, format des scores, succès propres
   games/catalog2.js  jeux 21 à 40, avec leur profondeur (modes, médailles, succès)
   games/catalog3.js  jeux 41 à 60, idem
-  games/kit.js       aides partagées (passer le téléphone, grilles de choix, tableau des scores)
+  games/catalog4.js  jeux 61 à 80 (arcade, sport, réflexion), idem
+  games/catalog5.js  jeux 81 à 100 (plateau, soirée, quiz), idem
+  games/tour-equipe.js  tours en équipes de 60 s (Mime Express, Mots Interdits)
+  games/kit.js       aides partagées (passer le téléphone, grilles de choix, tableau des scores, terrain mis à l’échelle, graine du jour)
   games/pont-sim.js  simulation physique de Pont Fragile (testable dans Node)
   games/*.js         un fichier par jeu, chargé à la demande
 public/
@@ -65,7 +68,7 @@ scripts/build-maps.mjs    régénère public/data/cartes.json (Natural Earth via
 - **Succès** globaux et propres à chaque jeu, **3 quêtes du jour**, **série** de jours joués.
 - **Défier un ami** : lien avec la même graine et le score à battre.
 - Modes « du jour » (même partie pour tout le monde) : Tap Royale, Défi du Jour (+ Expert), Course de Mots, Gravité Folle, Chasse à l’Intrus, et une vingtaine des nouveaux jeux.
-- Filtre **✨ Nouveaux** et recherche sur l’accueil ; succès « Joue aux 60 jeux ».
+- Filtre **✨ Nouveaux** et recherche sur l’accueil ; succès « Joue aux 100 jeux ».
 
 ## Contenu de chaque jeu
 
@@ -131,5 +134,45 @@ scripts/build-maps.mjs    régénère public/data/cartes.json (Natural Earth via
 | 58 | Pêche Express | Lac, Nuit, Du jour | Tension de ligne, poissons rares, légende | — |
 | 59 | Atelier Couleurs | Peinture, Nuancier, Du jour | Mélange de gouttes, ressemblance en % | — |
 | 60 | Quiz Duel Live | 2 joueurs, Ordi | 48 questions, jokers 50/50, ×2, Gel | Plus de questions |
+| 61 | Casse-Néon | Tableaux, Mur du jour, Turbo | Murs de briques, bonus | — |
+| 62 | Bouclier Orbital | Solo, Coopération, Pluie du jour | Météores à renvoyer, bouclier à deux en coopération | — |
+| 63 | Tunnel Turbo | Course, 5 voies, Tracé du jour | Obstacles qui changent de voie, vitesse croissante | — |
+| 64 | Envol Libellule | Marais, Grand vent, Marais du jour | Vol au battement d’ailes, vent | — |
+| 65 | Tape-Taupe | Solo, 2 joueurs, Jardin du jour | Taupes dorées, hérissons piégés | — |
+| 66 | Archer Zen | Solo, 2 à 4 archers, Tir du jour | Vent, cibles à distance | — |
+| 67 | Basket Flick | Solo, 2 joueurs, Panier du jour | Tir en glissant le doigt | — |
+| 68 | Bowling Express | Solo, 2 à 4 joueurs, Piste du jour | Vrai calcul des strikes et spares, effet | — |
+| 69 | Curling Givré | Contre l’ordi, 2 joueurs | Balayage, maison, manches | — |
+| 70 | Fléchettes | Record, 301, 2 à 4 joueurs | Doubles, triples, finir pile à zéro | — |
+| 71 | Slalom Géant | Géant, Spécial, Piste du jour | Portes rouges et bleues, chrono au dixième | — |
+| 72 | Interrupteurs | Classique, Diagonales, Grilles du jour | Solution minimale calculée exactement | — |
+| 73 | Tuyaux Express | Jardins, Zen, Jardins du jour | Réseaux générés à reconnecter | — |
+| 74 | Pixel Logique | 5 × 5, 8 × 8, Dessins du jour | Dessins à solution unique | Plus de dessins |
+| 75 | Mots Mêlés | Classique, Grand format, Grille du jour | Grilles générées par thème | — |
+| 76 | Mot Caché | Solo, 2 joueurs, Mots du jour | Bougie qui fond, indices | — |
+| 77 | Suite Logique | Mélange, Que des nombres, Suites du jour | Suites générées et vérifiées | — |
+| 78 | Balance Maligne | Énigmes, La fausse pièce, Énigmes du jour | Équations à fruits, pesées | — |
+| 79 | Trait Unique | Classique, Étapes, Grilles du jour | Un seul trait par toutes les cases | — |
+| 80 | Laser Miroir | Laboratoire, Contre la montre, Tableaux du jour | Miroirs à tourner pour guider le laser | — |
+| 81 | Glisse Glace | Banquises, Glace fragile, Du jour | Minimum de glissades calculé, poissons, trous d’eau | — |
+| 82 | Blocs Express | Classique, Chrono, Du jour | Lignes et colonnes, combos, table rase | — |
+| 83 | Compte Juste | Solo, 2 joueurs, Du jour | Cibles toujours atteignables, une solution affichée | — |
+| 84 | Retournement | Ordi, Ordi malin, 2 joueurs | Ordi qui vise les coins et prévoit 2 coups | — |
+| 85 | Quatre en Ligne | Ordi, Ordi malin, 2 joueurs | Ordi qui calcule plusieurs coups à l’avance | — |
+| 86 | Morpion Ultime | Ordi, 2 joueurs | 9 morpions, coup qui envoie l’adversaire | — |
+| 87 | Points et Carrés | Ordi, Grande grille, 2 à 4 joueurs | Ordi qui évite de donner les chaînes | — |
+| 88 | Allumettes | Rangée, Tas, 2 joueurs | Tournoi de 5 manches, ordi parfait à la fin | — |
+| 89 | Bataille Navale | Ordi, 2 joueurs, Salve | Amiral qui chasse en damier | — |
+| 90 | Awalé | Ordi, 2 joueurs | Vraies règles (nourrir l’adversaire, grand chelem) | — |
+| 91 | Mime Express | Tout public, Expressions, Enfants | 2 équipes, 3 tours de 60 s | Plus de mots |
+| 92 | Mots Interdits | Classique, Facile | 70 cartes, bouton 🚫 | Plus de cartes |
+| 93 | Qui Suis-Je ? | Personnages, Animaux, Objets | Inclinaison du téléphone (ou toucher) | Plus de mots |
+| 94 | Pouce Tenace | Solo, 2 joueurs, 3 à 6 joueurs | Multitouch, « Changez ! », faux signaux | — |
+| 95 | Tape la Paire | Ordi, 2, 3-4 joueurs, Règles en folie | Paire, couleur, somme 10, sandwich | — |
+| 96 | Grand Prix Hippique | Contre 3 chevaux, 2, 3-4 joueurs | Rythme, souffle, haies | — |
+| 97 | Frise Chrono | Solo, 2 joueurs, Du jour | 73 événements datés | Plus d’événements |
+| 98 | Jacques a Dit | Solo, 2 joueurs, Du jour | Consignes pièges, couleurs trompeuses | — |
+| 99 | Coffre-Fort | Cambriolage, En silence, Du jour | Cliquetis, aiguille, vibrations | — |
+| 100 | Feu d’Artifice | Spectacle, Bouquet final, Du jour | Explosions au sommet, combos | — |
 
 Voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (ce qu’il faut côté serveur) et [docs/MONETISATION.md](docs/MONETISATION.md) (offres sans pub).
