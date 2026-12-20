@@ -59,6 +59,7 @@
 *::after { box-sizing: border-box; }
 
 html, body { margin: 0; height: 100%; }
+html { overflow-x: clip; } /* filet : un élément trop large ne doit pas élargir toute la page sur mobile */
 body {
   background: var(--bg);
   background-image:
