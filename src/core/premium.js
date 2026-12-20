@@ -1,7 +1,8 @@
 /**
  * Offres payantes, vendues par le serveur des comptes ManiGames (Stripe Checkout) :
- * - Minigames Premium (CHF 3.90 / mois ou 29.90 / an) : jeux hors ligne, salons privés, stats, défis exclusifs et archives, Mode Fête inclus.
- * - Pass Soirée (CHF 4.90, 24 h) : Mode Fête multi-écrans pour l'hôte (invités gratuits).
+ * - Minigames Premium (CHF 9.99, achat unique, à vie) : jeux hors ligne (nouveaux jeux compris), salons privés, stats,
+ *   défis exclusifs et archives, Mode Fête inclus.
+ * - Pass Soirée (CHF 2.99, 24 h) : Mode Fête multi-écrans pour l'hôte (invités gratuits). Essai gratuit de 10 min par appareil.
  *
  * Les droits sont rattachés au compte ManiGames et lus sur le serveur (GET /minigames/shop/status) ; une copie reste
  * sur l'appareil pour le jeu hors ligne. Tant que la boutique est fermée (pas de clé Stripe, ou clé de test et
@@ -11,12 +12,12 @@ import { store } from './store.js';
 import { enableOffline, disableOffline } from '../pwa.js';
 
 export const OFFERS = {
-  premium: { name: 'Minigames Premium', monthly: 'CHF 3.90', yearly: 'CHF 29.90', saving: '−36 %',
-    perks: ['Tous les jeux téléchargés pour jouer hors ligne', 'Salons privés pour défier tes amis', 'Statistiques détaillées et historique', 'Défis exclusifs et archives du Défi du jour', 'Mode Fête inclus, sans limite'] },
-  pass: { name: 'Pass Soirée', price: 'CHF 4.90', duration: '24 h',
-    perks: ['Mode Fête multi-écrans débloqué 24 h', 'Jusqu’à 8 manettes (les téléphones des invités)', 'Invités : rien à payer, rien à installer', 'Paiement unique, sans abonnement'] },
+  premium: { name: 'Minigames Premium', price: 'CHF 9.99',
+    perks: ['Tous les jeux téléchargés pour jouer hors ligne, les nouveaux aussi', 'Salons privés pour défier tes amis', 'Statistiques détaillées et historique', 'Défis exclusifs et archives du Défi du jour', 'Mode Fête inclus, sans limite'] },
+  pass: { name: 'Pass Soirée', price: 'CHF 2.99', duration: '24 h',
+    perks: ['Essai gratuit de 10 minutes avant d’acheter', 'Mode Fête multi-écrans débloqué 24 h', 'Jusqu’à 8 manettes (les téléphones des invités)', 'Invités : rien à payer, rien à installer', 'Paiement unique, sans abonnement'] },
 };
-export const PRODUCT = { month: 'mg_premium_month', year: 'mg_premium_year', pass: 'mg_pass_soiree' };
+export const PRODUCT = { premium: 'mg_premium', pass: 'mg_pass_soiree' };
 
 const DEFAULT_API = 'https://pixelsports.manigames.online/api';
 const K = 'shop'; // copie locale : { mode, test, me, at, acc } (jamais envoyée avec la sauvegarde)
@@ -46,6 +47,20 @@ export const isPremium = () => !salesOpen() || premiumUntil() > Date.now();
 export const hasPremium = () => premiumUntil() > Date.now();
 export const hasPass = () => passUntil() > Date.now();
 export const canParty = () => isPremium() || hasPass();
+
+/* ---------- Essai gratuit du Mode Fête : 10 minutes, une fois par appareil ---------- */
+export const TRIAL_MS = 10 * 60_000;
+const K_TRIAL = 'feteTrial';
+/** 'unused' (jamais lancé), 'running' (en cours) ou 'over' (terminé) */
+export function trialState(now = Date.now()) {
+  const t = store.get(K_TRIAL);
+  if (!t?.start) return 'unused';
+  return now - t.start < TRIAL_MS ? 'running' : 'over';
+}
+export const trialLeft = (now = Date.now()) => Math.max(0, (store.get(K_TRIAL)?.start || 0) + TRIAL_MS - now);
+export function startTrial() { if (trialState() === 'unused') store.set(K_TRIAL, { start: Date.now() }); }
+/** Mode Fête jouable maintenant : payé (Pass ou Premium), boutique fermée, ou essai en cours */
+export const canPartyNow = () => canParty() || trialState() === 'running';
 
 function setState(next) {
   const before = JSON.stringify(state);

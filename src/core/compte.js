@@ -15,7 +15,7 @@ const SCRIPT = 'https://manigames.online/compte/compte.js';
 const GAME = 'minigames';
 const K_SAVE = 'manigames.save.' + GAME; // sauvegarde lue par compte.js
 // Réglages propres à l'appareil, jamais envoyés : son, joueurs de la soirée, filtre, offres de démo.
-const DEVICE_ONLY = /^(muted|playerCount|players|cat|premium|pass|shop)$/;
+const DEVICE_ONLY = /^(muted|playerCount|players|cat|premium|pass|shop|feteTrial)$/;
 
 const listeners = new Set();
 /** fn() à chaque changement du compte (connexion, déconnexion, synchro). */
