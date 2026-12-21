@@ -5,7 +5,7 @@ import { daySeed, passTo } from './kit.js';
 import { keyHint } from '../core/keys.js';
 
 const FRISES = 8;
-const EVENTS = `-17000|Peintures de la grotte de Lascaux|🦬
+export const EVENTS = `-17000|Peintures de la grotte de Lascaux|🦬
 -3300|Invention de l’écriture en Mésopotamie|✍️
 -2560|Construction de la pyramide de Khéops|🔺
 -1332|Toutânkhamon devient pharaon|👑
