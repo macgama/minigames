@@ -1,6 +1,7 @@
 import { h } from '../core/dom.js';
 import { sfx, vibrate, tone } from '../core/sfx.js';
 import { keyHint } from '../core/keys.js';
+import { joinDuel, duelEnd, opponentLeft } from '../core/duel-net.js';
 
 const ROUNDS = 5;
 /** Coup parfait (Nim « misère ») : [tas, combien] ou null si la position est perdante. */
@@ -22,8 +23,13 @@ export function bestMove(heaps, maxTake = Infinity) {
 export const winning = (heaps, maxTake) => !!bestMove(heaps, maxTake) && heaps.some((v) => v > 0);
 
 export default {
-  start(ctx) {
-    const mode = ctx.mode || 'classic', tas = mode === 'tas', duo = mode === 'duo', R = ctx.rng;
+  async start(ctx) {
+    let mode = ctx.mode || 'classic';
+    const net = mode === 'online' ? await joinDuel(ctx) : null;
+    if (!ctx.alive) return;
+    if (mode === 'online' && !net) mode = 'classic';
+    const tas = mode === 'tas', duo = mode === 'duo' || !!net, R = ctx.rng;
+    let remoteTake = null, ended = false;
     const area = h('div.center-stage', { style: { gap: '14px' } }); ctx.stage.append(area);
     let round = 0, wins = 0, results = [], keyH = null;
     ctx.on(window, 'keydown', (e) => keyH?.(e));
@@ -37,13 +43,13 @@ export default {
       const msg = h('div', { style: { fontWeight: 800, minHeight: '26px', fontSize: '18px' } });
       const board = h('div', { style: { display: 'grid', gap: '14px', justifyItems: 'center' } });
       const btns = h('div.btn-row');
-      const who = () => (duo ? (turn ? '🔴 Joueur 2' : '🔵 Joueur 1') : turn ? '🤖 Ordi' : '🙂 Toi');
+      const who = () => (net ? (turn === net.side ? '🙂 À toi' : `⏳ ${net.opp}`) : duo ? (turn ? '🔴 Joueur 2' : '🔵 Joueur 1') : turn ? '🤖 Ordi' : '🙂 Toi');
       const stick = (lit, hl) => h('div', { style: { width: 'clamp(9px,2.4vw,14px)', height: 'clamp(54px,13vw,80px)', borderRadius: '5px', position: 'relative', background: hl ? '#ff5c3a' : 'linear-gradient(90deg,#f3d29a,#d9a75a)', opacity: lit ? 1 : 0.15, transition: 'opacity .3s, transform .3s', transform: hl ? 'translateY(-8px)' : 'none' } },
         h('div', { style: { position: 'absolute', top: '-6px', left: '50%', transform: 'translateX(-50%)', width: '150%', height: '16px', borderRadius: '50%', background: hl ? '#ffd23f' : '#c0392b' } }));
       const render = () => {
         board.replaceChildren(...heaps.map((n, i) => h('div', { style: { display: 'flex', gap: 'clamp(4px,1.4vw,9px)', padding: '10px 12px', borderRadius: '14px', background: tas ? 'rgba(255,255,255,.05)' : 'transparent', flexWrap: 'wrap', justifyContent: 'center', maxWidth: '92vw', minHeight: '70px' } },
           [...Array(n)].map((_, k) => { const el = stick(true, tas ? hoverH === i && k >= hoverK : !turn && !busy && hoverK >= 0 && k >= n - hoverK); if (tas) { el.style.cursor = 'pointer'; el.onpointerenter = () => { hoverH = i; hoverK = k; render(); }; el.onclick = () => humanTake(i, n - k); } return el; }))));
-        btns.replaceChildren(...(tas ? [] : [1, 2, 3].map((t) => h('button.btn.btn-lg', { disabled: busy || (!duo && turn === 1) || t > heaps[0], onpointerenter: () => { hoverK = t; render(); }, onpointerleave: () => { hoverK = -1; render(); }, onclick: () => humanTake(0, t) }, `Prendre ${t}`))));
+        btns.replaceChildren(...(tas ? [] : [1, 2, 3].map((t) => h('button.btn.btn-lg', { disabled: busy || (!duo && turn === 1) || (net && turn !== net.side) || t > heaps[0], onpointerenter: () => { hoverK = t; render(); }, onpointerleave: () => { hoverK = -1; render(); }, onclick: () => humanTake(0, t) }, `Prendre ${t}`))));
         const total = heaps.reduce((a, b) => a + b, 0);
         msg.textContent = `${who()} · ${total} allumette${total > 1 ? 's' : ''}`;
       };
@@ -54,7 +60,8 @@ export default {
         turn = 1 - turn; render();
         if (!duo && turn === 1) { busy = true; render(); ctx.timeout(botTurn, 750); }
       };
-      const humanTake = (i, t) => { if (busy || (!duo && turn === 1) || t < 1 || t > heaps[i] || t > maxTake) return; take(i, t); };
+      const humanTake = (i, t) => { if (busy || (!duo && turn === 1) || (net && turn !== net.side) || t < 1 || t > heaps[i] || t > maxTake) return; net?.send({ i, t }); take(i, t); };
+      remoteTake = (m) => { if (!busy && net && turn !== net.side && m.t >= 1 && m.t <= heaps[m.i] && m.t <= maxTake) take(m.i, m.t); };
       const botTurn = () => {
         busy = false; let m = R.float() < strength ? bestMove(heaps, maxTake) : null;
         if (!m) { const opts = heaps.map((v, i) => i).filter((i) => heaps[i] > 0), i = R.pick(opts); m = [i, R.int(1, Math.min(heaps[i], maxTake))]; }
@@ -69,6 +76,13 @@ export default {
     });
 
     const run = async () => {
+      if (net) {
+        net.onMove((m) => remoteTake?.(m));
+        net.onLeft((m) => { if (ctx.alive && !ended) { ended = true; opponentLeft(ctx, m.name, () => duelEnd(ctx, net, { win: true, label: 'forfait' })); } });
+        const loser = await game(1); if (!ctx.alive || ended) return; ended = true;
+        const won = loser !== net.side; won ? sfx.win() : sfx.lose();
+        return ctx.timeout(() => duelEnd(ctx, net, { win: won, emoji: '🔥', label: won ? `${net.opp} a dû prendre la dernière` : 'tu as dû prendre la dernière' }), 600);
+      }
       if (duo) {
         const loser = await game(1); if (!ctx.alive) return; sfx.win();
         const winner = loser ? '🔵 Joueur 1' : '🔴 Joueur 2';

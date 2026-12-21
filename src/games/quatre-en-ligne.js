@@ -1,6 +1,7 @@
 import { h } from '../core/dom.js';
 import { sfx, vibrate, tone } from '../core/sfx.js';
 import { keyHint } from '../core/keys.js';
+import { joinDuel, duelNames, duelEnd, opponentLeft } from '../core/duel-net.js';
 
 const COLS = 7, ROWS = 6;
 
@@ -57,9 +58,13 @@ export function botCol(b, expert, rnd) {
 }
 
 export default {
-  start(ctx) {
-    const mode = ctx.mode || 'bot', duo = mode === 'duo', expert = mode === 'expert';
-    const names = duo ? ['🔴 Rouge', '🟡 Jaune'] : ['🔴 Toi', '🟡 Ordi'];
+  async start(ctx) {
+    let mode = ctx.mode || 'bot';
+    const net = mode === 'online' ? await joinDuel(ctx) : null;
+    if (!ctx.alive) return;
+    if (mode === 'online' && !net) mode = 'bot';
+    const duo = mode === 'duo' || !!net, expert = mode === 'expert', meP = net ? net.side + 1 : 0;
+    const names = net ? duelNames(net, ['🔴', '🟡']) : duo ? ['🔴 Rouge', '🟡 Jaune'] : ['🔴 Toi', '🟡 Ordi'];
     const b = Array.from({ length: COLS }, () => Array(ROWS).fill(0));
     let turn = 1, busy = false, over = false, played = 0, hover = -1;
     const info = h('div', { style: { fontWeight: 800, minHeight: '24px' } });
@@ -87,6 +92,7 @@ export default {
       over = true; busy = true; paint();
       if (w !== 'draw') for (const [x, y] of w.line) holes[x * ROWS + y].animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 400, iterations: 3 });
       info.textContent = w === 'draw' ? 'Grille pleine : égalité' : `${names[p - 1]} aligne 4 !`;
+      if (net) return ctx.timeout(() => duelEnd(ctx, net, { win: p === meP, draw: w === 'draw', emoji: '🔴', label: `${b.flat().filter(Boolean).length} jetons joués` }), 1300);
       if (duo) return ctx.timeout(() => ctx.end({ multi: true, win: true, emoji: '🔴', display: w === 'draw' ? 'Égalité' : names[p - 1], title: w === 'draw' ? 'Égalité !' : `${names[p - 1]} gagne !`, label: `${b.flat().filter(Boolean).length} jetons joués` }), 1300);
       const won = w !== 'draw' && p === 1, score = won ? 100 + Math.max(0, 21 - played) * 10 : 0;
       won ? sfx.win() : sfx.lose();
@@ -95,14 +101,19 @@ export default {
         label: won ? `Gagné en ${played} jetons` : 'Garde le centre et surveille les diagonales',
         feats: [won && played <= 8 && 'eclair', won && expert && 'expert', won && w.diag && 'diag'].filter(Boolean) }), 1500);
     };
-    const tap = (c) => {
-      if (busy || over || (!duo && turn === 2)) return;
+    const tap = (c, remote = false) => {
+      if (busy || over || (!duo && turn === 2) || (net && !remote && turn !== meP)) return;
       const w = play(c, turn); if (w === null) { tone(180, 0.05, { type: 'square', vol: 0.05 }); return; }
+      if (net && !remote) net.send({ c });
       if (w) return finish(w, turn);
       turn = 3 - turn; paint();
       if (!duo) { busy = true; ctx.timeout(() => { const bc = botCol(b, expert, ctx.rng.float); const w2 = play(bc, 2); busy = false; if (w2) return finish(w2, 2); turn = 1; paint(); }, 550); }
     };
     ctx.on(window, 'keydown', (e) => { const c = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7'].indexOf(e.code); const n = ['Numpad1', 'Numpad2', 'Numpad3', 'Numpad4', 'Numpad5', 'Numpad6', 'Numpad7'].indexOf(e.code); if (c >= 0 || n >= 0) tap(c >= 0 ? c : n); });
+    if (net) {
+      net.onMove((m) => tap(m.c, true));
+      net.onLeft((m) => { if (!over && ctx.alive) { over = true; opponentLeft(ctx, m.name, () => duelEnd(ctx, net, { win: true, label: 'forfait' })); } });
+    }
     paint();
   },
 };
