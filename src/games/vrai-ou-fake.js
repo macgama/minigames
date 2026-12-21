@@ -4,7 +4,7 @@ import { sfx, vibrate } from '../core/sfx.js';
 import { makeRng, todayKey } from '../core/rng.js';
 
 // [affirmation, vrai ?, explication]
-const FACTS = [
+export const FACTS = [
   ['Les pieuvres ont trois cœurs.', true, 'Deux cœurs pompent le sang vers les branchies, le troisième vers le reste du corps.'],
   ['Le miel peut se conserver des milliers d’années.', true, 'Des pots de miel encore comestibles ont été retrouvés dans des tombes égyptiennes.'],
   ['Les bananes sont très légèrement radioactives.', true, 'À cause du potassium 40 qu’elles contiennent. Aucun danger, rassure-toi.'],

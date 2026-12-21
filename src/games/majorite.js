@@ -3,7 +3,7 @@ import { sfx, vibrate } from '../core/sfx.js';
 import { playerSetup } from '../core/players.js';
 import { passTo, scoreTable } from './kit.js';
 
-const Q = [
+export const Q = [
   ['Vacances idéales ?', ['🏖️ Plage', '🏔️ Montagne']], ['Petit-déj ?', ['🥐 Sucré', '🍳 Salé']], ['Super-pouvoir ?', ['🕊️ Voler', '👻 Invisible', '⏱️ Arrêter le temps']],
   ['Plutôt…', ['🐶 Chien', '🐱 Chat']], ['Le meilleur moment de la journée ?', ['🌅 Matin', '☀️ Après-midi', '🌙 Soir', '🌌 Nuit']], ['Pizza ananas ?', ['🍍 Oui !', '🚫 Jamais']],
   ['Film du dimanche soir ?', ['😂 Comédie', '😱 Horreur', '💥 Action', '💘 Romance']], ['Tu préfères…', ['📚 Lire le livre', '🎬 Voir le film']], ['Saison préférée ?', ['🌸 Printemps', '☀️ Été', '🍂 Automne', '❄️ Hiver']],
