@@ -60,7 +60,7 @@ export const QS_PLUS = [
   ['Combien de planètes compte le Système solaire ?', '8', '9', '7', '10'],
   ['Quelle planète est la plus proche du Soleil ?', 'Mercure', 'Vénus', 'Mars', 'La Terre'],
   ['Quelle planète possède les anneaux les plus visibles ?', 'Saturne', 'Jupiter', 'Uranus', 'Mars'],
-  ['Comment s’appelle le satellite naturel de la Terre ?', 'La Lune', 'Phobos', 'Titan', 'Europe'],
+  ['Comment s’appelle le satellite naturel de la Terre ?', 'La Lune', 'Phobos', 'Titan', 'Ganymède'],
   ['Quelle est l’étoile la plus proche de la Terre ?', 'Le Soleil', 'Sirius', 'Proxima du Centaure', 'L’étoile polaire'],
   ['Combien de temps la lumière du Soleil met-elle environ pour atteindre la Terre ?', '8 minutes', '8 secondes', '8 heures', '8 jours'],
   ['Quel est le symbole chimique de l’eau ?', 'H₂O', 'CO₂', 'O₂', 'HO'],

@@ -8,6 +8,7 @@
  * Le module partagé https://manigames.online/compte/compte.js gère la connexion, la fenêtre du compte et l'envoi.
  * Ici on ne fait que le brancher sur le stockage local de Minigames (clés « mg:… »).
  */
+import { lang } from './i18n.js';
 import { onStoreChange, STORE_PREFIX } from './store.js';
 import { GAMES, byId } from '../games/index.js';
 
@@ -134,7 +135,7 @@ export function setupAccount(rerender) {
 
   const s = document.createElement('script');
   s.src = SCRIPT; s.defer = true;
-  s.dataset.game = GAME; s.dataset.lang = 'fr'; s.dataset.button = 'none';
+  s.dataset.game = GAME; s.dataset.lang = lang; s.dataset.button = 'none';
   s.onload = () => {
     const mg = MG(); if (!mg) return;
     lastRev = mg.rev;

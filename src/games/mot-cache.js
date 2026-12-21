@@ -2,8 +2,9 @@ import { h } from '../core/dom.js';
 import { sfx, vibrate, tone } from '../core/sfx.js';
 import { makeRng } from '../core/rng.js';
 import { daySeed, passTo } from './kit.js';
+import { L, t } from '../core/i18n.js';
 
-const WORDS = {
+const WORDS_FR = {
   'Animal': ['ELEPHANT', 'CROCODILE', 'PAPILLON', 'KANGOUROU', 'PINGOUIN', 'ECUREUIL', 'HIPPOPOTAME', 'TORTUE', 'CHAMEAU', 'FLAMANT', 'DROMADAIRE', 'GRENOUILLE', 'MOUSTIQUE', 'RHINOCEROS'],
   'Objet de la maison': ['ASPIRATEUR', 'FRIGO', 'CANAPE', 'OREILLER', 'TELEVISION', 'LAMPADAIRE', 'ARMOIRE', 'BAIGNOIRE', 'RIDEAU', 'TABOURET', 'ETAGERE', 'MICROONDES', 'COUVERTURE', 'PLACARD'],
   'Métier': ['BOULANGER', 'POMPIER', 'DENTISTE', 'JARDINIER', 'ASTRONAUTE', 'PLOMBIER', 'FACTEUR', 'PILOTE', 'INFIRMIER', 'CUISINIER', 'MENUISIER', 'VETERINAIRE', 'ARCHITECTE', 'COIFFEUR'],
@@ -13,7 +14,18 @@ const WORDS = {
   'Instrument': ['ACCORDEON', 'SAXOPHONE', 'VIOLONCELLE', 'CLARINETTE', 'HARMONICA', 'BATTERIE', 'TROMBONE', 'UKULELE', 'XYLOPHONE', 'CORNEMUSE', 'TAMBOURIN', 'MANDOLINE', 'CONTREBASSE', 'GUITARE'],
   'Nature': ['VOLCAN', 'CASCADE', 'GLACIER', 'PRAIRIE', 'TOURBILLON', 'AVALANCHE', 'MONTAGNE', 'ARCHIPEL', 'DESERT', 'FORET', 'MARECAGE', 'FALAISE', 'COLLINE', 'RIVIERE'],
 };
-const ROWS = ['AZERTYUIOP', 'QSDFGHJKLM', 'WXCVBN'];
+const WORDS_EN = {
+  'Animal': ['ELEPHANT', 'CROCODILE', 'BUTTERFLY', 'KANGAROO', 'PENGUIN', 'SQUIRREL', 'HIPPOPOTAMUS', 'TORTOISE', 'CAMEL', 'FLAMINGO', 'DROMEDARY', 'FROG', 'MOSQUITO', 'RHINOCEROS'],
+  'Household object': ['VACUUM', 'FRIDGE', 'SOFA', 'PILLOW', 'TELEVISION', 'LAMPSHADE', 'WARDROBE', 'BATHTUB', 'CURTAIN', 'STOOL', 'BOOKSHELF', 'MICROWAVE', 'BLANKET', 'CUPBOARD'],
+  'Job': ['BAKER', 'FIREFIGHTER', 'DENTIST', 'GARDENER', 'ASTRONAUT', 'PLUMBER', 'POSTMAN', 'PILOT', 'NURSE', 'CHEF', 'CARPENTER', 'VETERINARIAN', 'ARCHITECT', 'HAIRDRESSER'],
+  'Food': ['CHOCOLATE', 'SPAGHETTI', 'CROISSANT', 'CHEESE', 'RACLETTE', 'SANDWICH', 'OMELETTE', 'BROCCOLI', 'JAM', 'YOGURT', 'POPCORN', 'PANCAKE', 'MERINGUE', 'PICKLE'],
+  'Country': ['SWITZERLAND', 'JAPAN', 'BRAZIL', 'CANADA', 'NORWAY', 'AUSTRALIA', 'MEXICO', 'EGYPT', 'PORTUGAL', 'ICELAND', 'ARGENTINA', 'MOROCCO', 'FINLAND', 'INDONESIA'],
+  'Sport': ['BADMINTON', 'CLIMBING', 'DIVING', 'MARATHON', 'TRAMPOLINE', 'SNOWBOARD', 'HORSERIDING', 'BASKETBALL', 'GYMNASTICS', 'SKATING', 'PARAGLIDING', 'KAYAK', 'TRIATHLON', 'BOBSLEIGH'],
+  'Instrument': ['ACCORDION', 'SAXOPHONE', 'CELLO', 'CLARINET', 'HARMONICA', 'DRUMS', 'TROMBONE', 'UKULELE', 'XYLOPHONE', 'BAGPIPES', 'TAMBOURINE', 'MANDOLIN', 'DOUBLEBASS', 'GUITAR'],
+  'Nature': ['VOLCANO', 'WATERFALL', 'GLACIER', 'MEADOW', 'WHIRLPOOL', 'AVALANCHE', 'MOUNTAIN', 'ARCHIPELAGO', 'DESERT', 'FOREST', 'SWAMP', 'CLIFF', 'HILL', 'RIVER'],
+};
+const WORDS = L({ fr: WORDS_FR, en: WORDS_EN });
+const ROWS = L({ fr: ['AZERTYUIOP', 'QSDFGHJKLM', 'WXCVBN'], en: ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'] });
 const VOWELS = new Set('AEIOUY');
 const MAXERR = 6;
 const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z]/g, '');
@@ -39,7 +51,7 @@ export default {
         left > 0 && h('div', { style: { position: 'absolute', bottom: hgt + 8 + 'px', left: '21px', width: '18px', height: '26px', borderRadius: '50% 50% 50% 50% / 60% 60% 40% 40%', background: 'radial-gradient(circle at 50% 70%, #fff6a0, #ffb547 55%, rgba(255,90,30,.2) 75%)', animation: 'none', filter: 'blur(.3px)' } }));
     };
     const paint = () => {
-      themeEl.textContent = duo ? 'MOT SECRET' : `THÈME : ${theme.toUpperCase()} · MOT ${wi + 1}/5`;
+      themeEl.textContent = duo ? 'MOT SECRET' : `THÈME : ${t(theme).toUpperCase()} · MOT ${wi + 1}/5`;
       slots.replaceChildren(...[...word].map((ch) => h('div', { style: { width: 'clamp(22px,7vw,40px)', height: 'clamp(32px,9vw,52px)', borderBottom: '3px solid rgba(255,255,255,.6)', display: 'grid', placeItems: 'center', fontSize: 'clamp(20px,6vw,32px)', fontWeight: 900, color: guessed.has(ch) ? '#fff' : busy ? '#ff5c7a' : 'transparent' } }, ch)));
       kb.replaceChildren(...ROWS.map((row) => h('div', { style: { display: 'flex', gap: '5px', justifyContent: 'center' } }, [...row].map((ch) => {
         const used = guessed.has(ch), good = used && word.includes(ch);

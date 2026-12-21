@@ -8,6 +8,7 @@ import { isPremium, setupShop, refreshShop, onShopChange, handleReturn } from '.
 import { onAccountChange } from './core/compte.js';
 import { toast, confetti } from './core/fx.js';
 import { setupAccount } from './core/compte.js';
+import { initI18n } from './core/i18n.js';
 
 const root = document.getElementById('app');
 let unmount = null;
@@ -23,26 +24,30 @@ function route() {
   if (page === 'stats' || page === 'profil') return profilePage(root);
   home(root);
 }
-setRerender(route);
-addEventListener('hashchange', route);
-installPrompt.onChange(() => { if (!location.hash.startsWith('#/jeu')) route(); });
-setupPWA(isPremium);
-route();
-const rerender = () => { if (!/^#\/?(jeu|manette)\b/.test(location.hash)) route(); };
-setupAccount(rerender);
-// offres : droits lus sur le serveur des comptes, relus à chaque connexion ou déconnexion
-setupShop();
-onShopChange(rerender);
-let lastAcc;
-onAccountChange(() => { const id = window.ManiGames?.account?.id || null; if (id !== lastAcc) { lastAcc = id; refreshShop(); } });
-// retour de la page de paiement Stripe
-if (new URLSearchParams(location.search).has('achat')) {
-  const wait = setTimeout(() => toast('Paiement reçu, activation en cours…'), 600);
-  (window.ManiGames?.ready || Promise.resolve()).then(handleReturn).then((r) => {
-    clearTimeout(wait);
-    if (r === 'ok') { confetti(); toast('Merci ! C’est activé sur ton compte ManiGames.'); }
-    else if (r === 'pending') toast('Paiement reçu. L’activation prend un peu plus de temps que prévu : recharge la page dans une minute.');
-    else if (r === 'cancel') toast('Paiement annulé : rien n’a été débité.');
-    rerender();
-  });
+initI18n().catch(() => {}).then(start);
+
+function start() {
+  setRerender(route);
+  addEventListener('hashchange', route);
+  installPrompt.onChange(() => { if (!location.hash.startsWith('#/jeu')) route(); });
+  setupPWA(isPremium);
+  route();
+  const rerender = () => { if (!/^#\/?(jeu|manette)\b/.test(location.hash)) route(); };
+  setupAccount(rerender);
+  // offres : droits lus sur le serveur des comptes, relus à chaque connexion ou déconnexion
+  setupShop();
+  onShopChange(rerender);
+  let lastAcc;
+  onAccountChange(() => { const id = window.ManiGames?.account?.id || null; if (id !== lastAcc) { lastAcc = id; refreshShop(); } });
+  // retour de la page de paiement Stripe
+  if (new URLSearchParams(location.search).has('achat')) {
+    const wait = setTimeout(() => toast('Paiement reçu, activation en cours…'), 600);
+    (window.ManiGames?.ready || Promise.resolve()).then(handleReturn).then((r) => {
+      clearTimeout(wait);
+      if (r === 'ok') { confetti(); toast('Merci ! C’est activé sur ton compte ManiGames.'); }
+      else if (r === 'pending') toast('Paiement reçu. L’activation prend un peu plus de temps que prévu : recharge la page dans une minute.');
+      else if (r === 'cancel') toast('Paiement annulé : rien n’a été débité.');
+      rerender();
+    });
+  }
 }

@@ -1,3 +1,4 @@
+import { t as tr } from '../core/i18n.js';
 import { h } from '../core/dom.js';
 import { createCanvas, loop, roundRect } from '../core/canvas.js';
 import { sfx, vibrate } from '../core/sfx.js';
@@ -58,7 +59,7 @@ export default {
     const setup = () => {
       const c = H(); ball = { x: c.start[0], y: c.start[1], vx: 0, vy: 0 }; phase = 'aim'; next.style.display = 'none'; trail = [];
       const p = players[pi];
-      label.replaceChildren(h('div.faint', { style: { fontSize: '12px', letterSpacing: '.1em' } }, `TROU ${hi + 1}/9 · ${c.name.toUpperCase()}`), duo ? h('div', { style: { color: p.color } }, `${p.emoji} ${p.name}, à toi`) : h('div', 'Tire en arrière pour viser'));
+      label.replaceChildren(h('div.faint', { style: { fontSize: '12px', letterSpacing: '.1em' } }, `TROU ${hi + 1}/9 · ${tr(c.name).toUpperCase()}`), duo ? h('div', { style: { color: p.color } }, `${p.emoji} ${p.name}, à toi`) : h('div', 'Tire en arrière pour viser'));
       ctx.hud({ pts: duo ? null : `${players[0].pts} pts`, hole: `⛳ ${hi + 1}/9` });
     };
     ctx.on(view.canvas, 'pointerdown', (e) => { if (phase !== 'aim') return; drag = { a: toW(view.pos(e)), b: toW(view.pos(e)) }; view.canvas.setPointerCapture?.(e.pointerId); });

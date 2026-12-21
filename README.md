@@ -29,6 +29,10 @@ Le module partagé `https://manigames.online/compte/compte.js` est chargé par `
 
 Le routage se fait par `#/…` : aucune règle de réécriture serveur n’est nécessaire.
 
+## Version anglaise
+
+Le site est aussi en anglais britannique (bouton FR / EN, `?lang=en`, ou langue du navigateur). Les jeux restent écrits en français et sont traduits à l’affichage par `src/core/i18n.js` avec le dictionnaire `src/i18n/en.js`. `npm run i18n` liste les textes sans traduction. Voir [docs/TRADUCTION.md](docs/TRADUCTION.md).
+
 ## Structure
 
 ```

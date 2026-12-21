@@ -219,7 +219,7 @@ export function mountGame(root, meta, party = null) {
       h('div.xp-block',
         h('div.xp-head', h('b', `+${prog.xp} XP`), h('span.faint', prog.levelUp ? `Niveau ${prog.levelUp.to} atteint !` : `Niveau ${prog.after.lvl} · ${prog.after.title}`)),
         xpBar,
-        h('div.xp-lines', prog.lines.slice(0, 4).map(([t, x]) => h('span', `${t} +${x}`)))),
+        h('div.xp-lines', prog.lines.slice(0, 4).map(([t, x]) => h('span', t, ` +${x}`)))),
       prog.levelUp && h('div.levelup.anim-pop', `⬆️ Niveau ${prog.levelUp.to} !`, prog.levelUp.avatars.length ? ` Nouvel avatar : ${prog.levelUp.avatars.join(' ')}` : ''),
       prog.achievements.length > 0 && h('div.ach-list', prog.achievements.map((a) => h('div.ach.anim-pop', h('span', a.icon), h('div', h('b', a.name), h('small', a.desc))))),
       prog.quests.length > 0 && h('p.quest-done', `📜 Quête du jour accomplie ×${prog.quests.length}`),
