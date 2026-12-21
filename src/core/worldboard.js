@@ -4,6 +4,7 @@
  *
  * Tout est facultatif : hors ligne ou serveur injoignable, les jeux marchent comme avant, sans classement mondial.
  */
+import { isEn } from './i18n.js';
 import { h } from './dom.js';
 import { onlineName } from './who.js';
 
@@ -39,7 +40,7 @@ export const fetchBoard = (board) => call(`/board/${board}?me=${encodeURICompone
 export const fetchGhosts = (board) => call(`/ghosts/${board}?me=${encodeURIComponent(playerId())}`, null, 4000);
 export const submitGhost = (board, value, path) => call('/ghost', { board, value, path, playerId: playerId(), name: onlineName() });
 
-const ord = (n) => (n === 1 ? '1er' : `${n}e`);
+const ord = (n) => (isEn ? n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th') : n === 1 ? '1er' : `${n}e`);
 
 /**
  * Bloc « 🌍 Classement mondial » pour l'écran de fin : envoie le résultat (send, ou attend la promesse sent),

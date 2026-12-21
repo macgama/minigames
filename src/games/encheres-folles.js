@@ -1,3 +1,4 @@
+import { t as tr } from '../core/i18n.js';
 import { LOTS_PLUS } from '../data/encheres-plus.js';
 import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
@@ -77,9 +78,9 @@ export default {
         const reveal = () => {
           const good = L.v >= (price || 0) && L.v > 50;
           good ? (sfx.win(), ctx.flash('rgba(61,220,151,.25)')) : (sfx.bad(), ctx.shake(5)); vibrate(good ? [20, 30, 20] : [50, 30, 50]);
-          scene.replaceChildren(h('div', { style: { fontSize: '56px' } }, L.what.split(' ')[0]), h('div.big-msg', { style: { fontSize: '22px', textAlign: 'center' } }, L.what.slice(L.what.indexOf(' ') + 1)),
+          scene.replaceChildren(h('div', { style: { fontSize: '56px' } }, tr(L.what).split(' ')[0]), h('div.big-msg', { style: { fontSize: '22px', textAlign: 'center' } }, tr(L.what).slice(tr(L.what).indexOf(' ') + 1)),
             h('div', { style: { fontSize: '26px', fontWeight: 900, color: good ? 'var(--ok)' : 'var(--bad)' } }, `Valeur : ${fmt(L.v)}`),
-            winner ? h('div', { style: { fontWeight: 700 } }, `${winner.name} ${L.v - price >= 0 ? 'gagne' : 'perd'} ${fmt(Math.abs(L.v - price))}`) : '',
+            winner ? h('div', { style: { fontWeight: 700 } }, L.v - price >= 0 ? `${winner.name} gagne ${fmt(L.v - price)}` : `${winner.name} perd ${fmt(price - L.v)}`) : '',
             h('button.btn.btn-primary.btn-lg', { onclick: res }, i < ROUNDS - 1 ? 'Lot suivant' : 'Bilan'));
         };
       });

@@ -10,6 +10,7 @@ import { installPrompt } from './pwa.js';
 import { profile, saveProfile, streak, dailyQuests, questLabel, questGoal, bestMedal, MEDALS, medalCount, ACHIEVEMENTS, unlockedAchievements, AVATARS } from './core/progress.js';
 import { byId } from './games/index.js';
 import { account, accountStatus, accountReady, openAccount } from './core/compte.js';
+import { lang, isEn, setLang } from './core/i18n.js';
 
 function topbar() {
   const prem = isPremium();
@@ -17,10 +18,18 @@ function topbar() {
     h('a.btn.btn-sm.btn-ghost.back-manigames', { href: 'https://manigames.online/', title: 'Retour à manigames.online', 'aria-label': 'Retour à manigames.online', html: icon('back', 18) + '<span class="hide-sm">ManiGames</span>' }),
     h('a.logo', { href: '#/' }, h('span.logo-mark', { html: icon('logo') }), h('span.name', 'Minigames', h('small.by', h('span.by-studio', 'par Manigames'), h('span.by-ea', 'Accès anticipé')))), h('span.ea.hide-sm', { title: 'Le jeu est jouable et continue d’évoluer : de nouveaux jeux et réglages arrivent régulièrement.' }, 'Accès anticipé'),
     h('div.spacer'),
+    langButton(),
     installPrompt.available() && h('button.btn.btn-sm.hide-sm', { onclick: () => installPrompt.prompt(), html: icon('download', 18) + ' Installer' }),
     (() => { const p = profile(); const s = streak(); return h('a.btn.btn-sm.btn-ghost.tb-profile', { href: '#/profil', 'aria-label': `Mon profil, niveau ${p.lvl}` }, h('span', { style: { fontSize: '20px' } }, p.avatar), h('span', h('span.tb-niv', 'Niv. '), p.lvl), s.n > 0 && h('span.hide-sm', `🔥${s.n}`)); })(),
     accountButton(),
     salesOpen() && h('a.chip.chip-premium.tb-offres', { href: '#/premium', 'aria-label': prem ? 'Premium' : 'Offres', style: { textDecoration: 'none', height: '36px' } }, '★', h('span.tb-lbl', prem ? 'Premium' : 'Offres'))));
+}
+
+/** Bascule de langue FR / EN (le texte du bouton n'est jamais traduit). */
+function langButton() {
+  const other = lang === 'en' ? 'fr' : 'en';
+  return h('button.btn.btn-sm.btn-ghost.tb-lang', { translate: 'no', onclick: () => setLang(other), title: other === 'en' ? 'English' : 'Français', 'aria-label': other === 'en' ? 'Switch to English' : 'Passer en français' },
+    other === 'en' ? 'EN' : 'FR');
 }
 
 /** Bouton du compte ManiGames (connexion partagée avec tous les jeux ManiGames). */
@@ -81,7 +90,7 @@ export function home(root) {
         h('div.btn-row',
           h('a.btn.btn-primary.btn-lg', { href: '#/jeu/daily-defi' }, `📅 Défi du jour #${dayNumber()}`),
           h('a.btn.btn-lg', { href: '#/jeu/mode-fete' }, '🎉 Mode Fête')),
-        h('div.hero-stats', h('div', h('b', String(GAMES.length)), 'mini-jeux gratuits'), h('div', h('b', '0'), 'publicité'), h('div', h('b', plays), plays > 1 ? 'parties jouées' : 'partie jouée'))),
+        h('div.hero-stats', h('div', h('b', String(GAMES.length)), 'mini-jeux gratuits'), h('div', h('b', '0'), 'publicité'), h('div', h('b', plays), (isEn ? plays !== 1 : plays > 1) ? 'parties jouées' : 'partie jouée'))),
       dashboard(),
       h('div.featured',
         h('a.feature-card', { href: '#/jeu/dix-secondes', style: { background: 'linear-gradient(135deg,#ffb547,#ff4f4f 70%)' } },

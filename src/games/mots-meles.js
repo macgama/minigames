@@ -2,8 +2,9 @@ import { h } from '../core/dom.js';
 import { sfx, vibrate, tone } from '../core/sfx.js';
 import { makeRng } from '../core/rng.js';
 import { daySeed } from './kit.js';
+import { L } from '../core/i18n.js';
 
-const THEMES = {
+const THEMES_FR = {
   'Fruits': ['POMME', 'POIRE', 'CERISE', 'FRAISE', 'BANANE', 'ORANGE', 'CITRON', 'MANGUE', 'KIWI', 'PRUNE', 'ABRICOT', 'MELON', 'RAISIN', 'PECHE', 'FIGUE', 'ANANAS', 'MYRTILLE', 'GOYAVE'],
   'Animaux': ['CHAT', 'CHIEN', 'LAPIN', 'TIGRE', 'ZEBRE', 'GIRAFE', 'LION', 'OURS', 'LOUP', 'RENARD', 'CASTOR', 'HIBOU', 'PANDA', 'COBRA', 'KOALA', 'HERISSON', 'MARMOTTE', 'GORILLE'],
   'Sports': ['SKI', 'JUDO', 'TENNIS', 'RUGBY', 'BOXE', 'GOLF', 'VOILE', 'KARATE', 'HOCKEY', 'ESCRIME', 'NATATION', 'CYCLISME', 'AVIRON', 'SURF', 'LUGE', 'CURLING', 'HANDBALL', 'ESCALADE'],
@@ -14,8 +15,20 @@ const THEMES = {
   'Espace': ['LUNE', 'MARS', 'ETOILE', 'COMETE', 'FUSEE', 'GALAXIE', 'ORBITE', 'SATURNE', 'VENUS', 'JUPITER', 'ASTRE', 'NEBULEUSE', 'METEORE', 'COSMOS', 'NEPTUNE', 'URANUS', 'SOLEIL', 'ECLIPSE'],
   'Musique': ['PIANO', 'GUITARE', 'VIOLON', 'FLUTE', 'TAMBOUR', 'HARPE', 'TROMPETTE', 'NOTE', 'RYTHME', 'CHORALE', 'OPERA', 'ACCORD', 'BASSE', 'CYMBALE', 'TUBA', 'ORGUE', 'XYLOPHONE', 'BANJO'],
 };
+const THEMES_EN = {
+  'Fruits': ['APPLE', 'PEAR', 'CHERRY', 'BANANA', 'ORANGE', 'LEMON', 'MANGO', 'KIWI', 'PLUM', 'APRICOT', 'MELON', 'GRAPE', 'PEACH', 'FIG', 'PINEAPPLE', 'BLUEBERRY', 'GUAVA', 'LIME'],
+  'Animals': ['CAT', 'DOG', 'RABBIT', 'TIGER', 'ZEBRA', 'GIRAFFE', 'LION', 'BEAR', 'WOLF', 'FOX', 'BEAVER', 'OWL', 'PANDA', 'COBRA', 'KOALA', 'HEDGEHOG', 'MARMOT', 'GORILLA'],
+  'Sports': ['SKI', 'JUDO', 'TENNIS', 'RUGBY', 'BOXING', 'GOLF', 'SAILING', 'KARATE', 'HOCKEY', 'FENCING', 'SWIMMING', 'CYCLING', 'ROWING', 'SURF', 'LUGE', 'CURLING', 'HANDBALL', 'CLIMBING'],
+  'Weather': ['RAIN', 'SNOW', 'WIND', 'STORM', 'SUN', 'CLOUD', 'HAIL', 'MIST', 'LIGHTNING', 'THUNDER', 'BREEZE', 'GALE', 'FROST', 'DEW', 'TEMPEST', 'HEATWAVE', 'FOG', 'RAINBOW'],
+  'Kitchen': ['OVEN', 'PAN', 'SAUCE', 'FLOUR', 'SUGAR', 'BUTTER', 'EGG', 'FONDUE', 'RACLETTE', 'CAKE', 'PANCAKE', 'SOUP', 'TART', 'PASTA', 'RICE', 'CHEESE', 'SAUCEPAN', 'WHISK'],
+  'School': ['CHALK', 'NOTEBOOK', 'PEN', 'ERASER', 'RULER', 'BOOK', 'CLASS', 'DESK', 'BOARD', 'SPELLING', 'MATHS', 'RECESS', 'SCHOOLBAG', 'COMPASS', 'PENCIL', 'TEACHER', 'SCISSORS', 'GLUE'],
+  'Sea': ['WAVE', 'BEACH', 'SAND', 'CRAB', 'LIGHTHOUSE', 'BOAT', 'ANCHOR', 'TIDE', 'SHARK', 'DOLPHIN', 'SEAGULL', 'SEAWEED', 'CORAL', 'WHALE', 'OCTOPUS', 'SHELL', 'FOAM', 'ISLAND'],
+  'Space': ['MOON', 'MARS', 'STAR', 'COMET', 'ROCKET', 'GALAXY', 'ORBIT', 'SATURN', 'VENUS', 'JUPITER', 'PLANET', 'NEBULA', 'METEOR', 'COSMOS', 'NEPTUNE', 'URANUS', 'SUN', 'ECLIPSE'],
+  'Music': ['PIANO', 'GUITAR', 'VIOLIN', 'FLUTE', 'DRUM', 'HARP', 'TRUMPET', 'NOTE', 'RHYTHM', 'CHOIR', 'OPERA', 'CHORD', 'BASS', 'CYMBAL', 'TUBA', 'ORGAN', 'XYLOPHONE', 'BANJO'],
+};
+const THEMES = L({ fr: THEMES_FR, en: THEMES_EN });
 const DIRS = [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]];
-const ALPHA = 'AAAEEEEIIILLNNOORRSSTTUUBCDFGHJMPQVXYZK';
+const ALPHA = L({ fr: 'AAAEEEEIIILLNNOORRSSTTUUBCDFGHJMPQVXYZK', en: 'AAAEEEEIIILNNOORRSSTTUBCDFGHKLMPRWYV' });
 
 function build(R, size, count, theme) {
   for (let attempt = 0; attempt < 40; attempt++) {

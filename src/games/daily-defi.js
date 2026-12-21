@@ -1,6 +1,7 @@
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { makeRng, todayKey, dayNumber } from '../core/rng.js';
+import { t } from '../core/i18n.js';
 import { store } from '../core/store.js';
 import { share } from '../core/share.js';
 import { isPremium } from '../core/premium.js';
@@ -42,7 +43,7 @@ export default {
       const palette = h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(6,1fr)', gap: '8px', width: 'min(92vw,360px,max(240px,44vh))' } });
       const actions = h('div.btn-row', { style: { flexWrap: 'wrap', justifyContent: 'center' } });
       const status = h('p.muted', { style: { minHeight: '1.4em', textAlign: 'center' } });
-      const title = daily ? `${C.label.toUpperCase()} #${num}${archive ? ' · archive' : ''}` : 'ENTRAÎNEMENT · code au hasard';
+      const title = daily ? `${t(C.label).toUpperCase()} #${num}${archive ? ' · archive' : ''}` : 'ENTRAÎNEMENT · code au hasard';
       wrap.replaceChildren(h('div', { style: { textAlign: 'center' } }, h('div.faint', { style: { fontWeight: 700, letterSpacing: '.12em', fontSize: '12px' } }, title), h('div.big-msg', { style: { fontSize: '24px' } }, `Trouve le code de ${LEN} couleurs`)), board, status, palette, actions);
       ctx.hud({ day: daily ? `#${num}` : '∞', tries: null });
 
