@@ -1,5 +1,6 @@
 import { h } from '../core/dom.js';
 import { sfx, vibrate, tone } from '../core/sfx.js';
+import { joinDuel, duelNames, duelEnd, opponentLeft } from '../core/duel-net.js';
 
 const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
 /** 1 ou 2 si gagné, 3 si plein (nul), 0 sinon. */
@@ -31,9 +32,13 @@ export function botMove(B, W, target, rnd) {
 }
 
 export default {
-  start(ctx) {
-    const mode = ctx.mode || 'bot', duo = mode === 'duo';
-    const names = duo ? ['❌ Joueur X', '⭕ Joueur O'] : ['❌ Toi', '⭕ Ordi'];
+  async start(ctx) {
+    let mode = ctx.mode || 'bot';
+    const net = mode === 'online' ? await joinDuel(ctx) : null;
+    if (!ctx.alive) return;
+    if (mode === 'online' && !net) mode = 'bot';
+    const duo = mode === 'duo' || !!net, meP = net ? net.side + 1 : 0;
+    const names = net ? duelNames(net, ['❌', '⭕']) : duo ? ['❌ Joueur X', '⭕ Joueur O'] : ['❌ Toi', '⭕ Ordi'];
     const B = [...Array(9)].map(() => Array(9).fill(0)), W = Array(9).fill(0);
     let turn = 1, target = -1, busy = false, over = false;
     const info = h('div', { style: { fontWeight: 800, minHeight: '24px', textAlign: 'center' } });
@@ -72,9 +77,10 @@ export default {
       if (!legal(B, W, target).length) { finish(3); return true; }
       return false;
     };
-    const tap = (bi, k) => {
-      if (busy || over || (!duo && turn === 2)) return;
+    const tap = (bi, k, remote = false) => {
+      if (busy || over || (!duo && turn === 2) || (net && !remote && turn !== meP)) return;
       if (!legal(B, W, target).some(([a, b]) => a === bi && b === k)) { tone(180, 0.05, { type: 'square', vol: 0.05 }); boardEls[target]?.animate([{ transform: 'scale(1.04)' }, { transform: 'scale(1)' }], { duration: 200 }); return; }
+      if (net && !remote) net.send({ bi, k });
       if (play(bi, k, turn)) return;
       turn = 3 - turn; render();
       if (!duo) { busy = true; ctx.timeout(() => { const [a, b] = botMove(B, W, target, ctx.rng.float); busy = false; if (play(a, b, 2)) return; turn = 1; render(); }, 600); }
@@ -83,12 +89,17 @@ export default {
       over = true; render();
       const mine = W.filter((v) => v === 1).length, theirs = W.filter((v) => v === 2).length;
       info.textContent = g === 3 ? 'Match nul !' : `${names[g - 1]} gagne le grand morpion !`;
+      if (net) return ctx.timeout(() => duelEnd(ctx, net, { win: g === meP, draw: g === 3, emoji: '#️⃣', display: `${mine} – ${theirs}`, label: 'Morpions gagnés' }), 1200);
       if (duo) return ctx.timeout(() => ctx.end({ multi: true, win: true, emoji: '#️⃣', display: `${mine} – ${theirs}`, title: g === 3 ? 'Match nul !' : `${names[g - 1]} gagne !`, label: 'Morpions gagnés' }), 1200);
       const won = g === 1, score = won ? 100 + mine * 10 : 0; won ? sfx.win() : sfx.lose();
       ctx.timeout(() => ctx.end({ score, display: won ? `${score} pts` : `${mine} – ${theirs}`, emoji: won ? '🏆' : '⭕', win: won, record: won,
         title: won ? 'Grand maître du morpion !' : g === 3 ? 'Match nul' : 'L’ordi aligne 3 morpions', label: won ? `${mine} petits morpions gagnés` : 'Attention où tu envoies l’ordi !',
         feats: [mine >= 5 && 'cinq', won && theirs === 0 && 'blanc', W[4] === 1 && 'centre'].filter(Boolean) }), 1400);
     };
+    if (net) {
+      net.onMove((m) => tap(m.bi, m.k, true));
+      net.onLeft((m) => { if (!over && ctx.alive) { over = true; opponentLeft(ctx, m.name, () => duelEnd(ctx, net, { win: true, label: 'forfait' })); } });
+    }
     render();
   },
 };

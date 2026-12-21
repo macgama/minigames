@@ -4,6 +4,7 @@ import { h } from '../core/dom.js';
 import { kbd, sideBySide } from '../core/keys.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { makeRng, todayKey } from '../core/rng.js';
+import { joinRace } from '../core/online.js';
 
 // [affirmation, vrai ?, explication]
 export const FACTS = [
@@ -60,11 +61,13 @@ FACTS.push(...FACTS_PLUS);
 const QN = 12, TIME = 8;
 
 export default {
-  start(ctx) {
-    const mode = ctx.mode || 'solo', duel = mode === 'duel', wide = duel && sideBySide();
+  async start(ctx) {
+    const race = ctx.mode === 'online' ? await joinRace(ctx) : null;
+    if (!ctx.alive) return;
+    const mode = ctx.mode === 'online' ? 'solo' : ctx.mode || 'solo', duel = mode === 'duel', wide = duel && sideBySide();
     // Clavier : J1 Q/A = fake, D = vrai · J2 ← = fake, → = vrai (en solo, les deux marchent)
     const KEYS = [['KeyA', 'KeyD'], ['ArrowLeft', 'ArrowRight']];
-    const R = mode === 'jour' ? makeRng('vraifake-' + todayKey()) : ctx.rng;
+    const R = race ? makeRng(race.seed) : mode === 'jour' ? makeRng('vraifake-' + todayKey()) : ctx.rng;
     const qs = pickFresh(ctx, R, 'vrai-ou-fake', FACTS, QN);
     let i = 0, score = 0, lives = 3, streak = 0, best = 0, good = 0, fast = 0, t0 = 0, cur = null;
     const dp = [0, 0];
@@ -81,7 +84,7 @@ export default {
         h('div', { style: { display: 'grid', gap: '6px', justifyItems: 'center' } }, h('b', { style: { color: 'var(--p1)' } }, '🔵 Bleu'), pair(0)),
         h('div', { style: { display: 'grid', gap: '6px', justifyItems: 'center' } }, h('b', { style: { color: 'var(--p2)' } }, '🔴 Rouge'), pair(1))))
       : h('div.center-stage', { style: { gap: '12px' } }, duel ? pair(1) : '', duel ? topLabel : '', head, card, bar, expl, pair(0)));
-    const hud = () => duel ? ctx.hud({ score: `🔵 ${dp[0]} – ${dp[1]} 🔴` }) : ctx.hud({ pts: `${score} pts`, lives: '❤️'.repeat(lives) + '🖤'.repeat(3 - lives), streak: streak >= 3 ? `🔥 ${streak}` : null });
+    const hud = () => (race?.score(score), duel) ? ctx.hud({ score: `🔵 ${dp[0]} – ${dp[1]} 🔴` }) : ctx.hud({ pts: `${score} pts`, lives: '❤️'.repeat(lives) + '🖤'.repeat(3 - lives), streak: streak >= 3 ? `🔥 ${streak}` : null });
     // Glisser la carte (solo)
     let sx = null;
     card.addEventListener('pointerdown', (e) => (sx = e.clientX));

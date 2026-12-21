@@ -7,7 +7,7 @@ import { playerSetup } from '../core/players.js';
 import { passTo, scoreTable } from './kit.js';
 
 // Prix indicatifs en francs suisses (ordre de grandeur courant)
-const ITEMS = [
+export const ITEMS = [
   ['☕', 'Un café au bistrot', 4.5], ['🥖', 'Une baguette', 2.5], ['🥛', 'Un litre de lait', 1.7], ['🍫', 'Une tablette de chocolat au lait (100 g)', 2], ['🎬', 'Un billet de cinéma adulte', 19],
   ['🍔', 'Un menu burger dans un fast-food', 14], ['🛣️', 'La vignette autoroutière suisse', 40], ['🚆', 'Un abonnement demi-tarif CFF (1 an)', 190], ['🍕', 'Une pizza margherita au restaurant', 20], ['🧀', 'Un kilo de gruyère', 25],
   ['🍌', 'Un kilo de bananes', 2.5], ['🥚', 'Une boîte de 6 œufs', 4], ['🍺', 'Une bière pression (3 dl) au bar', 6], ['🧻', '12 rouleaux de papier toilette', 9], ['🪥', 'Une brosse à dents simple', 3],

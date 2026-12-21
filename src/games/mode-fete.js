@@ -22,6 +22,10 @@ import { QS } from './quiz-duel.js';
 import { FACTS } from './vrai-ou-fake.js';
 import { Q as POLLS } from './majorite.js';
 import { GAMES, byId } from './index.js';
+import { FILMS, EXPRESSIONS } from './emoji-rebus.js';
+import { ITEMS } from './prix-juste.js';
+import { EVENTS } from './frise-chrono.js';
+import { CAPITALS, COMPARE, ODD_PAIRS, ZOOM, WHO } from './fete-data.js';
 
 const GOAL = 60;
 const SOIREE_LEN = 5;
@@ -35,7 +39,7 @@ const shuffle = (arr) => { const a = [...arr]; for (let i = a.length - 1; i > 0;
 const pickN = (arr, n) => shuffle(arr).slice(0, n);
 // Jeux solo joués en même temps sur chaque téléphone : on prend leur premier mode à un seul joueur.
 const MULTI = /joueur|duo|duel|soirée|archers|coopération|même écran/i;
-const soloMode = (g) => (g.modes || []).find((m) => !MULTI.test(m.label))?.id ?? g.modes?.[0]?.id;
+const soloMode = (g) => (g.modes || []).find((m) => m.id !== 'online' && !MULTI.test(m.label))?.id ?? g.modes?.[0]?.id;
 const durMs = (g) => { const m = /(\d+)\s*(s|min)/.exec(g.duration || ''); return m ? +m[1] * (m[2] === 'min' ? 60000 : 1000) : 120000; };
 export const soloGames = () => GAMES.filter((g) => g.cat.includes('solo') && g.id !== 'mode-fete');
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
@@ -63,6 +67,23 @@ export const EPREUVES = [
   { id: 'bomb', icon: '💣', name: 'Patate chaude', how: 'Si tu as la bombe, TAPE pour la passer à quelqu’un d’autre ! Le dernier survivant gagne.', min: 2 },
   { id: 'chrono', icon: '⏱️', name: '10 secondes pile', how: 'Le chrono démarre puis disparaît. Tapez une seule fois quand vous pensez être à 10,00 s.' },
   { id: 'balloon', icon: '🎈', name: 'Ballon gourmand', how: 'Chaque tap gonfle ton ballon. Le plus gros gagne… mais s’il éclate, tu as perdu. À toi de t’arrêter !' },
+  { id: 'gauge', icon: '🎯', name: 'Stop la jauge', how: 'Un curseur va et vient : tapez quand il est dans la zone verte, de plus en plus petite. 5 manches.' },
+  { id: 'simon', icon: '🙅', name: 'Ne tape PAS !', how: 'TAPE ! = tapez vite. NE TAPE PAS ! = surtout pas. Une erreur et vous êtes éliminé.' },
+  { id: 'rhythm', icon: '🥁', name: 'Dans le rythme', how: 'Tapez sur chaque temps du métronome… puis continuez quand il se tait. Le plus régulier gagne.' },
+  { id: 'blind', icon: '🔢', name: 'Compteur aveugle', how: 'Tapez exactement le nombre de fois demandé en 10 secondes, sans compteur.' },
+  { id: 'nerves', icon: '😬', name: 'Nerfs d’acier', how: 'La bombe explose à un moment secret. Tapez le plus tard possible… mais avant l’explosion !' },
+  { id: 'higher', icon: '🃏', name: 'Plus ou moins', how: 'La carte suivante sera-t-elle plus haute ou plus basse ? Une erreur et vous êtes éliminé.' },
+  { id: 'capital', icon: '🏙️', name: 'Capitales', how: '6 pays : trouvez leur capitale. Juste et rapide = plus de points.' },
+  { id: 'film', icon: '🎬', name: 'Film en emojis', how: 'Devinez le film ou l’expression cachés derrière les emojis.' },
+  { id: 'compare', icon: '⚖️', name: 'Lequel est le plus… ?', how: 'Le plus lourd, le plus haut, le plus peuplé… entre deux choses. 6 duels.' },
+  { id: 'odd', icon: '🔍', name: 'L’intrus', how: 'Un emoji n’est pas comme les autres. Dans quel coin de l’écran se cache-t-il ?' },
+  { id: 'zoom', icon: '🔎', name: 'Zoom mystère', how: 'Un objet très zoomé se dévoile petit à petit. Répondez le plus tôt possible.' },
+  { id: 'missing', icon: '👀', name: 'Qu’est-ce qui a disparu ?', how: 'Mémorisez les objets : l’un d’eux va disparaître. Lequel ?' },
+  { id: 'price', icon: '💰', name: 'Le juste prix', how: 'Le prix d’un objet en francs suisses. Le plus proche gagne. 3 manches.' },
+  { id: 'year', icon: '📅', name: 'En quelle année ?', how: 'Un événement historique : tapez l’année. Le plus proche gagne. 3 manches.' },
+  { id: 'unique', icon: '🤫', name: 'Le nombre unique', how: 'Choisissez un nombre de 1 à 10. Le plus petit nombre choisi par une seule personne gagne !' },
+  { id: 'who', icon: '🫵', name: 'Qui est le plus susceptible… ?', how: 'Votez pour un joueur. Ceux qui votent comme la majorité marquent.', min: 3 },
+  { id: 'mine', icon: '⛏️', name: 'La mine d’or', how: 'Creuser encore ou rentrer avec son butin ? Un éboulement fait tout perdre à ceux restés dedans. 3 expéditions.' },
 ];
 
 /** Une épreuve du programme : maison ('quiz') ou jeu solo du catalogue ('solo:<id>'). */
@@ -189,7 +210,8 @@ export default {
       return list;
     };
 
-    const RUN = { race: raceGame, reflex: reflexGame, count: countGame, quiz: quizGame, fake: fakeGame, stroop: stroopGame, calc: calcGame, poll: pollGame, guess: guessGame, memo: memoGame, bomb: bombGame, chrono: chronoGame, balloon: balloonGame };
+    const RUN = { race: raceGame, reflex: reflexGame, count: countGame, quiz: quizGame, fake: fakeGame, stroop: stroopGame, calc: calcGame, poll: pollGame, guess: guessGame, memo: memoGame, bomb: bombGame, chrono: chronoGame, balloon: balloonGame,
+      gauge: gaugeGame, simon: simonGame, rhythm: rhythmGame, blind: blindCountGame, nerves: nervesGame, higher: higherGame, capital: capitalGame, film: emojiFilmGame, compare: compareGame, odd: oddGame, zoom: zoomGame, missing: missingGame, price: priceGame, year: yearGame, unique: uniqueGame, who: whoGame, mine: mineGame };
     const banner = (txt) => h('div.big-msg', { style: { textAlign: 'center' } }, txt);
 
     async function soiree(order) {
@@ -594,6 +616,331 @@ export default {
       await ctx.wait(3200);
       return order_;
     }
+    // ——— Épreuves 14 à 30 ———
+    /** Course de survie au gros bouton : renvoie le classement (derniers éliminés en premier). */
+    // 🎯 Stop la jauge
+    async function gaugeGame() {
+      const score = new Map(), ROUNDS = 5;
+      for (let r = 0; r < ROUNDS; r++) {
+        const zone = 0.22 - r * 0.035, speed = 1.3 + r * 0.25, hits = new Map();
+        const cursor = h('div', { style: { position: 'absolute', top: '-8px', bottom: '-8px', width: '8px', marginLeft: '-4px', borderRadius: '6px', background: '#fff', boxShadow: '0 0 18px #fff' } });
+        const marks = h('div', { style: { position: 'absolute', inset: 0 } });
+        const bar = h('div', { style: { position: 'relative', width: 'min(92vw,820px)', height: '70px', borderRadius: '20px', background: 'linear-gradient(90deg,#ff3d5a,#ffb547 35%,#ffb547 65%,#ff3d5a)' } },
+          h('div', { style: { position: 'absolute', top: 0, bottom: 0, left: `${(0.5 - zone / 2) * 100}%`, width: `${zone * 100}%`, background: '#2fd27a', borderRadius: '10px' } }), marks, cursor);
+        scene.replaceChildren(h('p.faint', `🎯 Manche ${r + 1} sur ${ROUNDS} · zone verte de plus en plus petite`), banner('Tapez quand le curseur est dans le VERT'), bar, h('div', { style: { height: '20px' } }), localPads());
+        padState({ phase: 'play', label: '🎯 Tape dans le vert !' });
+        const t0 = performance.now(); let raf = 0, x = 0;
+        const tick = () => { x = 0.5 - 0.5 * Math.cos(((performance.now() - t0) / 1000) * speed * Math.PI); cursor.style.left = `${x * 100}%`; raf = requestAnimationFrame(tick); };
+        tick(); ctx.onCleanup(() => cancelAnimationFrame(raf));
+        await new Promise((res) => {
+          onTap = (p) => { if (hits.has(p)) return; hits.set(p, x); sfx.tick(); marks.append(h('span', { style: { position: 'absolute', left: `${x * 100}%`, top: '-34px', transform: 'translateX(-50%)', fontSize: '24px' } }, p.emoji)); if (hits.size >= players.size) ctx.timeout(res, 500); };
+          ctx.timeout(res, 6000);
+        });
+        cancelAnimationFrame(raf); onTap = null; if (!ctx.alive) return [];
+        hits.forEach((v, p) => { const d = Math.abs(v - 0.5); score.set(p, (score.get(p) || 0) + (d <= zone / 2 ? 3 + (d < zone / 6 ? 2 : 0) : 0)); });
+        pause('Regarde l’écran'); sfx.ok();
+        await ctx.wait(1400); if (!ctx.alive) return [];
+      }
+      const rank = byScore(score);
+      scene.replaceChildren(banner('🎯 Stop la jauge'), rows(rank, (p) => `${score.get(p) || 0} pts`)); await ctx.wait(2600);
+      return rank;
+    }
+    // 🙅 Ne tape PAS !
+    async function simonGame() {
+      let alive = [...players.values()]; const out = [];
+      const sign = h('div', { style: { width: 'min(90vw,640px)', height: 'min(40vh,300px)', borderRadius: '28px', display: 'grid', placeItems: 'center', fontSize: 'clamp(36px,8vw,70px)', fontWeight: 900, background: 'rgba(255,255,255,.06)' } }, 'Prêts ?');
+      const info = h('p.muted', '');
+      scene.replaceChildren(banner('🙅 Ne tape PAS !'), sign, info, localPads());
+      padState({ phase: 'play', label: '🙅 Écoute bien l’écran…' });
+      await ctx.wait(1500);
+      for (let r = 0; r < 14 && alive.length > 1; r++) {
+        const go = r < 2 ? true : Math.random() < 0.55;
+        const win = Math.max(650, 1300 - r * 45), tapped = new Set();
+        sign.textContent = go ? 'TAPE !' : (Math.random() < 0.5 ? 'NE TAPE PAS !' : 'TAPE PAS !');
+        sign.style.background = go ? '#2fb36a' : '#ff3d5a'; sfx.go();
+        onTap = (p) => { if (!alive.includes(p) || tapped.has(p)) return; tapped.add(p); };
+        await ctx.wait(win); onTap = null; if (!ctx.alive) return [];
+        const bad = alive.filter((p) => (go ? !tapped.has(p) : tapped.has(p)));
+        if (bad.length && bad.length < alive.length) { alive = alive.filter((p) => !bad.includes(p)); out.unshift(...bad); sfx.bad(); info.textContent = `Éliminé${bad.length > 1 ? 's' : ''} : ${bad.map((p) => p.emoji + ' ' + p.name).join(', ')}`; }
+        else if (bad.length) info.textContent = 'Tout le monde s’est trompé… on continue !';
+        sign.textContent = ''; sign.style.background = 'rgba(255,255,255,.06)';
+        await ctx.wait(500 + Math.random() * 900); if (!ctx.alive) return [];
+      }
+      pause('Regarde l’écran');
+      const rank = [...alive, ...out];
+      scene.replaceChildren(banner(alive.length === 1 ? `${alive[0].emoji} ${alive[0].name} ne s’est jamais trompé !` : '🙅 Plusieurs survivants !'), rows(rank, (p) => (alive.includes(p) ? '✅ survivant' : '❌ éliminé'))); await ctx.wait(3200);
+      return rank;
+    }
+    // 🥁 Dans le rythme : 8 temps montrés, 8 temps à l'aveugle
+    async function rhythmGame() {
+      const BEAT = 650, taps = new Map([...players.values()].map((p) => [p, []]));
+      const dot = h('div', { style: { width: 'min(40vw,200px)', aspectRatio: '1', borderRadius: '50%', background: 'rgba(255,255,255,.08)', display: 'grid', placeItems: 'center', fontSize: '60px' } }, '🥁');
+      const info = h('p.muted', 'Écoutez le tempo…');
+      scene.replaceChildren(banner('🥁 Dans le rythme'), dot, info, localPads());
+      padState({ phase: 'play', label: '🥁 Tape en rythme !' });
+      await ctx.wait(800); if (!ctx.alive) return [];
+      const t0 = performance.now();
+      onTap = (p) => { taps.get(p).push(performance.now() - t0); };
+      for (let b = 0; b < 16; b++) {
+        if (b < 8) { sfx.count(); dot.animate([{ background: '#7c5cff', transform: 'scale(1.12)' }, { background: 'rgba(255,255,255,.08)', transform: 'scale(1)' }], { duration: 300 }); }
+        if (b === 8) info.textContent = '🤫 Continuez sans le son ni la lumière !';
+        await ctx.wait(Math.max(0, t0 + (b + 1) * BEAT - performance.now())); if (!ctx.alive) return [];
+      }
+      await ctx.wait(300); onTap = null;
+      const err = (p) => { const ts = taps.get(p); let s = 0; for (let b = 8; b < 16; b++) { const at = b * BEAT; s += Math.min(300, ...ts.map((t) => Math.abs(t - at)), 300); } return Math.round(s / 8); };
+      const rank = [...players.values()].sort((a, b) => err(a) - err(b));
+      pause('Regarde l’écran'); sfx.win();
+      scene.replaceChildren(banner('🥁 Les plus réguliers'), rows(rank, (p) => `écart moyen ${err(p)} ms`)); await ctx.wait(3400);
+      return rank;
+    }
+    // 🔢 Compteur aveugle
+    async function blindCountGame() {
+      const target = rnd(20, 40), n = new Map([...players.values()].map((p) => [p, 0]));
+      scene.replaceChildren(banner(`Tapez exactement ${target} fois`), h('div', { style: { fontSize: '100px', fontWeight: 900 } }, target), h('p.muted', 'En 10 secondes. Aucun compteur… comptez dans votre tête !'), timerBar(13000), localPads());
+      padState({ phase: 'countdown' });
+      await ctx.countdown(); if (!ctx.alive) return [];
+      padState({ phase: 'play', label: `🔢 Tape ${target} fois !` });
+      onTap = (p) => { n.set(p, n.get(p) + 1); };
+      await ctx.wait(10000); onTap = null; if (!ctx.alive) return [];
+      const rank = [...players.values()].sort((a, b) => Math.abs(n.get(a) - target) - Math.abs(n.get(b) - target));
+      pause('Regarde l’écran'); sfx.win();
+      scene.replaceChildren(banner(`Il fallait ${target} taps`), rows(rank, (p) => `${n.get(p)} ${n.get(p) === target ? '🎯' : ''}`)); await ctx.wait(3400);
+      return rank;
+    }
+    // 😬 Nerfs d'acier : taper le plus tard possible avant l'explosion secrète
+    async function nervesGame() {
+      const end = 6000 + Math.random() * 9000, at = new Map();
+      const face = h('div', { style: { fontSize: 'min(36vw,180px)' } }, '💣');
+      const info = h('p.muted', '');
+      scene.replaceChildren(banner('😬 Tapez le plus tard possible…'), face, info, localPads());
+      padState({ phase: 'countdown' });
+      await ctx.countdown(); if (!ctx.alive) return [];
+      padState({ phase: 'play', label: '😬 Tape juste avant l’explosion !' });
+      const t0 = performance.now();
+      const shake = ctx.interval(() => face.animate([{ transform: 'rotate(-6deg)' }, { transform: 'rotate(6deg)' }, { transform: 'rotate(0)' }], { duration: 200 }), 900);
+      onTap = (p) => { if (at.has(p)) return; at.set(p, performance.now() - t0); sfx.tick(); info.textContent = `${[...at.keys()].map((q) => q.emoji).join(' ')} se sont mis à l’abri`; };
+      await ctx.wait(end); clearInterval(shake); onTap = null; if (!ctx.alive) return [];
+      face.textContent = '💥'; sfx.boom?.(); vibrate(200);
+      const safe = [...players.values()].filter((p) => at.has(p)).sort((a, b) => at.get(b) - at.get(a));
+      const rank = [...safe, ...[...players.values()].filter((p) => !at.has(p))];
+      pause('💥 BOUM ! Regarde l’écran');
+      await ctx.wait(1200);
+      scene.replaceChildren(banner(`💥 Explosion à ${(end / 1000).toFixed(1).replace('.', ',')} s`), rows(rank, (p) => (at.has(p) ? `abri à ${(at.get(p) / 1000).toFixed(2).replace('.', ',')} s (${((end - at.get(p)) / 1000).toFixed(2).replace('.', ',')} s avant)` : '💥 explosé'))); await ctx.wait(3600);
+      return rank;
+    }
+    // 🃏 Plus ou moins
+    async function higherGame() {
+      const NAMES = ['', 'As', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'Valet', 'Dame', 'Roi'];
+      const card = (v) => h('div', { style: { width: '150px', height: '210px', borderRadius: '18px', background: '#fff', color: '#d0263e', display: 'grid', placeItems: 'center', fontSize: '46px', fontWeight: 900, boxShadow: '0 12px 40px rgba(0,0,0,.4)' } }, NAMES[v], h('div', { style: { fontSize: '30px' } }, '♥'));
+      let alive = [...players.values()]; const out = [];
+      let cur = rnd(4, 10);
+      for (let r = 0; r < 10 && alive.length > 0 && !(alive.length === 1 && players.size > 1); r++) {
+        const choices = [{ t: 'Plus haut', s: '⬆️', c: '#2fb36a' }, { t: 'Plus bas', s: '⬇️', c: '#ff3d5a' }];
+        const got = await ask({ label: `🃏 Après ${NAMES[cur]} ?`, choices, ms: 8000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🃏 Carte ${r + 1} · encore en jeu : ${alive.map((p) => p.emoji).join(' ')}`), card(cur), banner('La suivante sera plus haute ou plus basse ?'), bar, info, loc) });
+        if (!ctx.alive) return [];
+        let nxt = rnd(1, 13); while (nxt === cur) nxt = rnd(1, 13);
+        const good = nxt > cur ? 0 : 1;
+        const bad = alive.filter((p) => got.get(p)?.k !== good);
+        pause('Regarde l’écran');
+        scene.replaceChildren(h('div', { style: { display: 'flex', gap: '20px', alignItems: 'center' } }, card(cur), h('span', { style: { fontSize: '40px' } }, '→'), card(nxt)), banner(good === 0 ? '⬆️ Plus haut !' : '⬇️ Plus bas !'), h('p', bad.length ? `Éliminé${bad.length > 1 ? 's' : ''} : ${bad.map((p) => p.emoji + ' ' + p.name).join(', ')}` : 'Personne d’éliminé 👏'));
+        bad.length ? sfx.bad() : sfx.ok();
+        if (bad.length === alive.length) { await ctx.wait(2200); break; }
+        alive = alive.filter((p) => !bad.includes(p)); out.unshift(...bad); cur = nxt;
+        await ctx.wait(2200); if (!ctx.alive) return [];
+      }
+      return [...alive, ...out];
+    }
+    // 🏙️ Capitales
+    async function capitalGame() {
+      const items = pickN(CAPITALS, 6).map(([country, cap]) => { const wrong = pickN(CAPITALS.filter((c) => c[1] !== cap), 3).map((c) => c[1]); const opts = shuffle([cap, ...wrong]); return { q: `Quelle est la capitale : ${country} ?`, good: opts.indexOf(cap), choices: opts.map((t, i) => ({ t, ...TILES[i] })) }; });
+      return quizRounds({ title: '🏙️ Capitales', items, ms: 10000, reveal: 1800 });
+    }
+    // 🎬 Film en emojis
+    async function emojiFilmGame() {
+      const pool = [...FILMS, ...EXPRESSIONS];
+      const items = pickN(pool, 6).map(([em, ans]) => { const same = FILMS.some((f) => f[1] === ans) ? FILMS : EXPRESSIONS; const opts = shuffle([ans, ...pickN(same.filter((f) => f[1] !== ans), 3).map((f) => f[1])]); return { q: em, big: 90, good: opts.indexOf(ans), choices: opts.map((t, i) => ({ t, ...TILES[i] })) }; });
+      return quizRounds({ title: '🎬 Emojis', items, ms: 12000, reveal: 2000 });
+    }
+    // ⚖️ Lequel est le plus… ?
+    async function compareGame() {
+      const items = pickN(COMPARE, 6).map(([q, a, b, good, why]) => ({ q, why, good, choices: [{ t: a, s: '◀', c: '#3a8bff' }, { t: b, s: '▶', c: '#ff8a1f' }] }));
+      return quizRounds({ title: '⚖️ Lequel ?', items, ms: 10000, reveal: 2000 });
+    }
+    // 🔍 L'intrus : dans quel coin ?
+    async function oddGame() {
+      const score = new Map(), ROUNDS = 5, COLS = 10, ROWS = 6;
+      const QUAD = [{ t: 'En haut à gauche', s: '↖️', c: '#ff3d5a' }, { t: 'En haut à droite', s: '↗️', c: '#3a8bff' }, { t: 'En bas à gauche', s: '↙️', c: '#e0a800' }, { t: 'En bas à droite', s: '↘️', c: '#2fb36a' }];
+      for (let r = 0; r < ROUNDS; r++) {
+        const [a, b] = pickN(ODD_PAIRS, 1)[0];
+        const x = rnd(0, COLS - 1), y = rnd(0, ROWS - 1), good = (y >= ROWS / 2 ? 2 : 0) + (x >= COLS / 2 ? 1 : 0);
+        const grid = h('div', { style: { display: 'grid', gridTemplateColumns: `repeat(${COLS},1fr)`, gap: '2px', fontSize: 'clamp(22px,4.4vw,42px)', padding: '10px', borderRadius: '20px', background: 'rgba(255,255,255,.05)', position: 'relative' } },
+          Array.from({ length: COLS * ROWS }, (_, i) => h('span', { style: { textAlign: 'center' } }, i === y * COLS + x ? b : a)),
+          h('div', { style: { position: 'absolute', left: '50%', top: 0, bottom: 0, width: '2px', background: 'rgba(255,255,255,.25)' } }), h('div', { style: { position: 'absolute', top: '50%', left: 0, right: 0, height: '2px', background: 'rgba(255,255,255,.25)' } }));
+        const got = await ask({ label: '🔍 Où est l’intrus ?', choices: QUAD, ms: 15000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🔍 Manche ${r + 1} sur ${ROUNDS} · un emoji n’est pas comme les autres`), grid, bar, info, loc) });
+        if (!ctx.alive) return [];
+        const right = [...got].filter(([, v]) => v.k === good).sort((m, n) => m[1].t - n[1].t);
+        right.forEach(([p], i) => score.set(p, (score.get(p) || 0) + (i === 0 ? 3 : 2)));
+        pause('Regarde l’écran');
+        grid.children[y * COLS + x].style.cssText += ';background:#ffd23f;border-radius:10px;transform:scale(1.3)';
+        right.length ? sfx.ok() : sfx.bad();
+        scene.replaceChildren(grid, h('p', { style: { textAlign: 'center' } }, `${QUAD[good].s} C’était ${b} ! ${right.length ? `⚡ ${right[0][0].emoji} ${right[0][0].name} le plus rapide` : ''}`));
+        await ctx.wait(2200); if (!ctx.alive) return [];
+      }
+      const rank = byScore(score);
+      scene.replaceChildren(banner('🔍 L’intrus'), rows(rank, (p) => `${score.get(p) || 0} pts`)); await ctx.wait(2600);
+      return rank;
+    }
+    // 🔎 Zoom mystère
+    async function zoomGame() {
+      const score = new Map(), ROUNDS = 5, ms = 12000;
+      for (let r = 0; r < ROUNDS; r++) {
+        const [em, name] = pickN(ZOOM, 1)[0];
+        const opts = shuffle([name, ...pickN(ZOOM.filter((z) => z[1] !== name), 3).map((z) => z[1])]);
+        const good = opts.indexOf(name), choices = opts.map((t, i) => ({ t, ...TILES[i] }));
+        const inner = h('div', { style: { fontSize: '120px', lineHeight: 1, transformOrigin: `${rnd(35, 65)}% ${rnd(35, 65)}%` } }, em);
+        const box = h('div', { style: { width: 'min(60vw,300px)', height: 'min(60vw,300px)', borderRadius: '30px', overflow: 'hidden', background: 'rgba(255,255,255,.9)', display: 'grid', placeItems: 'center' } }, inner);
+        inner.animate([{ transform: 'scale(14)' }, { transform: 'scale(1)' }], { duration: ms, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' });
+        const got = await ask({ label: '🔎 Qu’est-ce que c’est ?', choices, ms, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🔎 Manche ${r + 1} sur ${ROUNDS} · plus tu réponds tôt, plus ça rapporte`), box, tilesGrid(choices), bar, info, loc) });
+        if (!ctx.alive) return [];
+        const right = [...got].filter(([, v]) => v.k === good);
+        right.forEach(([p, v]) => score.set(p, (score.get(p) || 0) + speedPts(v.t, ms)));
+        pause('Regarde l’écran'); right.length ? sfx.ok() : sfx.bad();
+        scene.replaceChildren(h('div', { style: { fontSize: '120px' } }, em), banner(name), h('p', right.length ? `✅ ${right.map(([p]) => p.emoji + ' ' + p.name).join(', ')}` : 'Personne n’a trouvé 😅'));
+        await ctx.wait(2000); if (!ctx.alive) return [];
+      }
+      const rank = byScore(score);
+      scene.replaceChildren(banner('🔎 Zoom mystère'), rows(rank, (p) => `${score.get(p) || 0} pts`)); await ctx.wait(2600);
+      return rank;
+    }
+    // 👀 Qu'est-ce qui a disparu ?
+    async function missingGame() {
+      const score = new Map(), ROUNDS = 4;
+      for (let r = 0; r < ROUNDS; r++) {
+        const n = 6 + r, set = pickN(ZOOM, n), gone = set[rnd(0, n - 1)];
+        const show = (list) => h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '18px', justifyContent: 'center', maxWidth: '760px', fontSize: 'clamp(44px,8vw,80px)' } }, list.map(([e]) => h('span', e)));
+        pause('👀 Mémorise les objets !');
+        scene.replaceChildren(h('p.faint', `👀 Manche ${r + 1} sur ${ROUNDS} · ${n} objets`), banner('Mémorisez !'), show(set), timerBar(4500));
+        await ctx.wait(4500); if (!ctx.alive) return [];
+        scene.replaceChildren(banner('🙈'), h('div', { style: { fontSize: '90px' } }, '🌫️')); await ctx.wait(900);
+        const opts = shuffle([gone, ...pickN(set.filter((s) => s !== gone), 3)]);
+        const good = opts.indexOf(gone), choices = opts.map(([e, t], i) => ({ t, s: e, c: TILES[i].c }));
+        const got = await ask({ label: '👀 Lequel a disparu ?', choices, ms: 10000, draw: (info, bar, loc) => scene.replaceChildren(banner('Lequel a disparu ?'), show(shuffle(set.filter((s) => s !== gone))), bar, info, loc) });
+        if (!ctx.alive) return [];
+        const right = [...got].filter(([, v]) => v.k === good);
+        right.forEach(([p, v]) => score.set(p, (score.get(p) || 0) + speedPts(v.t, 10000)));
+        pause('Regarde l’écran'); right.length ? sfx.ok() : sfx.bad();
+        scene.replaceChildren(h('div', { style: { fontSize: '110px' } }, gone[0]), banner(`${gone[1]} avait disparu`), h('p', right.length ? `✅ ${right.map(([p]) => p.emoji + ' ' + p.name).join(', ')}` : 'Personne n’a trouvé 😅'));
+        await ctx.wait(2200); if (!ctx.alive) return [];
+      }
+      const rank = byScore(score);
+      scene.replaceChildren(banner('👀 Disparu'), rows(rank, (p) => `${score.get(p) || 0} pts`)); await ctx.wait(2600);
+      return rank;
+    }
+    /** Estimations au pavé numérique : le plus proche +3, puis +2, +1, pile juste +2. */
+    async function estimateRounds({ title, items, unit = '', fmtV = String }) {
+      const score = new Map();
+      for (let r = 0; r < items.length; r++) {
+        const it = items[r];
+        const got = await askNumber({ label: it.label, ms: 20000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `${title} · ${r + 1} sur ${items.length}`), h('div', { style: { fontSize: '90px' } }, it.emoji), qText(it.q, 38), bar, info, loc) });
+        if (!ctx.alive) return [];
+        const ranked = [...got].sort((a, b) => Math.abs(a[1] - it.answer) - Math.abs(b[1] - it.answer));
+        ranked.forEach(([p, v], i) => score.set(p, (score.get(p) || 0) + Math.max(0, 3 - i) + (v === it.answer ? 2 : 0)));
+        pause('Regarde l’écran'); sfx.ok();
+        scene.replaceChildren(h('div', { style: { fontSize: '70px' } }, it.emoji), qText(it.q, 26), banner(`Réponse : ${fmtV(it.answer)}${unit}`), ranked.length ? '' : h('p.muted', 'Personne n’a répondu 😅'), rows(ranked.map(([p]) => p), (p) => `${fmtV(got.get(p))}${unit} ${got.get(p) === it.answer ? '🎯' : ''}`));
+        await ctx.wait(3800); if (!ctx.alive) return [];
+      }
+      const rank = byScore(score);
+      scene.replaceChildren(banner(title), rows(rank, (p) => `${score.get(p) || 0} pts`)); await ctx.wait(2600);
+      return rank;
+    }
+    // 💰 Le juste prix (arrondi au franc)
+    async function priceGame() {
+      const items = pickN(ITEMS.filter((i) => i[2] >= 3 && i[2] <= 9999), 3).map(([emoji, name, price]) => ({ emoji, q: `${name} : combien de francs ?`, label: '💰 Prix en CHF ?', answer: Math.round(price) }));
+      return estimateRounds({ title: '💰 Le juste prix', items, unit: ' CHF' });
+    }
+    // 📅 En quelle année ?
+    async function yearGame() {
+      const items = pickN(EVENTS.filter((e) => e.y >= 1000), 3).map((e) => ({ emoji: e.e, q: e.t, label: '📅 En quelle année ?', answer: e.y }));
+      return estimateRounds({ title: '📅 En quelle année ?', items });
+    }
+    // 🤫 Le nombre unique : le plus petit nombre choisi par une seule personne gagne
+    async function uniqueGame() {
+      const score = new Map(), ROUNDS = 4;
+      for (let r = 0; r < ROUNDS; r++) {
+        const got = await askNumber({ label: '🤫 Un nombre de 1 à 10', ms: 15000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🤫 Manche ${r + 1} sur ${ROUNDS}`), banner('Choisissez un nombre de 1 à 10'), h('p.muted', { style: { textAlign: 'center', maxWidth: '560px' } }, 'Le plus PETIT nombre que personne d’autre n’a choisi gagne 3 points. Trop petit, tout le monde y pense…'), bar, info, loc) });
+        if (!ctx.alive) return [];
+        const v = new Map([...got].map(([p, n]) => [p, Math.min(10, Math.max(1, n))]));
+        const counts = new Map(); v.forEach((n) => counts.set(n, (counts.get(n) || 0) + 1));
+        const uniq = [...counts].filter(([, c]) => c === 1).map(([n]) => n).sort((a, b) => a - b);
+        const winner = uniq.length ? [...v].find(([, n]) => n === uniq[0])[0] : null;
+        if (winner) score.set(winner, (score.get(winner) || 0) + 3);
+        pause('Regarde l’écran'); winner ? sfx.win() : sfx.bad();
+        scene.replaceChildren(banner(winner ? `${winner.emoji} ${winner.name} gagne avec le ${uniq[0]} !` : 'Aucun nombre unique 😅'),
+          h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center', maxWidth: '760px' } }, Array.from({ length: 10 }, (_, i) => i + 1).map((n) => h('div', { style: { minWidth: '62px', padding: '8px', borderRadius: '14px', textAlign: 'center', background: n === uniq[0] ? '#2fb36a' : (counts.get(n) || 0) > 1 ? 'rgba(255,61,90,.35)' : 'rgba(255,255,255,.06)' } }, h('b', { style: { fontSize: '24px' } }, n), h('div', { style: { fontSize: '18px', minHeight: '22px' } }, [...v].filter(([, m]) => m === n).map(([p]) => p.emoji).join(''))))));
+        await ctx.wait(3600); if (!ctx.alive) return [];
+      }
+      const rank = byScore(score);
+      scene.replaceChildren(banner('🤫 Le nombre unique'), rows(rank, (p) => `${score.get(p) || 0} pts`)); await ctx.wait(2600);
+      return rank;
+    }
+    // 🗳️ Qui est le plus susceptible de… ? (on vote pour un joueur, voter comme la majorité rapporte)
+    async function whoGame() {
+      const score = new Map(), qs = pickN(WHO, 4), list = [...players.values()];
+      for (let r = 0; r < qs.length; r++) {
+        const choices = list.map((p, i) => ({ k: i, t: p.name, s: p.emoji, c: p.color }));
+        const got = await ask({ label: `Qui est le plus susceptible ${qs[r]} ?`, choices, ms: 15000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🫵 Question ${r + 1} sur ${qs.length} · votez comme la majorité !`), qText(`Qui est le plus susceptible ${qs[r]} ?`, 40), h('div', { style: { display: 'flex', gap: '14px', flexWrap: 'wrap', justifyContent: 'center', fontSize: '40px' } }, list.map((p) => h('span', { title: p.name }, p.emoji))), bar, info, loc) });
+        if (!ctx.alive) return [];
+        const votes = list.map((_, i) => [...got.values()].filter((a) => a.k === i).length), top = Math.max(0, ...votes);
+        const chosen = top ? votes.map((v, i) => (v === top ? i : -1)).filter((i) => i >= 0) : [];
+        got.forEach((a, p) => { if (chosen.includes(a.k)) score.set(p, (score.get(p) || 0) + 1); });
+        pause('Regarde l’écran'); sfx.win();
+        scene.replaceChildren(qText(`Qui est le plus susceptible ${qs[r]} ?`, 28), banner(chosen.length ? `${chosen.map((i) => list[i].emoji + ' ' + list[i].name).join(' et ')} !` : 'Personne n’a voté'),
+          rows(list.filter((_, i) => votes[i]).sort((a, b) => votes[list.indexOf(b)] - votes[list.indexOf(a)]), (p) => `${votes[list.indexOf(p)]} vote${votes[list.indexOf(p)] > 1 ? 's' : ''}`), h('p.faint', 'Ceux qui ont voté comme la majorité marquent 1 point.'));
+        await ctx.wait(3800); if (!ctx.alive) return [];
+      }
+      const rank = byScore(score);
+      scene.replaceChildren(banner('🫵 Qui est le plus…'), rows(rank, (p) => `${score.get(p) || 0} pts`)); await ctx.wait(2600);
+      return rank;
+    }
+    // ⛏️ La mine d'or : continuer à creuser ou encaisser, gare à l'éboulement
+    async function mineGame() {
+      const bank = new Map([...players.values()].map((p) => [p, 0]));
+      for (let ex = 0; ex < 3; ex++) {
+        const bag = new Map([...players.values()].map((p) => [p, 0]));
+        let inside = [...players.values()], round = 0;
+        while (inside.length) {
+          round++;
+          const risk = Math.min(0.6, 0.08 + round * 0.07);
+          if (round > 1) {
+            const choices = [{ t: 'Creuser encore', s: '⛏️', c: '#e0a800' }, { t: 'Encaisser', s: '💰', c: '#2fb36a' }];
+            const got = await ask({ label: `⛏️ Ton sac : continuer ?`, choices, ms: 9000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `⛏️ Expédition ${ex + 1} sur 3 · galerie ${round} · risque d’éboulement ${Math.round(risk * 100)} %`), banner('Creuser encore ou encaisser ?'), rows(inside, (p) => `${bag.get(p)} 🪙 dans le sac`), bar, info, loc) });
+            if (!ctx.alive) return [];
+            const leave = inside.filter((p) => got.get(p)?.k === 1);
+            leave.forEach((p) => { bank.set(p, bank.get(p) + bag.get(p)); bag.set(p, 0); });
+            inside = inside.filter((p) => !leave.includes(p));
+            if (leave.length) { sfx.ok(); scene.replaceChildren(banner(`💰 ${leave.map((p) => p.emoji).join(' ')} rentre${leave.length > 1 ? 'nt' : ''} avec le butin`)); await ctx.wait(1400); }
+            if (!inside.length) break;
+          }
+          pause('⛏️ On creuse… regarde l’écran');
+          scene.replaceChildren(h('p.faint', `⛏️ Expédition ${ex + 1} sur 3 · galerie ${round}`), h('div.anim-pop', { style: { fontSize: '110px' } }, '⛏️'), banner('On creuse…'));
+          await ctx.wait(1300); if (!ctx.alive) return [];
+          if (round > 1 && Math.random() < risk) {
+            sfx.boom?.(); vibrate(200);
+            scene.replaceChildren(h('div', { style: { fontSize: '110px' } }, '🪨'), banner('ÉBOULEMENT !'), h('p', `${inside.map((p) => p.emoji + ' ' + p.name).join(', ')} perd${inside.length > 1 ? 'ent' : ''} tout son butin`));
+            inside.forEach((p) => bag.set(p, 0)); inside = [];
+            await ctx.wait(2600); break;
+          }
+          const gold = rnd(2, 9);
+          inside.forEach((p) => bag.set(p, bag.get(p) + gold)); sfx.win();
+          scene.replaceChildren(h('div', { style: { fontSize: '90px' } }, '🪙'.repeat(Math.min(5, Math.ceil(gold / 2)))), banner(`+${gold} pépites pour chacun !`), rows(inside, (p) => `${bag.get(p)} 🪙`));
+          await ctx.wait(1800); if (!ctx.alive) return [];
+          if (round >= 8) { inside.forEach((p) => { bank.set(p, bank.get(p) + bag.get(p)); }); inside = []; }
+        }
+      }
+      const rank = byScore(bank);
+      scene.replaceChildren(banner('⛏️ Fortune finale'), rows(rank, (p) => `${bank.get(p)} 🪙`)); await ctx.wait(3000);
+      return rank;
+    }
     lobby();
   },
 };
@@ -649,7 +996,7 @@ export function controller(root, params) {
     const prog = h('p.muted', need > 1 ? `0 / ${need}` : 'Réponds vite !');
     const two = (m.choices || []).length <= 2;
     const grid = h('div', { style: { display: 'grid', gridTemplateColumns: two ? '1fr' : '1fr 1fr', gap: '12px', width: 'min(94vw,520px)', flex: '0 1 auto' } }, (m.choices || []).map((c) => h('button', {
-      style: { minHeight: two ? '22vh' : '18vh', borderRadius: '24px', border: 0, background: c.c || '#555', color: '#fff', fontSize: String(c.t).length > 14 ? '18px' : '24px', fontWeight: 800, padding: '10px', touchAction: 'manipulation', boxShadow: '0 8px 24px rgba(0,0,0,.3)' },
+      style: { minHeight: two ? '22vh' : (m.choices.length > 4 ? '10vh' : '18vh'), borderRadius: '24px', border: 0, background: c.c || '#555', color: '#fff', fontSize: String(c.t).length > 14 ? '18px' : '24px', fontWeight: 800, padding: '10px', touchAction: 'manipulation', boxShadow: '0 8px 24px rgba(0,0,0,.3)' },
       onpointerdown: (e) => {
         e.preventDefault(); if (n >= need) return;
         n++; net.send({ type: 'pick', id, k: c.k }); vibrate(10);

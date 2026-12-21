@@ -3,6 +3,7 @@ import { sfx, vibrate, tone } from '../core/sfx.js';
 import { createCanvas, loop } from '../core/canvas.js';
 import { fitField } from './kit.js';
 import { playerSetup } from '../core/players.js';
+import { joinDuel, duelEnd, opponentLeft } from '../core/duel-net.js';
 
 /** Plateau de n × n carrés. Traits : horizontaux H[y][x] (y ≤ n), verticaux V[y][x] (x ≤ n). */
 export function makeBoard(n) {
@@ -42,9 +43,14 @@ export function botLine(B, rnd) {
 
 export default {
   async start(ctx) {
-    const mode = ctx.mode || 'bot', multi = mode === 'tour';
+    let mode = ctx.mode || 'bot';
+    const net = mode === 'online' ? await joinDuel(ctx) : null;
+    if (!ctx.alive) return;
+    if (mode === 'online' && !net) mode = 'bot';
+    const multi = mode === 'tour', vsBot = !multi && !net;
     let players;
-    if (multi) { players = await playerSetup(ctx.stage, { min: 2, max: 4, title: 'Qui joue ?' }); if (!ctx.alive) return; }
+    if (net) players = net.names.map((name, i) => ({ name: name + (i === net.side ? ' (toi)' : ''), color: ['#4cc9f0', '#ff5c7a'][i], emoji: ['🔵', '🔴'][i] }));
+    else if (multi) { players = await playerSetup(ctx.stage, { min: 2, max: 4, title: 'Qui joue ?' }); if (!ctx.alive) return; }
     else players = [{ name: 'Toi', color: '#4cc9f0', emoji: '🙂' }, { name: 'Ordi', color: '#ff5c7a', emoji: '🤖' }];
     players.forEach((p) => (p.pts = 0));
     const n = mode === 'grand' || (multi && players.length > 2) ? 5 : 4;
@@ -59,17 +65,19 @@ export default {
       for (const l of B.lines) { if (l.by) continue; const [x1, y1, x2, y2] = lineXY(l), mx = (x1 + x2) / 2, my = (y1 + y2) / 2; const d = l.h ? Math.hypot((p.x - mx) * 0.55, p.y - my) : Math.hypot(p.x - mx, (p.y - my) * 0.55); if (d < best) { best = d; pick = l.i; } }
       return pick;
     };
-    const play = (li) => {
+    const play = (li, remote = false) => {
+      if (net && !remote) net.send({ li });
       const l = B.lines[li]; l.by = turn + 1; let got = 0;
       for (const b of l.boxes) if (drawn(B, b) === 4) { B.owner[b] = turn + 1; got++; players[turn].pts++; flash.push({ b, t: 0.5 }); }
       if (got) { chainNow += got; if (turn === 0) bestChain = Math.max(bestChain, chainNow); sfx.combo(Math.min(8, chainNow)); vibrate(12); }
       else { tone(500 + turn * 60, 0.04, { type: 'triangle', vol: 0.08 }); chainNow = 0; turn = (turn + 1) % players.length; }
       paint();
       if (B.lines.every((x) => x.by)) { finish(); return; }
-      if (!multi && turn === 1) { busy = true; ctx.timeout(() => { busy = false; play(botLine(B, ctx.rng.float)); }, got ? 420 : 520); }
+      if (vsBot && turn === 1) { busy = true; ctx.timeout(() => { busy = false; play(botLine(B, ctx.rng.float)); }, got ? 420 : 520); }
     };
     const finish = () => {
       over = true; busy = true;
+      if (net) { const me = players[net.side].pts, op = players[1 - net.side].pts; return ctx.timeout(() => duelEnd(ctx, net, { win: me > op, draw: me === op, emoji: '🔲', display: `${me} – ${op}`, label: 'carrés' }), 1000); }
       if (multi) { const top = [...players].sort((a, b) => b.pts - a.pts); return ctx.timeout(() => ctx.end({ multi: true, win: true, emoji: '🔲', display: players.map((p) => `${p.emoji} ${p.pts}`).join(' · '), title: top[0].pts === top[1].pts ? 'Égalité !' : `${top[0].name} gagne !`, label: `${n * n} carrés` }), 1000); }
       const diff = players[0].pts - players[1].pts, won = diff > 0; won ? sfx.win() : sfx.lose();
       ctx.timeout(() => ctx.end({ score: diff, display: `${players[0].pts} – ${players[1].pts}`, emoji: won ? '🏆' : '🔲', win: won, record: won, board: mode === 'grand' ? 'grand' : null,
@@ -77,7 +85,7 @@ export default {
         feats: [bestChain >= 4 && 'chaine', won && players[1].pts <= 2 && 'blanc', won && mode === 'grand' && 'grand'].filter(Boolean) }), 1000);
     };
     ctx.on(view.canvas, 'pointermove', (e) => { hoverI = nearest(F.local(e)); });
-    ctx.on(view.canvas, 'pointerdown', (e) => { if (busy || over || (!multi && turn === 1)) return; const i = nearest(F.local(e)); if (i >= 0) play(i); });
+    ctx.on(view.canvas, 'pointerdown', (e) => { if (busy || over || (vsBot && turn === 1) || (net && turn !== net.side)) return; const i = nearest(F.local(e)); if (i >= 0) play(i); });
     const draw = (dt) => {
       g.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); g.clearRect(0, 0, view.w, view.h); F.begin(g);
       flash = flash.filter((f) => (f.t -= dt) > 0);
@@ -94,9 +102,13 @@ export default {
         g.lineCap = 'round'; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.globalAlpha = 1;
       }
       g.fillStyle = '#fff'; for (let y = 0; y <= n; y++) for (let x = 0; x <= n; x++) { g.beginPath(); g.arc(M + x * S, M + y * S, 5, 0, 7); g.fill(); }
-      if (!over) { const p = players[turn]; g.fillStyle = p.color; g.font = '800 18px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(`${p.emoji} ${multi ? p.name : turn ? 'L’ordi réfléchit…' : 'À toi !'}${chainNow ? ' · rejoue !' : ''}`, L / 2, L + 22); }
+      if (!over) { const p = players[turn]; g.fillStyle = p.color; g.font = '800 18px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(`${p.emoji} ${net ? (turn === net.side ? 'À toi !' : `${net.opp} réfléchit…`) : multi ? p.name : turn ? 'L’ordi réfléchit…' : 'À toi !'}${chainNow ? ' · rejoue !' : ''}`, L / 2, L + 22); }
       F.end(g);
     };
+    if (net) {
+      net.onMove((m) => { if (!over && B.lines[m.li] && !B.lines[m.li].by) play(m.li, true); });
+      net.onLeft((m) => { if (!over && ctx.alive) { over = true; opponentLeft(ctx, m.name, () => duelEnd(ctx, net, { win: true, label: 'forfait' })); } });
+    }
     paint(); const stop = loop(draw); ctx.onCleanup(stop);
   },
 };
