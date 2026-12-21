@@ -20,7 +20,7 @@ export const EXTRAS = {
   },
   'ligne-rouge': {
     rules: ['Ta moto avance seule et laisse un mur derrière elle. Glisse ou utilise les flèches pour tourner.', 'Double-tape (ou Espace) pour un turbo : 3 charges par manche.', '3 manches : 1er = 3 pts, 2e = 2 pts, 3e = 1 pt. Les bots progressent et l’arène se piège.'],
-    modes: [{ id: 'bots', label: 'Contre 3 bots', desc: 'Championnat en 3 manches, avec médailles.' }, { id: 'duo', label: '2 joueurs (même écran)', desc: 'J1 : ZQSD + Maj, J2 : flèches + Entrée, ou les boutons tactiles.' }],
+    modes: [{ id: 'bots', label: 'Contre 3 bots', desc: 'Championnat en 3 manches, avec médailles.' }, { id: 'online', label: '🛰️ En ligne', desc: 'Jusqu’à 4 vrais joueurs sur la même grille. Places libres = robots.' }, { id: 'duo', label: '2 joueurs (même écran)', desc: 'J1 : ZQSD + Maj, J2 : flèches + Entrée, ou les boutons tactiles.' }],
     medals: [350, 600, 850, 1000], fmt: (v) => `${v} pts`,
     feats: { chelem: { icon: '👑', name: 'Grand chelem', desc: 'Gagne les 3 manches d’un championnat' }, survie: { icon: '🛡️', name: 'Increvable', desc: 'Survis 45 s dans une seule manche' }, champion: { icon: '🏍️', name: 'Roi de l’arène', desc: 'Termine 1er d’un championnat' } },
   },
@@ -31,7 +31,7 @@ export const EXTRAS = {
   },
   'dernier-debout': {
     rules: ['Ton sumo tourne sur lui-même : appuie sur ton bouton pour foncer.', 'Ramasse les bonus : 💪 Costaud, ⚡ Turbo, 🧊 Glissant (pour toi… attention).', 'L’arène rétrécit. Premier à 3 manches gagnées.'],
-    modes: [{ id: '1', label: '1 joueur + bots', desc: 'Tournoi contre 3 bots de plus en plus vifs.' }, { id: '2', label: '2 joueurs', desc: 'Au clavier : S et L.' }, { id: '3', label: '3 joueurs', desc: 'Au clavier : S, L et V.' }, { id: '4', label: '4 joueurs', desc: 'Au clavier : S, L, V et P.' }],
+    modes: [{ id: '1', label: '1 joueur + bots', desc: 'Tournoi contre 3 bots de plus en plus vifs.' }, { id: 'online', label: '🛰️ En ligne', desc: 'Jusqu’à 4 vrais joueurs, chacun sur son appareil. Places libres = robots.' }, { id: '2', label: '2 joueurs', desc: 'Au clavier : S et L.' }, { id: '3', label: '3 joueurs', desc: 'Au clavier : S, L et V.' }, { id: '4', label: '4 joueurs', desc: 'Au clavier : S, L, V et P.' }],
     medals: [500, 900, 1400, 1900], fmt: (v) => `${v} pts`,
     feats: { yokozuna: { icon: '🏆', name: 'Yokozuna', desc: 'Remporte un tournoi contre les bots' }, invaincu: { icon: '🛡️', name: 'Intouchable', desc: 'Gagne un tournoi 3 manches à 0' }, bulldozer: { icon: '🚜', name: 'Bulldozer', desc: 'Éjecte 6 adversaires dans un tournoi' } },
   },
@@ -46,7 +46,7 @@ export const EXTRAS = {
   },
   glouton: {
     rules: ['Ta forme suit ton doigt ou ta souris. Absorbe tout ce qui est plus petit, fuis ce qui est cerclé de rouge.', 'Double-tape (ou Espace) pour un sprint : ça coûte un peu de masse. Ramasse 🧲 ⚡ 🛡️ ✖️2.', 'Avale plusieurs formes à la suite pour un combo. Finis 1er du classement pour +100.'],
-    modes: [{ id: 'classic', label: 'Arène', desc: '2 minutes, 11 formes affamées.' }, { id: 'titans', label: 'Titans', desc: 'Les autres partent énormes et chassent mieux. Survis.' }],
+    modes: [{ id: 'classic', label: 'Arène', desc: '2 minutes, 11 formes affamées.' }, { id: 'online', label: '🛰️ En ligne', desc: 'Jusqu’à 6 vrais joueurs dans la même arène, avec des formes robots.' }, { id: 'titans', label: 'Titans', desc: 'Les autres partent énormes et chassent mieux. Survis.' }],
     medals: { default: [250, 450, 700, 1000], titans: [250, 500, 800, 1200] }, fmt: (v) => `${v} pts`,
     feats: { roi: { icon: '👑', name: 'Roi de l’arène', desc: 'Finis 1er du classement' }, cannibale: { icon: '🍽️', name: 'Cannibale', desc: 'Avale 5 formes dans une partie' }, titan: { icon: '🗿', name: 'Titanesque', desc: 'Atteins 500 kg' }, survivant: { icon: '🛡️', name: 'Survivant', desc: 'Survis aux 2 minutes en mode Titans' } },
   },

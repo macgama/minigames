@@ -4,10 +4,10 @@
  * online : ce qu'il faudrait côté serveur pour la vraie version en ligne (affiché en note).
  */
 export const GAMES = [
-  { id: 'ligne-rouge', num: 1, title: 'Ligne Rouge', emoji: '🏍️', c1: '#ff3d5a', c2: '#7c1dff', cat: ['solo', 'duel'], players: '1–2', duration: '45 s',
+  { id: 'ligne-rouge', num: 1, title: 'Ligne Rouge', emoji: '🏍️', c1: '#ff3d5a', c2: '#7c1dff', cat: ['solo', 'duel', 'enligne'], players: '1–2', duration: '45 s',
     tagline: 'Trace ta ligne, coupe celle des autres. Le dernier en vie gagne.',
     rules: ['Ta moto avance toute seule et laisse un mur derrière elle.', 'Glisse le doigt ou utilise les flèches pour tourner.', 'Ne touche aucun mur. Survis plus longtemps que les autres.'],
-    modes: [{ id: 'bots', label: 'Contre 3 bots' }, { id: 'duo', label: '2 joueurs (même écran)' }],
+    modes: [{ id: 'bots', label: 'Contre 3 bots' }, { id: 'online', label: '🛰️ En ligne', desc: 'Jusqu’à 4 vrais joueurs sur la même grille. Places libres = robots.' }, { id: 'duo', label: '2 joueurs (même écran)' }],
     load: () => import('./ligne-rouge.js') },
   { id: 'bluff-pixel', num: 2, title: 'Bluff Pixel', emoji: '🖼️', c1: '#00c2ff', c2: '#3a1cff', cat: ['solo', 'enligne'], players: '1', duration: '90 s',
     tagline: 'Une image floue se précise. Devine vite, et mise sur ta certitude.',
@@ -19,7 +19,7 @@ export const GAMES = [
     tagline: 'Arrête le chrono caché pile à 10,00 s. Facile ? Essaie.',
     rules: ['Appuie pour lancer le chrono.', 'Il disparaît après 3 secondes.', 'Appuie de nouveau quand tu penses être à 10,00 s.'],
     load: () => import('./dix-secondes.js') },
-  { id: 'dernier-debout', num: 4, title: 'Le Dernier Debout', emoji: '🤼', c1: '#ff7a2f', c2: '#ffd23f', cat: ['duel', 'fete'], players: '1–4', duration: '60 s',
+  { id: 'dernier-debout', num: 4, title: 'Le Dernier Debout', emoji: '🤼', c1: '#ff7a2f', c2: '#ffd23f', cat: ['duel', 'fete', 'enligne'], players: '1–4', duration: '60 s',
     tagline: 'Sumos à un bouton sur une arène qui rétrécit.',
     rules: ['Ton sumo tourne sur lui-même.', 'Appuie sur ton bouton pour foncer dans la direction visée.', 'Pousse les autres hors de l’arène, qui rétrécit.'],
     modes: [{ id: '1', label: '1 joueur + bots' }, { id: '2', label: '2 joueurs' }, { id: '3', label: '3 joueurs' }, { id: '4', label: '4 joueurs' }],
@@ -33,7 +33,7 @@ export const GAMES = [
     rules: ['Chaque manche est une mini-épreuve de réflexe.', 'Les plus lents sont éliminés à chaque manche.', 'Sois le dernier des 100.'],
     online: 'En ligne : vraie salle de 100 sur le serveur ManiGames, complétée par des robots.',
     load: () => import('./tap-royale.js') },
-  { id: 'glouton', num: 7, title: 'Glouton Géométrique', emoji: '🔷', c1: '#3ddc97', c2: '#0077ff', cat: ['solo'], players: '1', duration: '2 min',
+  { id: 'glouton', num: 7, title: 'Glouton Géométrique', emoji: '🔷', c1: '#3ddc97', c2: '#0077ff', cat: ['solo', 'enligne'], players: '1', duration: '2 min',
     tagline: 'Mange les formes plus petites, fuis les plus grosses. Deviens énorme.',
     rules: ['Ta forme suit ton doigt ou ta souris.', 'Absorbe tout ce qui est plus petit que toi.', 'Évite les plus gros. Tu as 2 minutes.'],
     load: () => import('./glouton.js') },

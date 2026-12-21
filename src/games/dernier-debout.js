@@ -3,6 +3,7 @@ import { createCanvas, loop } from '../core/canvas.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { PCOLORS, PEMOJI } from '../core/players.js';
 import { ONE, kbd, sideBySide } from '../core/keys.js';
+import { joinArena, hostLeft } from '../core/online.js';
 
 // Clavier : une touche par joueur (S, L, V, P ; Espace et Entrée marchent aussi pour J1 et J2)
 const KEYS = ONE;
@@ -11,13 +12,19 @@ const POWERS = [{ id: 'big', icon: '💪', name: 'Costaud' }, { id: 'turbo', ico
 
 export default {
   async start(ctx) {
-    const humans = Number(ctx.mode || 1);
+    // En ligne : jusqu'à 4 vrais joueurs, l'hôte fait tourner l'arène et envoie l'état aux autres
+    const net = ctx.mode === 'online' ? await joinArena(ctx, { max: 4 }) : null;
+    if (!ctx.alive) return;
+    const humans = net ? net.seats.length : Number(ctx.mode === 'online' ? 1 : ctx.mode || 1);
+    const mine = net ? net.seat : 0, solo = !net && humans === 1;
+    const local = net ? [net.seat] : [...Array(humans).keys()];
     const view = createCanvas(ctx.stage); ctx.onCleanup(view.destroy);
     const { g } = view;
     const wins = Array(N).fill(0);
     let roundNo = 0, survival = 0, pushes = 0, sumos = null, R0 = 42, R = 42, items = [], parts = [];
-    const name = (i) => (i < humans ? (humans === 1 ? 'Toi' : `Joueur ${i + 1}`) : `Bot ${PEMOJI[i]}`);
+    const name = (i) => (net ? (i < humans ? net.seats[i] + (i === mine ? ' (toi)' : '') : `Bot ${PEMOJI[i]}`) : i < humans ? (humans === 1 ? 'Toi' : `Joueur ${i + 1}`) : `Bot ${PEMOJI[i]}`);
     const dash = (s) => {
+      if (net && !net.host) { if (s?.id === mine) net.send({ dash: 1 }); return; }
       if (!s?.alive || s.cd > 0) return;
       const pow = s.pw === 'turbo' ? 88 : 62;
       s.vx += Math.cos(s.ang) * pow; s.vy += Math.sin(s.ang) * pow; s.cd = s.pw === 'turbo' ? 0.3 : 0.55; s.spin *= -1; s.flash = 0.2;
@@ -25,17 +32,18 @@ export default {
     };
     const corners = [{ left: '12px', bottom: '12px' }, { right: '12px', top: '12px', transform: 'rotate(180deg)' }, { right: '12px', bottom: '12px' }, { left: '12px', top: '12px', transform: 'rotate(180deg)' }];
     // Sur ordinateur : J1 et J3 à gauche du clavier (S, V), J2 et J4 à droite (L, P), sans boutons retournés
-    if (sideBySide()) corners.splice(0, 4, { left: '12px', bottom: '12px' }, { right: '12px', bottom: '12px' }, { left: '12px', top: '12px' }, { right: '12px', top: '12px' });
+    if (net) corners[mine] = { left: '12px', bottom: '12px' };
+    if (sideBySide() && !net) corners.splice(0, 4, { left: '12px', bottom: '12px' }, { right: '12px', bottom: '12px' }, { left: '12px', top: '12px' }, { right: '12px', top: '12px' });
     // Les scores restent entre les boutons des coins (sinon ils passent dessous sur téléphone)
-    const score = h('div', { style: { position: 'absolute', top: '8px', left: humans > 1 ? 'calc(clamp(84px,22vmin,130px) + 18px)' : '8px', right: humans > 1 ? 'calc(clamp(84px,22vmin,130px) + 18px)' : '8px', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '6px', zIndex: 3, pointerEvents: 'none' } });
+    const score = h('div', { style: { position: 'absolute', top: '8px', left: local.length > 1 ? 'calc(clamp(84px,22vmin,130px) + 18px)' : '8px', right: local.length > 1 ? 'calc(clamp(84px,22vmin,130px) + 18px)' : '8px', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '6px', zIndex: 3, pointerEvents: 'none' } });
     ctx.stage.append(score);
     const paintScore = () => score.replaceChildren(...wins.map((w, i) => h('span.chip', { style: { borderColor: PCOLORS[i] } }, `${PEMOJI[i]} ${'★'.repeat(w)}${'☆'.repeat(WIN_ROUNDS - w)}`)));
-    for (let i = 0; i < humans; i++) {
+    for (const i of local) {
       ctx.stage.append(h('button', { 'aria-label': `Foncer, ${name(i)}`, onpointerdown: (e) => { e.preventDefault(); dash(sumos?.[i]); },
         style: { position: 'absolute', zIndex: 3, width: 'clamp(84px,22vmin,130px)', aspectRatio: '1', borderRadius: '50%', border: `3px solid ${PCOLORS[i]}`, background: `radial-gradient(circle at 35% 30%, ${PCOLORS[i]}aa, ${PCOLORS[i]}33)`, color: '#fff', fontWeight: 800, fontSize: '15px', boxShadow: `0 0 30px ${PCOLORS[i]}55`, touchAction: 'none', ...corners[i] } },
-        h('div', { style: { fontSize: '30px' } }, PEMOJI[i]), kbd(KEYS[i][0])));
+        h('div', { style: { fontSize: '30px' } }, PEMOJI[i]), kbd(KEYS[net ? 0 : i][0])));
     }
-    ctx.on(window, 'keydown', (e) => { if (e.repeat || !sumos) return; KEYS.forEach((ks, i) => { if (i < humans && ks.includes(e.code)) { e.preventDefault(); dash(sumos[i]); } }); });
+    ctx.on(window, 'keydown', (e) => { if (e.repeat || !sumos) return; if (net) { if (KEYS[0].includes(e.code) || KEYS[1].includes(e.code)) { e.preventDefault(); dash(sumos[mine]); } return; } KEYS.forEach((ks, i) => { if (i < humans && ks.includes(e.code)) { e.preventDefault(); dash(sumos[i]); } }); });
 
     const bot = (s, dt) => {
       if (s.cd > 0) return;
@@ -74,12 +82,59 @@ export default {
       g.restore();
     };
 
+    const mkSumos = () => Array.from({ length: N }, (_, i) => {
+      const a = (i / N) * Math.PI * 2 + Math.PI / 4;
+      return { id: i, x: Math.cos(a) * 24, y: Math.sin(a) * 24, vx: 0, vy: 0, ang: a + Math.PI, spin: (i % 2 ? -1 : 1) * (3.2 + roundNo * 0.15), r: 6.2, cd: 0, alive: true, fall: 0, human: i < humans, color: PCOLORS[i], emoji: PEMOJI[i], outAt: 0, flash: 0, pw: null, pwT: 0, lastHit: -1 };
+    });
+    const onlineEnd = (champ) => ctx.end({ multi: true, record: false, win: champ === mine, emoji: champ === mine ? '🏆' : PEMOJI[champ], display: champ === mine ? 'Gagné' : name(champ).replace(' (toi)', ''),
+      title: champ === mine ? 'Yokozuna en ligne !' : `${name(champ)} remporte le tournoi`, label: `En ligne · ${wins.map((w, i) => `${PEMOJI[i]} ${w}`).join('   ')}` });
+    const roundOverlay = async (winner) => {
+      paintScore();
+      const o = ctx.overlay(h('div', { style: { fontSize: '60px' } }, winner ? winner.emoji : '🌊'), h('div.big-msg', { style: { fontSize: '26px' } }, winner ? `${name(winner.id)} ${winner.id === 0 && solo ? 'gagnes' : 'gagne'} la manche` : 'Tout le monde dehors !'), h('p.muted', `Premier à ${WIN_ROUNDS} manches`));
+      if (net ? winner?.id === mine : winner?.human) sfx.win();
+      await ctx.wait(1700); o.remove();
+    };
+
+    // Invité : on affiche l'état envoyé par l'hôte
+    if (net && !net.host) {
+      let over = false;
+      net.onHostLeft((m) => { if (!over && ctx.alive) { over = true; hostLeft(ctx, m.name, () => onlineEnd(-1)); } });
+      sumos = mkSumos();
+      const q = []; let busy = false;
+      const run = async () => {
+        if (busy) return; busy = true;
+        while (q.length && ctx.alive && !over) {
+          const m = q.shift();
+          if (m.k === 'round') { roundNo = m.n; R = R0; items = []; sumos = mkSumos(); paintScore(); ctx.hud({ round: `Manche ${roundNo}` }); draw(); await ctx.countdown(roundNo === 1 ? 3 : 2); }
+          else if (m.k === 'rw') { m.wins.forEach((w, i) => (wins[i] = w)); await roundOverlay(m.w >= 0 ? sumos[m.w] : null); }
+          else if (m.k === 'end') { over = true; m.wins.forEach((w, i) => (wins[i] = w)); onlineEnd(m.champ); }
+        }
+        busy = false;
+      };
+      net.on((m) => {
+        if (m.k === 's') {
+          R = m.R; items = m.it.map(([x, y, p]) => ({ x, y, p: POWERS.find((q2) => q2.id === p) }));
+          m.su.forEach(([x, y, ang, al, fall, cd, fl, pw], i) => { const s = sumos[i]; if (!s) return; if (s.alive && !al && i === mine) { sfx.bad(); vibrate(60); } Object.assign(s, { x, y, ang, alive: !!al, fall, cd: cd ? 1 : 0, flash: fl ? 1 : 0, pw: pw || null }); });
+          draw();
+        } else { q.push(m); run(); }
+      });
+      return;
+    }
+    let lastSent = 0;
+    const sendState = () => {
+      const now = performance.now(); if (now - lastSent < 50) return; lastSent = now;
+      const r2 = (v) => Math.round(v * 100) / 100;
+      net.send({ k: 's', R: r2(R), it: items.map((it) => [r2(it.x), r2(it.y), it.p.id]), su: sumos.map((s) => [r2(s.x), r2(s.y), r2(s.ang), s.alive ? 1 : 0, r2(s.fall), s.cd > 0 ? 1 : 0, s.flash > 0 ? 1 : 0, s.pw || 0]) });
+    };
+    if (net) {
+      net.on(({ s, m, gone }) => { const su = sumos?.[s]; if (!su) return; if (gone) su.human = false; else if (m?.dash) dash(su); });
+    }
+
     while (ctx.alive && Math.max(...wins) < WIN_ROUNDS) {
       roundNo++; R = R0; items = []; parts = [];
-      sumos = Array.from({ length: N }, (_, i) => {
-        const a = (i / N) * Math.PI * 2 + Math.PI / 4;
-        return { id: i, x: Math.cos(a) * 24, y: Math.sin(a) * 24, vx: 0, vy: 0, ang: a + Math.PI, spin: (i % 2 ? -1 : 1) * (3.2 + roundNo * 0.15), r: 6.2, cd: 0, alive: true, fall: 0, human: i < humans, color: PCOLORS[i], emoji: PEMOJI[i], outAt: 0, flash: 0, pw: null, pwT: 0, lastHit: -1 };
-      });
+      const prev = sumos; sumos = mkSumos();
+      if (prev) prev.forEach((p, i) => { if (!p.human) sumos[i].human = false; }); // un joueur parti reste un robot
+      net?.send({ k: 'round', n: roundNo });
       paintScore(); ctx.hud({ round: `Manche ${roundNo}` });
       draw();
       await ctx.countdown(roundNo === 1 ? 3 : 2);
@@ -119,29 +174,28 @@ export default {
           parts = parts.filter((p) => p.life > 0);
           for (const s of sumos) if (s.alive && Math.hypot(s.x, s.y) > R + s.r * 0.3) {
             s.alive = false; s.outAt = t; sfx.bad(); vibrate(60);
-            if (s.lastHit === 0 && humans === 1) pushes++;
+            if (s.lastHit === 0 && solo) pushes++;
             const sc = Math.min(view.w, view.h - 40) / 100; ctx.pop(s.human ? 'Éjecté !' : 'Dehors !', view.w / 2 + s.x * sc, view.h / 2 + 10 + s.y * sc, s.color, 20);
           }
-          draw();
+          draw(); if (net) sendState();
           const alive = sumos.filter((s) => s.alive);
           const humanAlive = sumos.some((s) => s.human && s.alive);
-          if (!over && (alive.length <= 1 || (!humanAlive && humans === 1))) {
+          if (!over && (alive.length <= 1 || (!humanAlive && solo))) {
             over = true;
-            if (humans === 1) survival += sumos[0].alive ? t : sumos[0].outAt;
-            ctx.timeout(() => { stop(); resolve(alive.length === 1 ? alive[0] : alive.length && humans === 1 ? alive[ctx.rng.int(0, alive.length - 1)] : null); }, 900);
+            if (solo) survival += sumos[0].alive ? t : sumos[0].outAt;
+            ctx.timeout(() => { stop(); resolve(alive.length === 1 ? alive[0] : alive.length && solo ? alive[ctx.rng.int(0, alive.length - 1)] : null); }, 900);
           }
         });
         ctx.onCleanup(stop);
       });
       if (!ctx.alive) return;
       if (winner) wins[winner.id]++;
-      paintScore();
-      const o = ctx.overlay(h('div', { style: { fontSize: '60px' } }, winner ? winner.emoji : '🌊'), h('div.big-msg', { style: { fontSize: '26px' } }, winner ? `${name(winner.id)} ${winner.id === 0 && humans === 1 ? 'gagnes' : 'gagne'} la manche` : 'Tout le monde dehors !'), h('p.muted', `Premier à ${WIN_ROUNDS} manches`));
-      if (winner?.human) sfx.win();
-      await ctx.wait(1700); o.remove();
+      net?.send({ k: 'rw', w: winner ? winner.id : -1, wins });
+      await roundOverlay(winner);
     }
     if (!ctx.alive) return;
     const champ = wins.indexOf(Math.max(...wins));
+    if (net) { net.send({ k: 'end', wins, champ }); return onlineEnd(champ); }
     if (humans === 1) {
       const won = champ === 0;
       const sc = wins[0] * 300 + pushes * 60 + Math.round(survival * 3) + (won ? 300 : 0);
