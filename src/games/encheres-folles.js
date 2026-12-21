@@ -1,3 +1,4 @@
+import { LOTS_PLUS } from '../data/encheres-plus.js';
 import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
@@ -18,6 +19,7 @@ const LOTS = [
   ['🧳 Une valise oubliée à l’aéroport', '📷 Un appareil photo professionnel', 400], ['🧳 Une valise oubliée', '🧦 Des chaussettes dépareillées', 2],
   ['🗝️ La clé d’un garde-meuble', '🛋️ Des meubles design', 550], ['🗝️ La clé d’une cave', '🥔 Des sacs de pommes de terre', 30],
 ];
+LOTS.push(...LOTS_PLUS);
 const ROUNDS = 8, START = 1000;
 const BOTS = [{ name: 'Mme Prudence', emoji: '🧐', color: '#4cc9f0', style: 'prudent' }, { name: 'Le Flambeur', emoji: '🤑', color: '#ff9f43', style: 'joueur' }, { name: 'Oncle Radin', emoji: '🧓', color: '#3ddc97', style: 'radin' }];
 

@@ -1,0 +1,21 @@
+// Objets supplémentaires pour Prix Juste : [emoji, objet, prix indicatif en CHF]
+export const PRIX_PLUS = [
+  ['🍕', 'Une pizza surgelée', 5], ['🧈', 'Une plaque de beurre (250 g)', 3.5], ['🍚', 'Un kilo de riz', 2.5], ['🥫', 'Une boîte de sauce tomate', 1.5], ['🍯', 'Un pot de miel suisse (500 g)', 12],
+  ['🍫', 'Un lapin de Pâques en chocolat (moyen)', 12], ['🥤', 'Une canette de soda au distributeur', 2.5], ['🍟', 'Une portion de frites au snack', 6], ['🥙', 'Un kebab', 13], ['🥗', 'Une salade à l’emporter', 9],
+  ['🍣', 'Un plateau de sushis pour une personne', 22], ['🍝', 'Un plat de pâtes au restaurant', 24], ['🥩', 'Une entrecôte au restaurant', 42], ['🫕', 'Une fondue au restaurant (par personne)', 30], ['🍰', 'Une part de tarte à la boulangerie', 5.5],
+  ['🧃', 'Un pack de 6 bouteilles d’eau (1,5 l)', 4], ['🍦', 'Un esquimau au kiosque', 3.5], ['🥨', 'Un bretzel à la gare', 3], ['🍿', 'Un grand pop-corn au cinéma', 9], ['🍪', 'Un paquet de biscuits', 3],
+  ['🧼', 'Un savon liquide', 3], ['🧴', 'Un shampoing', 6], ['🪥', 'Un tube de dentifrice', 3.5], ['🧽', 'Un lot de 3 éponges', 2.5], ['🗑️', 'Un rouleau de 10 sacs poubelle taxés (35 l)', 20],
+  ['✏️', 'Un crayon à papier', 1.5], ['📓', 'Un cahier d’écolier', 3], ['🎒', 'Un sac d’école pour enfant', 90], ['🖍️', 'Une boîte de 12 feutres', 7], ['📐', 'Une calculatrice scientifique', 25],
+  ['📮', 'Un timbre pour une lettre en Suisse (courrier A)', 1.2], ['💌', 'Une carte d’anniversaire', 5], ['🎈', 'Un sachet de 20 ballons', 6], ['🕯️', 'Une bougie parfumée', 20], ['🧩', 'Un puzzle de 1000 pièces', 25],
+  ['🎮', 'Un nouveau jeu vidéo', 70], ['🕹️', 'Une manette de jeu officielle', 70], ['📱', 'Un smartphone haut de gamme', 1200], ['💻', 'Un ordinateur portable milieu de gamme', 900], ['⌨️', 'Une souris d’ordinateur simple', 20],
+  ['🖨️', 'Une imprimante à jet d’encre', 90], ['🔌', 'Un chargeur de téléphone', 25], ['📺', 'Un abonnement de streaming vidéo (par mois)', 15], ['🎵', 'Un abonnement de musique en ligne (par mois)', 13], ['📚', 'Une BD cartonnée', 22],
+  ['👕', 'Un t-shirt basique', 15], ['👖', 'Un jean de marque', 100], ['🧥', 'Une veste d’hiver', 180], ['🧣', 'Une écharpe en laine', 30], ['🩴', 'Une paire de tongs', 10],
+  ['🕶️', 'Des lunettes de soleil de marque', 160], ['☂️', 'Un parapluie', 20], ['👞', 'Une paire de chaussures de ville', 150], ['🧢', 'Une casquette', 25], ['⌚', 'Une montre connectée', 350],
+  ['🚲', 'Un vélo d’enfant', 250], ['🛴', 'Une trottinette pour enfant', 70], ['⛸️', 'Une location de patins à glace', 5], ['🎳', 'Une partie de bowling (par personne)', 10], ['🎢', 'Une entrée au zoo (adulte)', 25],
+  ['🖼️', 'Une entrée de musée (adulte)', 15], ['🎟️', 'Un billet de concert dans un stade', 110], ['⚽', 'Un ballon de foot officiel', 40], ['🎾', 'Une raquette de tennis', 120], ['🏓', 'Une table de ping-pong d’extérieur', 600],
+  ['🚆', 'Un billet de train Genève–Zurich aller simple (plein tarif, 2e classe)', 90], ['🚌', 'Un ticket de bus en ville', 3], ['🅿️', 'Une heure de parking au centre-ville', 3], ['🚕', 'Le prix de départ d’un taxi', 7], ['⛽', 'Un plein d’essence (50 litres)', 90],
+  ['🚗', 'Un lavage de voiture automatique', 20], ['🛞', 'Un pneu de voiture', 140], ['🏍️', 'Un scooter 125 cm³ neuf', 4000], ['🛶', 'Une heure de pédalo sur un lac', 30], ['🚠', 'Un aller-retour en téléphérique vers un sommet célèbre', 90],
+  ['🏠', 'Une nuit dans un hôtel 3 étoiles', 160], ['⛺', 'Une tente de camping 2 places', 100], ['🛏️', 'Une parure de lit', 60], ['🪑', 'Une chaise de jardin', 30], ['🛋️', 'Un canapé 3 places', 1500],
+  ['🧊', 'Un frigo', 900], ['☕', 'Une machine à café à capsules', 120], ['🔥', 'Un barbecue à gaz', 500], ['🧹', 'Un aspirateur', 200], ['💡', 'Une lampe de bureau', 40],
+  ['💐', 'Un bouquet de tulipes au marché', 12], ['🪴', 'Un cactus en pot', 8], ['🐶', 'Une consultation chez le vétérinaire', 90], ['🐟', 'Un poisson rouge', 5], ['🦷', 'Un détartrage chez le dentiste', 150],
+];

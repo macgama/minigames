@@ -1,3 +1,4 @@
+import { PRIX_PLUS } from '../data/prix-plus.js';
 import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
@@ -21,6 +22,7 @@ const ITEMS = [
 const fmt = (v) => (v >= 100 ? Math.round(v).toLocaleString('fr-CH') : v.toFixed(2).replace('.', ',')).replace(/ |\s/g, ' ') + ' CHF';
 const ptsFor = (g, p) => { const e = Math.abs(g - p) / p; return Math.max(0, Math.round(100 * (1 - e * 1.4))) + (e <= 0.05 ? 20 : 0); };
 
+ITEMS.push(...PRIX_PLUS);
 export default {
   async start(ctx) {
     const mode = ctx.mode || 'solo', party = mode === 'soiree';
