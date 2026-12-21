@@ -1,3 +1,4 @@
+import { QS_PLUS } from '../data/quiz-plus.js';
 import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { kbd, sideBySide } from '../core/keys.js';
@@ -30,6 +31,7 @@ export const QS = [
   ['Quel fruit est traditionnellement associé à Isaac Newton ?', 'La pomme', 'La poire', 'L’orange', 'La cerise'], ['Combien de zéros dans un million ?', '6', '5', '7', '9'],
   ['Quel tunnel ferroviaire suisse est le plus long du monde ?', 'Le Gothard (base)', 'Le Lötschberg', 'Le Simplon', 'Le Furka'], ['Quel oiseau ne peut pas voler ?', 'L’autruche', 'Le cygne', 'Le héron', 'La mouette'],
 ];
+QS.push(...QS_PLUS);
 
 export default {
   start(ctx) {

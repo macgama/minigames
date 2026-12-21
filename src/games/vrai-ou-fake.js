@@ -1,3 +1,4 @@
+import { FACTS_PLUS } from '../data/vrai-plus.js';
 import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { kbd, sideBySide } from '../core/keys.js';
@@ -55,6 +56,7 @@ export const FACTS = [
   ['Les vaches dorment debout.', false, 'Elles peuvent somnoler debout, mais pour dormir profondément, elles se couchent.'],
   ['Le dromadaire stocke de l’eau dans sa bosse.', false, 'Sa bosse est surtout une réserve de graisse.'],
 ];
+FACTS.push(...FACTS_PLUS);
 const QN = 12, TIME = 8;
 
 export default {
