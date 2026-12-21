@@ -1,3 +1,4 @@
+import { VILLES_PLUS } from '../data/villes-plus.js';
 import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { createCanvas } from '../core/canvas.js';
@@ -9,6 +10,7 @@ const CITIES = {
   europe: [['Paris', 48.86, 2.35], ['Berlin', 52.52, 13.4], ['Madrid', 40.42, -3.7], ['Rome', 41.9, 12.5], ['Lisbonne', 38.72, -9.14], ['Varsovie', 52.23, 21.01], ['Vienne', 48.21, 16.37], ['Prague', 50.08, 14.44], ['Budapest', 47.5, 19.04], ['Amsterdam', 52.37, 4.9], ['Bruxelles', 50.85, 4.35], ['Copenhague', 55.68, 12.57], ['Stockholm', 59.33, 18.07], ['Oslo', 59.91, 10.75], ['Dublin', 53.35, -6.26], ['Londres', 51.51, -0.13], ['Athènes', 37.98, 23.73], ['Bucarest', 44.43, 26.1], ['Kiev', 50.45, 30.52], ['Belgrade', 44.79, 20.45], ['Marseille', 43.3, 5.37], ['Barcelone', 41.39, 2.17], ['Munich', 48.14, 11.58], ['Milan', 45.46, 9.19], ['Édimbourg', 55.95, -3.19], ['Naples', 40.85, 14.27], ['Séville', 37.39, -5.98], ['Zagreb', 45.81, 15.98], ['Riga', 56.95, 24.11], ['Sofia', 42.7, 23.32], ['Bordeaux', 44.84, -0.58], ['Porto', 41.15, -8.61], ['Lyon', 45.76, 4.84], ['Hambourg', 53.55, 9.99], ['Cracovie', 50.06, 19.94], ['Venise', 45.44, 12.32], ['Helsinki', 60.17, 24.94]],
   suisse: [['Genève', 46.2, 6.14], ['Lausanne', 46.52, 6.63], ['Berne', 46.95, 7.45], ['Zurich', 47.37, 8.54], ['Bâle', 47.56, 7.59], ['Lugano', 46.0, 8.95], ['Lucerne', 47.05, 8.31], ['Saint-Gall', 47.42, 9.37], ['Sion', 46.23, 7.36], ['Neuchâtel', 46.99, 6.93], ['Fribourg', 46.8, 7.15], ['Coire', 46.85, 9.53], ['Zermatt', 46.02, 7.75], ['Interlaken', 46.69, 7.86], ['Locarno', 46.17, 8.8], ['Montreux', 46.43, 6.91], ['Schaffhouse', 47.7, 8.63], ['Davos', 46.8, 9.84], ['Saint-Moritz', 46.5, 9.84], ['Delémont', 47.36, 7.34], ['Bellinzone', 46.19, 9.02], ['Aarau', 47.39, 8.04], ['Thoune', 46.76, 7.63], ['Martigny', 46.1, 7.07], ['Yverdon-les-Bains', 46.78, 6.64], ['La Chaux-de-Fonds', 47.1, 6.83], ['Winterthour', 47.5, 8.72], ['Zoug', 47.17, 8.52], ['Grindelwald', 46.62, 8.04], ['Verbier', 46.1, 7.23]],
 };
+for (const k of Object.keys(VILLES_PLUS)) for (const c of VILLES_PLUS[k]) if (!CITIES[k].some((x) => x[0] === c[0])) CITIES[k].push(c);
 const SCALE = { monde: 1500, europe: 350, suisse: 30 };
 const ROUNDS = 8;
 const km = (a, b) => { const r = Math.PI / 180, dl = (b[1] - a[1]) * r, dp = (b[0] - a[0]) * r; const x = Math.sin(dp / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dl / 2) ** 2; return 6371 * 2 * Math.asin(Math.sqrt(x)); };
