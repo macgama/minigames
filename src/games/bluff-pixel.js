@@ -1,5 +1,7 @@
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
+import { makeRng } from '../core/rng.js';
+import { joinRace } from '../core/online.js';
 
 // [emoji, nom, catégorie] : les mauvaises réponses viennent de la même catégorie (plus dur, plus drôle)
 const POOL = [
@@ -15,8 +17,11 @@ const STYLES = ['pixel', 'tiles', 'zoom'];
 const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 
 export default {
-  start(ctx) {
-    const R = ctx.rng;
+  async start(ctx) {
+    // En ligne : les mêmes images pour toute la salle, classement en direct
+    const race = ctx.mode === 'online' ? await joinRace(ctx) : null;
+    if (!ctx.alive) return;
+    const R = race ? makeRng(race.seed) : ctx.rng;
     const deck = R.shuffle(POOL).slice(0, ROUNDS);
     let round = 0, score = 0, bet = 1, raf = 0, t0 = 0, answered = false, streak = 0, bestStreak = 0, lives = LIVES, flash = false, correct = 0;
     const src = document.createElement('canvas'); src.width = src.height = 128;
@@ -31,7 +36,7 @@ export default {
     ctx.stage.append(h('div.center-stage', { style: { gap: '12px', justifyContent: 'space-evenly' } }, styleTag, view, bar, betSeg, choices, info));
 
     const paintBet = () => betSeg.replaceChildren(...[1, 2, 3].map((b) => h('button', { 'aria-pressed': String(b === bet), onclick: () => { if (!answered) { bet = b; sfx.click(); paintBet(); } } }, `Mise ×${b}`)));
-    const hud = () => ctx.hud({ lives: '❤️'.repeat(lives) + '🖤'.repeat(LIVES - lives), round: `${Math.min(round + 1, ROUNDS)}/${ROUNDS}`, score: `${score} pts`, streak: streak > 1 ? `🔥 ×${streak}` : null });
+    const hud = () => (race?.score(score), ctx.hud({ lives: '❤️'.repeat(lives) + '🖤'.repeat(LIVES - lives), round: `${Math.min(round + 1, ROUNDS)}/${ROUNDS}`, score: `${score} pts`, streak: streak > 1 ? `🔥 ×${streak}` : null }));
     // Rendus de dévoilement (p de 0 à 1)
     const avgColor = (x0, y0, w, hgt, d) => { let r = 0, g = 0, b = 0, c = 0; for (let y = y0; y < y0 + hgt; y += 2) for (let x = x0; x < x0 + w; x += 2) { const i = (y * 128 + x) * 4, a = d[i + 3] / 255; r += d[i] * a + 255 * (1 - a); g += d[i + 1] * a + 255 * (1 - a); b += d[i + 2] * a + 255 * (1 - a); c++; } return `rgb(${r / c | 0},${g / c | 0},${b / c | 0})`; };
     let tilesOrder = [], zoomAt = [0.5, 0.5];

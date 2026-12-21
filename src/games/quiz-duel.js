@@ -1,6 +1,8 @@
 import { h } from '../core/dom.js';
 import { kbd, sideBySide } from '../core/keys.js';
 import { sfx, vibrate } from '../core/sfx.js';
+import { makeRng } from '../core/rng.js';
+import { joinDuel, duelEnd, opponentLeft } from '../core/duel-net.js';
 
 // [question, bonne réponse, 3 fausses]
 export const QS = [
@@ -31,14 +33,18 @@ export const QS = [
 ];
 
 export default {
-  start(ctx) {
-    const bot = ctx.mode === 'bot', R = ctx.rng, QN = 10, wide = sideBySide();
-    const names = bot ? ['Toi', 'L’ordi'] : ['Bleu', 'Rouge'];
+  async start(ctx) {
+    // En ligne : l'hôte (côté 0) arbitre la partie et envoie l'état ; l'invité envoie ses réponses et jokers.
+    const net = ctx.mode === 'online' ? await joinDuel(ctx) : null;
+    if (!ctx.alive) return;
+    const bot = ctx.mode === 'bot' || (ctx.mode === 'online' && !net), R = net ? makeRng(net.seed) : ctx.rng, QN = 10, wide = sideBySide() && !net;
+    const mine = net ? net.side : 0, host = !net || mine === 0, remote = (k) => (net ? k !== mine : bot && k === 1), slot = (k) => (net ? (k === mine ? 0 : 1) : k);
+    const names = net ? net.names : bot ? ['Toi', 'L’ordi'] : ['Bleu', 'Rouge'];
     const pts = [0, 0], jok = [{ f: 1, d: 1, g: 1 }, { f: 1, d: 1, g: 1 }];
     let qi = 0, cur = null, fastOk = false, usedAll = false, botT = null;
     const qs = R.shuffle(QS).slice(0, QN).map(([q, a, ...w]) => ({ q, a, opts: R.shuffle([a, ...w]) }));
     const side = (k) => {
-      const el = h('div', { style: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '8px', justifyContent: 'center', alignItems: 'center', padding: '8px', transform: k === 1 && !wide ? 'rotate(180deg)' : '', background: k === 0 ? 'linear-gradient(180deg,transparent,rgba(76,201,240,.12))' : 'linear-gradient(180deg,transparent,rgba(255,92,122,.12))' } });
+      const el = h('div', { style: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '8px', justifyContent: 'center', alignItems: 'center', padding: '8px', transform: k === 1 && !wide && !net ? 'rotate(180deg)' : '', background: k === 0 ? 'linear-gradient(180deg,transparent,rgba(76,201,240,.12))' : 'linear-gradient(180deg,transparent,rgba(255,92,122,.12))' } });
       return el;
     };
     const S = [side(0), side(1)];
@@ -49,28 +55,36 @@ export default {
     ctx.on(window, 'keydown', (e) => {
       if (e.repeat || !cur) return;
       for (let k = 0; k < 2; k++) {
-        if (bot && k === 1) continue;
-        const a = KEYS[k].ans.indexOf(e.code); if (a >= 0) { e.preventDefault(); const o = cur.opts[a]; if (o != null && !cur.st[k].cut.includes(o)) answer(k, o); }
-        const j = KEYS[k].jok.indexOf(e.code); if (j >= 0) { e.preventDefault(); joker(k, JK[j]); }
+        if (remote(k)) continue;
+        const a = KEYS[net ? 0 : k].ans.indexOf(e.code); if (a >= 0) { e.preventDefault(); const o = cur.opts[a]; if (o != null && !cur.st[k].cut.includes(o)) answer(k, o); }
+        const j = KEYS[net ? 0 : k].jok.indexOf(e.code); if (j >= 0) { e.preventDefault(); joker(k, JK[j]); }
       }
     });
-    const hud = () => ctx.hud({ score: `🔵 ${pts[0]} – ${pts[1]} 🔴`, q: `❓ ${Math.min(qi + 1, QN)}/${QN}` });
+    const hud = () => ctx.hud({ score: net ? `Toi ${pts[mine]} – ${pts[1 - mine]} ${net.opp}` : `🔵 ${pts[0]} – ${pts[1]} 🔴`, q: `❓ ${Math.min(qi + 1, QN)}/${QN}` });
     const paint = (k) => {
       const c = cur, st = c.st[k];
       const frozen = st.frozen > performance.now(), locked = st.wrong || c.done;
-      if (bot && k === 1) { S[1].replaceChildren(h('div', { style: { fontSize: '44px' } }, '🤖'), h('div', { style: { fontWeight: 800 } }, c.done ? '' : frozen ? '❄️ Gelé !' : st.wrong ? '❌ Raté' : 'réfléchit…'), h('div.faint', `${pts[1]} pts`)); return; }
-      S[k].replaceChildren(
+      if (remote(k)) { S[slot(k)].replaceChildren(h('div', { style: { fontSize: '44px' } }, net ? '🧑' : '🤖'), net ? h('div', { style: { fontWeight: 800 } }, net.opp) : '', h('div', { style: { fontWeight: 800 } }, c.done ? '' : frozen ? '❄️ Gelé !' : st.wrong ? '❌ Raté' : 'réfléchit…'), h('div.faint', `${pts[k]} pts`)); return; }
+      S[slot(k)].replaceChildren(
         h('div', { style: { fontWeight: 800, fontSize: 'clamp(15px,4.2vw,19px)', textAlign: 'center', maxWidth: '440px' } }, c.q),
         h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', width: wide ? 'min(100%,440px)' : 'min(94vw,440px)' } }, c.opts.map((o, oi) => {
           const hidden = st.cut.includes(o), right = c.done && o === c.a, mine = st.pick === o;
-          return h('button.btn', { style: { minHeight: '46px', fontSize: '14px', fontWeight: 700, padding: '4px 6px', visibility: hidden ? 'hidden' : 'visible', pointerEvents: locked || frozen ? 'none' : '', opacity: frozen ? 0.4 : 1, background: right ? 'var(--ok)' : mine && o !== c.a ? 'var(--bad)' : '' }, onpointerdown: (e) => { e.preventDefault(); answer(k, o); } }, kbd(KEYS[k].ans[oi]), ' ', o);
+          return h('button.btn', { style: { minHeight: '46px', fontSize: '14px', fontWeight: 700, padding: '4px 6px', visibility: hidden ? 'hidden' : 'visible', pointerEvents: locked || frozen ? 'none' : '', opacity: frozen ? 0.4 : 1, background: right ? 'var(--ok)' : mine && o !== c.a ? 'var(--bad)' : '' }, onpointerdown: (e) => { e.preventDefault(); answer(k, o); } }, kbd(KEYS[net ? 0 : k].ans[oi]), ' ', o);
         })),
         h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center' } },
           h('span', { style: { fontWeight: 900, minWidth: '52px', color: k === 0 ? '#4cc9f0' : '#ff5c7a' } }, `${pts[k]} pts`),
-          ...[['f', '50/50'], ['d', st.double ? '×2 ✓' : '×2'], ['g', '❄️ Gel']].map(([j, l], ji) => h('button.btn.btn-sm', { disabled: !jok[k][j] || locked || frozen, onpointerdown: (e) => { e.preventDefault(); joker(k, j); } }, kbd(KEYS[k].jok[ji]), l))),
+          ...[['f', '50/50'], ['d', st.double ? '×2 ✓' : '×2'], ['g', '❄️ Gel']].map(([j, l], ji) => h('button.btn.btn-sm', { disabled: !jok[k][j] || locked || frozen, onpointerdown: (e) => { e.preventDefault(); joker(k, j); } }, kbd(KEYS[net ? 0 : k].jok[ji]), l))),
         frozen ? h('div', { style: { fontWeight: 900, color: '#4cc9f0' } }, '❄️ Gelé !') : '');
     };
-    const paintAll = () => { paint(0); paint(1); };
+    const paintAll = () => { if (!cur) return; paint(0); paint(1); if (net && host) sync(); };
+    // état envoyé par l'hôte (les instants de gel deviennent des durées)
+    const sync = () => net.send({ s: { qi, pts, jok, done: cur.done, st: cur.st.map((x) => ({ ...x, frozen: Math.max(0, x.frozen - performance.now()) })) } });
+    const applySync = (s) => {
+      if (qi !== s.qi || !cur) { qi = s.qi; cur = { ...qs[qi], t0: performance.now() }; }
+      pts[0] = s.pts[0]; pts[1] = s.pts[1]; jok[0] = s.jok[0]; jok[1] = s.jok[1];
+      cur.done = s.done; cur.st = s.st.map((x) => ({ ...x, frozen: x.frozen ? performance.now() + x.frozen : 0 }));
+      paint(0); paint(1); hud(); if (s.st.some((x) => x.frozen)) ctx.timeout(() => { paint(0); paint(1); }, Math.max(...s.st.map((x) => x.frozen)) + 50);
+    };
     const ask = () => {
       if (qi >= QN) return finish();
       const q = qs[qi]; cur = { ...q, t0: performance.now(), done: false, st: [0, 1].map(() => ({ wrong: false, cut: [], double: false, frozen: 0, pick: null })) };
@@ -86,7 +100,8 @@ export default {
       answer(1, ok ? cur.a : R.pick(wrongs));
     };
     const joker = (k, j) => {
-      if (!cur || cur.done || !jok[k][j]) return; jok[k][j] = 0; sfx.go(); vibrate(10);
+      if (!cur || cur.done || !jok[k][j]) return;
+      if (net && !host) { net.send({ j }); return; } jok[k][j] = 0; sfx.go(); vibrate(10);
       const st = cur.st[k];
       if (j === 'f') st.cut = R.shuffle(cur.opts.filter((o) => o !== cur.a)).slice(0, 2);
       if (j === 'd') st.double = true;
@@ -96,6 +111,7 @@ export default {
     };
     const answer = (k, o) => {
       if (!cur || cur.done) return; const st = cur.st[k]; if (st.wrong || st.frozen > performance.now()) return;
+      if (net && !host) { net.send({ a: o }); return; }
       st.pick = o;
       if (o === cur.a) {
         cur.done = true; const sec = (performance.now() - cur.t0) / 1000; if (k === 0 && sec < 1.5) fastOk = true;
@@ -107,13 +123,25 @@ export default {
       }
     };
     // Personne ne trouve en 15 s : question suivante
-    ctx.interval(() => { if (cur && !cur.done && performance.now() - cur.t0 > 15000) { cur.done = true; paintAll(); qi++; ctx.timeout(ask, 1500); } }, 500);
+    ctx.interval(() => { if (host && cur && !cur.done && performance.now() - cur.t0 > 15000) { cur.done = true; paintAll(); qi++; ctx.timeout(ask, 1500); } }, 500);
+    let over = false;
     const finish = () => {
-      cur = null; const w = pts[0] === pts[1] ? null : pts[0] > pts[1] ? 0 : 1;
+      cur = null; over = true; const w = pts[0] === pts[1] ? null : pts[0] > pts[1] ? 0 : 1;
+      if (net) { if (host) net.send({ end: pts }); return duelEnd(ctx, net, { win: w === mine, draw: w == null, emoji: '⚔️', display: `${pts[mine]} – ${pts[1 - mine]}`, label: `${QN} questions` }); }
       if (!bot) return ctx.end({ multi: true, win: true, emoji: '⚔️', display: `${pts[0]} – ${pts[1]}`, title: w == null ? 'Égalité parfaite !' : `${w === 0 ? '🔵 Bleu' : '🔴 Rouge'} remporte le duel !`, label: `${QN} questions` });
       const diff = Math.max(0, pts[0] - pts[1]);
       ctx.end({ score: diff, record: true, win: w === 0, emoji: w === 0 ? '🏆' : '🤖', display: `${pts[0]} – ${pts[1]}`, title: w === 0 ? (pts[1] === 0 ? 'Grand chelem !' : 'Plus rapide que l’ordi') : w == null ? 'Égalité avec la machine' : 'L’ordi a buzzé plus vite', label: `${QN} questions`, feats: [w === 0 && pts[1] === 0 && 'blanchi', w === 0 && usedAll && 'joker', fastOk && 'eclair'].filter(Boolean) });
     };
+    if (net) {
+      net.onMove((m) => {
+        if (over) return;
+        if (host) { if (m.a != null) answer(1, m.a); else if (m.j) joker(1, m.j); }
+        else if (m.s) applySync(m.s);
+        else if (m.end) { pts[0] = m.end[0]; pts[1] = m.end[1]; finish(); }
+      });
+      net.onLeft((m) => { if (!over && ctx.alive) { over = true; cur = null; opponentLeft(ctx, m.name, () => duelEnd(ctx, net, { win: true, label: 'forfait' })); } });
+      if (!host) { hud(); S[0].replaceChildren(h('p.muted', 'La première question arrive…')); return; }
+    }
     hud(); ctx.timeout(ask, 600);
   },
 };
