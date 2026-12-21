@@ -1,3 +1,4 @@
+import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { teamGame } from './tour-equipe.js';
 
@@ -76,8 +77,9 @@ Banane|jaune|fruit|singe|éplucher|peau`.split('\n').map((l) => { const [w, ...f
 export default {
   start(ctx) {
     const easy = ctx.mode === 'facile';
+    const fd = freshDeck(ctx, ctx.rng, 'mots-interdits', CARDS);
     teamGame(ctx, {
-      deck: ctx.rng.shuffle(CARDS.slice()), emoji: '🤐', passes: 3, penalty: true,
+      deck: fd.deck, mark: fd.mark, emoji: '🤐', passes: 3, penalty: true,
       intro: 'L’orateur fait deviner son équipe sans dire les mots interdits. L’autre équipe surveille par-dessus l’épaule !',
       render: (c) => h('div', { style: { textAlign: 'center', display: 'grid', gap: '10px' } },
         h('div', { style: { fontSize: 'clamp(32px,9vw,46px)', fontWeight: 900, lineHeight: 1.1 } }, c.w),

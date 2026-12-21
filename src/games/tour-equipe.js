@@ -17,7 +17,7 @@ export async function teamGame(ctx, opts) {
   const teams = TEAM.map((t) => ({ ...t, pts: 0 }));
   let di = 0, keyH = null; const feats = new Set();
   ctx.on(window, 'keydown', (e) => keyH?.(e));
-  const draw = () => deck[di++ % deck.length];
+  const draw = () => { const c = deck[di++ % deck.length]; opts.mark?.(c); return c; };
   const hud = () => ctx.hud({ a: `🔵 ${teams[0].pts}`, b: `🔴 ${teams[1].pts}` });
 
   const ready = (t, n) => new Promise((res) => {

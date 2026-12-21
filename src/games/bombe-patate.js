@@ -1,3 +1,4 @@
+import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { playerSetup } from '../core/players.js';
@@ -18,10 +19,10 @@ export default {
     if (!ctx.alive) return;
     players.forEach((p) => Object.assign(p, { lives: LIVES, passes: 0, held: 0, out: 0 }));
     let cur = R.int(0, players.length - 1), dir = 1, ti = 0, roundN = 0, outOrder = 0, longest = 0, fastest = Infinity;
-    const themes = R.shuffle(THEMES[mode] || THEMES.classic);
+    const fd = freshDeck(ctx, R, 'bombe:' + mode, THEMES[mode] || THEMES.classic), themes = fd.deck;
     const scene = h('div.center-stage', { style: { gap: '14px' } }); ctx.stage.append(scene);
     const nextAlive = (i) => { let j = i; do j = (j + dir + players.length) % players.length; while (players[j].lives <= 0); return j; };
-    const newTheme = () => { const t = themes[ti++ % themes.length]; return mode === 'lettre' ? `${t} en ${R.pick(LETTERS)}` : t; };
+    const newTheme = () => { const t = themes[ti++ % themes.length]; fd.mark(t); return mode === 'lettre' ? `${t} en ${R.pick(LETTERS)}` : t; };
 
     const roundLoop = async () => {
       while (ctx.alive) {

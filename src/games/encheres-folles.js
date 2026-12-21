@@ -1,3 +1,4 @@
+import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { playerSetup } from '../core/players.js';
@@ -28,7 +29,7 @@ export default {
     else players = [{ name: 'Toi', emoji: '🙂', color: '#ff4fa3', human: true }, ...BOTS.map((b) => ({ ...b }))];
     if (party) players.forEach((p) => (p.human = true));
     players.forEach((p) => { p.cash = START; p.items = []; p.pts = 0; });
-    const lots = R.shuffle(LOTS).slice(0, ROUNDS).map(([hint, what, v]) => {
+    const lots = pickFresh(ctx, R, 'encheres', LOTS, ROUNDS).map(([hint, what, v]) => {
       // L'expert donne une fourchette… pas toujours fiable
       const fake = R.float(0, 1) < 0.25, mid = fake ? R.float(250, 700) : Math.max(60, v * R.float(0.75, 1.25));
       return { hint, what, v, lo: Math.round((mid * 0.6) / 10) * 10, hi: Math.round((mid * 1.4) / 10) * 10 };

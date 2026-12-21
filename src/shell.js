@@ -112,7 +112,9 @@ export function mountGame(root, meta, party = null) {
 
   function start(mode, seed) {
     stop();
-    const ctx = makeCtx(mode, seed ?? challenge?.seed ?? ((Math.random() * 2 ** 31) | 0));
+    const fixed = seed ?? challenge?.seed;
+    const ctx = makeCtx(mode, fixed ?? ((Math.random() * 2 ** 31) | 0));
+    ctx.fresh = fixed == null; // tirage libre : l'anti-répétition peut jouer
     meta.load().then((mod) => { if (!destroyed && ctx.alive) mod.default.start(ctx); }).catch((e) => { console.error(e); toast('Impossible de charger le jeu'); });
   }
 

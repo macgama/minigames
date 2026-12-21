@@ -1,3 +1,4 @@
+import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { makeRng, todayKey } from '../core/rng.js';
@@ -29,7 +30,7 @@ export default {
     players.forEach((p) => (p.pts = 0));
     const ROUNDS = party ? 6 : 8;
     // Mélange des petits et des gros prix
-    const pool = R.shuffle(ITEMS); const items = [...pool.filter((x) => x[2] < 50).slice(0, Math.ceil(ROUNDS / 2)), ...pool.filter((x) => x[2] >= 50).slice(0, Math.floor(ROUNDS / 2))];
+    const pool = [...pickFresh(ctx, R, 'prix-juste:petit', ITEMS.filter((x) => x[2] < 50), Math.ceil(ROUNDS / 2)), ...pickFresh(ctx, R, 'prix-juste:gros', ITEMS.filter((x) => x[2] >= 50), Math.floor(ROUNDS / 2))]; const items = [...pool.filter((x) => x[2] < 50).slice(0, Math.ceil(ROUNDS / 2)), ...pool.filter((x) => x[2] >= 50).slice(0, Math.floor(ROUNDS / 2))];
     const order = R.shuffle(items);
     const scene = h('div.center-stage', { style: { gap: '14px' } }); ctx.stage.append(scene);
     let total = 0, nearPerfect = false;

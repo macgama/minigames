@@ -1,3 +1,4 @@
+import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { createCanvas } from '../core/canvas.js';
 import { sfx, vibrate } from '../core/sfx.js';
@@ -31,7 +32,7 @@ export default {
     const geo = () => { const ww = (E - W) * kx, hh = N - S; const top = 70, bot = 80; const s = Math.min((view.w - 16) / ww, (view.h - top - bot) / hh); return { s, ox: (view.w - ww * s) / 2, oy: top + (view.h - top - bot - hh * s) / 2 }; };
     const toXY = (lat, lon) => { const { s, ox, oy } = geo(); return [ox + (lon - W) * kx * s, oy + (N - lat) * s]; };
     const toLL = (x, y) => { const { s, ox, oy } = geo(); return [N - (y - oy) / s, W + (x - ox) / (kx * s)]; };
-    const cities = R.shuffle(CITIES[region]).slice(0, ROUNDS);
+    const cities = pickFresh(ctx, R, 'carte:' + region, CITIES[region], ROUNDS);
     let round = 0, total = 0, guess = null, phase = 'ask', t0 = 0, best = Infinity;
     function draw() {
       g.fillStyle = '#0d2a4a'; g.fillRect(0, 0, view.w, view.h);

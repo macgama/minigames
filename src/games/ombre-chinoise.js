@@ -1,3 +1,4 @@
+import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { makeRng, todayKey } from '../core/rng.js';
@@ -17,7 +18,7 @@ export default {
   start(ctx) {
     const mode = ctx.mode || 'classic', hard = mode === 'difficile';
     const R = mode === 'jour' ? makeRng('ombre-' + todayKey()) : ctx.rng;
-    const qs = R.shuffle(ITEMS).slice(0, QN);
+    const qs = pickFresh(ctx, R, 'ombre-chinoise', ITEMS, QN);
     const SZ = 220;
     const cv = h('canvas', { width: SZ * 2, height: SZ * 2, style: { width: `min(62vw,${SZ}px)`, aspectRatio: '1', borderRadius: '24px', background: 'radial-gradient(circle at 50% 40%, #fff4d6, #ffb547)', boxShadow: '0 16px 40px rgba(0,0,0,.35)' } });
     const g = cv.getContext('2d');

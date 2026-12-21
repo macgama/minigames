@@ -1,3 +1,4 @@
+import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate, tone } from '../core/sfx.js';
 import { makeRng } from '../core/rng.js';
@@ -82,10 +83,10 @@ const EVENTS = `-17000|Peintures de la grotte de Lascaux|🦬
 const fmtY = (y) => (y < 0 ? `${-y} av. J.-C.` : String(y));
 
 /** 4 événements bien séparés dans le temps (écart minimal qui diminue au fil des frises). */
-export function pickFrise(R, round) {
+export function pickFrise(R, round, pool = EVENTS) {
   const gap = [300, 150, 80, 50, 30, 20, 12, 8][Math.min(7, round)];
   for (let t = 0; t < 400; t++) {
-    const set = R.shuffle(EVENTS.slice()).slice(0, 4), ys = set.map((e) => e.y).sort((a, b) => a - b);
+    const set = R.shuffle(pool.slice()).slice(0, 4), ys = set.map((e) => e.y).sort((a, b) => a - b);
     if (ys.every((y, i) => !i || y - ys[i - 1] >= gap) && (round < 4 || ys[3] - ys[0] < 400)) return set;
   }
   return R.shuffle(EVENTS.slice()).slice(0, 4);
@@ -95,7 +96,11 @@ export default {
   async start(ctx) {
     const mode = ctx.mode || 'solo', duo = mode === 'duo';
     const R = mode === 'jour' ? makeRng(daySeed('frise')) : ctx.rng;
-    const frises = Array.from({ length: FRISES }, (_, i) => pickFrise(R, i));
+    // Anti-répétition : on pioche d'abord dans les dates jamais vues (s'il en reste assez).
+    const fd = freshDeck(ctx, R, 'frise', EVENTS);
+    const pool = fd.unseen >= 40 ? fd.deck.slice(0, fd.unseen) : EVENTS;
+    const frises = Array.from({ length: FRISES }, (_, i) => pickFrise(R, i, pool));
+    frises.flat().forEach(fd.mark);
     const area = h('div.center-stage', { style: { gap: '12px' } }); ctx.stage.append(area);
     let keyH = null; ctx.on(window, 'keydown', (e) => keyH?.(e));
 

@@ -1,3 +1,4 @@
+import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { playerSetup } from '../core/players.js';
@@ -16,12 +17,12 @@ export default {
     if (!ctx.alive) return;
     players.forEach((p) => (p.pts = 0));
     const scene = h('div.center-stage'); ctx.stage.append(scene);
-    const words = R.shuffle(WORDS);
+    const words = pickFresh(ctx, R, 'dessin', WORDS, ROUNDS); const pairs = pickFresh(ctx, R, 'dessin:paires', PAIRS, ROUNDS);
     const allDrawings = [];
     let lastBest = null, lastWorst = null;
 
     for (let round = 0; round < ROUNDS; round++) {
-      const pair = R.pick(PAIRS); const swap = R.chance(0.5);
+      const pair = pairs[round]; const swap = R.chance(0.5);
       const word = imp ? pair[swap ? 1 : 0] : words[round];
       const fake = imp ? pair[swap ? 0 : 1] : null;
       const impostor = imp ? R.pick(players) : null;

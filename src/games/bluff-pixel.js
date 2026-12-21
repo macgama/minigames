@@ -1,3 +1,4 @@
+import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 
@@ -17,7 +18,7 @@ const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans
 export default {
   start(ctx) {
     const R = ctx.rng;
-    const deck = R.shuffle(POOL).slice(0, ROUNDS);
+    const deck = pickFresh(ctx, R, 'bluff-pixel', POOL, ROUNDS);
     let round = 0, score = 0, bet = 1, raf = 0, t0 = 0, answered = false, streak = 0, bestStreak = 0, lives = LIVES, flash = false, correct = 0;
     const src = document.createElement('canvas'); src.width = src.height = 128;
     const sg = src.getContext('2d', { willReadFrequently: true });
