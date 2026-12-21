@@ -1,6 +1,7 @@
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { makeRng, todayKey } from '../core/rng.js';
+import { joinOnline, offlineNotice } from '../core/online.js';
 
 const PTS = { 3: 10, 4: 20, 5: 40, 6: 70, 7: 150, 8: 250 };
 let dictP = null;
@@ -10,14 +11,25 @@ const fits = (w, pool) => { const c = count(w); for (const k in c) if ((pool[k] 
 
 export default {
   async start(ctx) {
-    const mode = ctx.mode || 'classic';
+    let mode = ctx.mode || 'classic';
     const loading = h('div.center-stage', h('p.muted', 'Chargement du dictionnaire…')); ctx.stage.append(loading);
     let dict; try { dict = await loadDict(); } catch { loading.replaceChildren(h('p', 'Dictionnaire indisponible. Recharge la page en ligne une première fois.')); return; }
     if (!ctx.alive) return; loading.remove();
+    // En ligne : même tirage pour toute la salle, classement en direct tenu par le serveur Pixel Sports.
+    const net = mode === 'online' ? await joinOnline(ctx, 'mg-mots', { msgs: ['board', 'final'], title: 'Course de Mots en ligne' }) : null;
+    if (!ctx.alive) return;
+    if (mode === 'online' && !net) { offlineNotice(ctx); mode = 'classic'; }
+    let netBoard = net ? net.start.board : null, finalBoard = null;
+    if (net) {
+      net.room.onMessage('board', (b) => { netBoard = b; });
+      net.room.onMessage('final', (b) => { finalBoard = b; });
+      await ctx.countdown(3); if (!ctx.alive) return;
+    }
+    const sendScore = (done = false) => net?.room.send('s', { score, words: totalFound, done });
     const R = mode === 'jour' ? makeRng('mots-' + todayKey()) : ctx.rng;
     const q = new URLSearchParams(location.hash.split('?')[1] || '');
     const ROUNDS = mode === 'marathon' ? 3 : 1, DURATION = mode === 'marathon' ? 45 : 60;
-    const picks = Array.from({ length: ROUNDS }, (_, i) => (i === 0 && q.has('t') ? Number(q.get('t')) % dict.tirages.length : R.int(0, dict.tirages.length - 1)));
+    const picks = Array.from({ length: ROUNDS }, (_, i) => (i === 0 && net ? net.start.seed % dict.tirages.length : i === 0 && q.has('t') ? Number(q.get('t')) % dict.tirages.length : R.int(0, dict.tirages.length - 1)));
     const rivals = [['Léa', 1.1], ['Max', 0.8], ['Zoé', 0.6]].map(([name, k]) => ({ name, k, score: 0 }));
     let score = 0, totalFound = 0, gotFull = 0, bestCombo = 0, totalPossible = 0;
     const missedAll = [];
@@ -48,7 +60,7 @@ export default {
         foundEl.replaceChildren(...found.map((w) => h('span.chip', { style: { color: 'var(--text)' } }, w.toUpperCase(), h('small.faint', ' +' + PTS[w.length]))));
         // Compteur par longueur : combien il en reste à trouver
         lens.replaceChildren(...Object.keys(byLen).sort().map((L) => { const f = found.filter((w) => w.length === Number(L)).length; return h('span.chip', { style: { fontSize: '12px', opacity: f >= byLen[L] ? 0.5 : 1, borderColor: f >= byLen[L] ? 'var(--ok)' : '' } }, `${L} lettres ${f}/${byLen[L]}`); }));
-        const all = [{ name: 'Toi', score, me: true }, ...rivals].sort((a, b) => b.score - a.score);
+        const all = (net ? netBoard.map((p) => (p.id === net.room.sessionId ? { name: 'Toi', score, me: true } : p)) : [{ name: 'Toi', score, me: true }, ...rivals]).sort((a, b) => b.score - a.score);
         board.replaceChildren(...all.map((p, i) => h('span.chip', { style: p.me ? { background: 'var(--brand-1)', color: '#fff', borderColor: 'transparent' } : {} }, `${i + 1}. ${p.name} ${p.score}`)));
         hintBtn.textContent = `💡 ${hints}`; hintBtn.disabled = !hints;
       }
@@ -57,7 +69,7 @@ export default {
         const cand = possible.filter((w) => !found.includes(w) && w.length >= 5).sort((a, b) => b.length - a.length);
         if (!cand.length) return say('Plus d’indice utile', 'var(--warn)');
         const w = cand[0]; hints--; hinted = w.slice(0, 2) + ` (${w.length} lettres)`; score = Math.max(0, score - 10);
-        say(`Indice : un mot de ${w.length} lettres commence par ${w.slice(0, 2).toUpperCase()} (−10)`, '#ffd23f'); sfx.click(); paint();
+        say(`Indice : un mot de ${w.length} lettres commence par ${w.slice(0, 2).toUpperCase()} (−10)`, '#ffd23f'); sfx.click(); paint(); sendScore();
       }
       function submit() {
         const w = picked.map((i) => letters[i]).join('');
@@ -74,6 +86,7 @@ export default {
           say(`${w.toUpperCase()} +${gain}${mult > 1 ? ` (combo ×${mult})` : ''}${w.length === base.length ? ' · MOT COMPLET !' : ''}`, 'var(--ok)'); sfx.ok(); vibrate(15);
           const r = word.getBoundingClientRect(), s = ctx.stage.getBoundingClientRect();
           ctx.pop(`+${gain}`, r.left - s.left + r.width / 2, r.top - s.top, mult > 1 ? '#ffd23f' : '#3ddc97', mult > 1 ? 32 : 26);
+          sendScore();
         } else { combo = 0; say(`${w.toUpperCase()} n’est pas dans le dictionnaire`, 'var(--bad)'); sfx.bad(); word.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 200 }); }
         paint();
       }
@@ -87,7 +100,7 @@ export default {
       clock();
       const iv = ctx.interval(() => {
         left--;
-        rivals.forEach((r) => { if (R.next() < 0.16 * r.k) r.score += R.pick([10, 10, 20, 20, 40, 70]); });
+        if (!net) rivals.forEach((r) => { if (R.next() < 0.16 * r.k) r.score += R.pick([10, 10, 20, 20, 40, 70]); });
         clock(); if (left <= 5 && left > 0) sfx.tick();
         paint();
         if (left <= 0) {
@@ -102,13 +115,27 @@ export default {
     let keyFn = () => {};
     ctx.on(window, 'keydown', (e) => keyFn(e));
     for (let i = 0; i < ROUNDS; i++) { await playRound(i); if (!ctx.alive) return; }
-    const rank = 1 + rivals.filter((r) => r.score > score).length;
+    let rank = 1 + rivals.filter((r) => r.score > score).length, extraBoard = null;
+    if (net) {
+      // on attend que les autres finissent (les mots longs rallongent leur temps), classement en direct
+      sendScore(true);
+      const live = h('div', { style: { display: 'grid', gap: '6px', minWidth: 'min(80vw,320px)' } });
+      const paintLive = (b) => live.replaceChildren(...b.map((p, i) => h('div.chip', { style: { justifyContent: 'space-between', display: 'flex', ...(p.id === net.room.sessionId ? { background: 'var(--brand-1)', color: '#fff', borderColor: 'transparent' } : {}) } }, h('span', `${i + 1}. ${p.id === net.room.sessionId ? 'Toi' : p.name}${p.bot ? ' 🤖' : ''}`), h('span', `${p.score} pts${p.done ? '' : ' ⏳'}`))));
+      const waitEl = h('div.center-stage', { style: { gap: '12px' } }, h('div.big-msg', { style: { fontSize: '28px' } }, 'Temps écoulé !'), h('p.muted', 'Les autres joueurs finissent leurs derniers mots…'), live);
+      ctx.stage.append(waitEl);
+      for (let i = 0; i < 1500 && !finalBoard && ctx.alive && net.room.connection?.isOpen !== false; i++) { paintLive(netBoard); await ctx.wait(200); }
+      if (!ctx.alive) return;
+      waitEl.remove();
+      const fin = finalBoard || netBoard;
+      rank = 1 + fin.filter((p) => p.id !== net.room.sessionId && p.score > score).length;
+      extraBoard = h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'center', marginBottom: '10px' } }, fin.map((p, i) => h('span.chip', `${i + 1}. ${p.id === net.room.sessionId ? 'Toi' : p.name}${p.bot ? ' 🤖' : ''} ${p.id === net.room.sessionId ? score : p.score}`)));
+    }
     ctx.end({
-      score, display: `${score} pts`, emoji: rank === 1 ? '🏆' : '🔤', win: rank === 1, board: mode === 'classic' ? null : mode,
+      score, display: `${score} pts`, emoji: rank === 1 ? '🏆' : '🔤', win: rank === 1, board: mode === 'classic' || mode === 'online' ? null : mode,
       title: rank === 1 ? 'Champion·ne des mots !' : `${rank}e place`,
       label: `${totalFound} mot${totalFound > 1 ? 's' : ''} sur ${totalPossible} possibles${bestCombo >= 3 ? ` · combo max ${bestCombo}` : ''}`,
       feats: [gotFull && 'complet', totalFound >= 20 && 'vingt', bestCombo >= 5 && 'combo'].filter(Boolean),
-      extra: h('div', missedAll.map((m) => h('div', { style: { marginBottom: '8px' } }, h('p.faint', { style: { marginBottom: '6px' } }, `Mot complet : ${m.base.toUpperCase()}. Tu as raté par exemple :`), h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'center' } }, m.missed.map((w) => h('span.chip', w.toUpperCase())))))),
+      extra: h('div', extraBoard, missedAll.map((m) => h('div', { style: { marginBottom: '8px' } }, h('p.faint', { style: { marginBottom: '6px' } }, `Mot complet : ${m.base.toUpperCase()}. Tu as raté par exemple :`), h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'center' } }, m.missed.map((w) => h('span.chip', w.toUpperCase())))))),
     });
   },
 };

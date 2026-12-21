@@ -40,7 +40,7 @@ export const EXTRAS = {
   },
   'tap-royale': {
     rules: ['100 joueurs, une mini-épreuve par manche : réflexe, précision, calcul, mémoire, intrus…', 'Les 40 % les plus lents (ou ceux qui se trompent) sont éliminés.', 'Les épreuves accélèrent et se corsent. Sois le dernier debout.'],
-    modes: [{ id: 'classic', label: 'Partie libre', desc: 'Épreuves au hasard à chaque partie.' }, { id: 'jour', label: 'Royale du jour', desc: 'Les mêmes épreuves pour tout le monde aujourd’hui. Compare avec tes potes.' }],
+    modes: [{ id: 'online', label: '🛰️ En ligne', desc: 'Une vraie salle de 100 avec des joueurs du monde entier. Les places libres sont prises par des robots.' }, { id: 'classic', label: 'Contre robots', desc: '99 robots, épreuves au hasard. Marche aussi hors ligne.' }, { id: 'jour', label: 'Royale du jour', desc: 'Les mêmes épreuves pour tout le monde aujourd’hui. Compare avec tes potes.' }],
     medals: { default: [76, 91, 98, 100], jour: [76, 91, 98, 100] }, fmt: (v) => `top ${101 - v}`, fmtGap: (v) => `${v} place${v > 1 ? 's' : ''}`,
     feats: { couronne: { icon: '👑', name: 'Couronné', desc: 'Termine 1er sur 100' }, parfait: { icon: '💎', name: 'Sans bavure', desc: 'Gagne sans rater une seule épreuve' }, eclair: { icon: '⚡', name: 'Éclair', desc: 'Moins de 260 ms à l’épreuve du vert' }, justesse: { icon: '😅', name: 'Sur le fil', desc: 'Qualifié à la dernière place, et finir top 10' } },
   },
@@ -81,7 +81,7 @@ export const EXTRAS = {
   },
   'course-mots': {
     rules: ['Forme un maximum de mots avec les lettres (3 lettres minimum).', 'Mots enchaînés en moins de 5 s : combo ×1,5 puis ×2. Un mot de 6 lettres ou plus rapporte +5 s.', 'Le compteur par longueur te dit ce qu’il reste à trouver. 2 indices par tirage (−10 pts).'],
-    modes: [{ id: 'classic', label: 'Partie rapide', desc: 'Un tirage, 60 secondes.' }, { id: 'jour', label: 'Tirage du jour', desc: 'Les mêmes lettres pour tout le monde aujourd’hui.' }, { id: 'marathon', label: 'Marathon', desc: '3 tirages de 45 s, score cumulé.' }],
+    modes: [{ id: 'online', label: '🛰️ En ligne', desc: 'Les mêmes lettres que les autres joueurs connectés, classement en direct.' }, { id: 'classic', label: 'Partie rapide', desc: 'Un tirage, 60 secondes, contre 3 robots.' }, { id: 'jour', label: 'Tirage du jour', desc: 'Les mêmes lettres pour tout le monde aujourd’hui.' }, { id: 'marathon', label: 'Marathon', desc: '3 tirages de 45 s, score cumulé.' }],
     medals: { default: [150, 300, 500, 800], jour: [150, 300, 500, 800], marathon: [400, 800, 1300, 2000] }, fmt: (v) => `${v} pts`,
     feats: { complet: { icon: '🧩', name: 'Mot complet', desc: 'Trouve le mot qui utilise toutes les lettres' }, vingt: { icon: '📚', name: 'Dictionnaire vivant', desc: '20 mots dans une partie' }, combo: { icon: '🔥', name: 'Machine à mots', desc: 'Combo de 5 mots enchaînés' } },
   },
@@ -93,7 +93,7 @@ export const EXTRAS = {
   },
   'pixel-war': {
     rules: ['Touche ou glisse pour colorier. Ta jauge se recharge vite.', 'Seule la plus grande zone d’un seul tenant compte : coupe celles des autres en deux !', 'Ramasse les ✨ pour gagner une 💣 (3×3 d’un coup). 15 dernières secondes : frénésie, recharge ×2.'],
-    modes: [{ id: 'normal', label: 'Normal', desc: '3 équipes de bots, 90 secondes.' }, { id: 'difficile', label: 'Difficile', desc: 'Bots plus rapides qui visent ta zone.' }],
+    modes: [{ id: 'online', label: '🛰️ En ligne', desc: '4 équipes de vrais joueurs sur la même grille (les places libres sont des robots).' }, { id: 'normal', label: 'Contre robots', desc: '3 équipes de bots, 90 secondes.' }, { id: 'difficile', label: 'Difficile', desc: 'Bots plus rapides qui visent ta zone.' }],
     medals: { default: [900, 1400, 1900, 2400], difficile: [600, 1000, 1500, 2000] }, fmt: (v) => `${v} pts`,
     feats: { victoire: { icon: '🏆', name: 'Drapeau planté', desc: 'Ton équipe gagne' }, empire: { icon: '🗺️', name: 'Empire', desc: 'Une zone de 140 cases' }, artificier: { icon: '💣', name: 'Artificier', desc: '3 bombes dans une partie' }, general: { icon: '🎖️', name: 'Général', desc: 'Gagne en Difficile' } },
   },

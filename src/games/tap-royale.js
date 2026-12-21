@@ -1,6 +1,7 @@
 import { h, sleep } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { makeRng, todayKey } from '../core/rng.js';
+import { joinOnline, offlineNotice } from '../core/online.js';
 
 const COLORS = [['ROUGE', '#ff3d5a'], ['BLEU', '#3a8bff'], ['VERT', '#2ecc71'], ['JAUNE', '#ffd23f']];
 const ODD = [['😀', '😃'], ['🐶', '🐱'], ['🍎', '🍅'], ['⭐', '🌟'], ['🔵', '🟣'], ['🌲', '🌳'], ['😺', '😸'], ['🚗', '🚙'], ['🌕', '🌝'], ['🐟', '🐠'], ['💙', '💜'], ['🍩', '🍪']];
@@ -19,10 +20,14 @@ const TYPES = {
 };
 
 export default {
-  start(ctx) {
+  async start(ctx) {
     const { stage } = ctx;
     const daily = ctx.mode === 'jour';
-    const R = daily ? makeRng('royale-' + todayKey()) : ctx.rng;
+    // En ligne : vraie salle de 100 sur le serveur (les places libres sont des robots). Sinon, 99 robots ici.
+    const net = ctx.mode === 'online' ? await joinOnline(ctx, 'mg-royale', { msgs: ['round', 'res', 'win'], title: 'Tap Royale en ligne' }) : null;
+    if (!ctx.alive) return;
+    if (ctx.mode === 'online' && !net) offlineNotice(ctx);
+    let R = daily ? makeRng('royale-' + todayKey()) : ctx.rng;
     // L'ordre des épreuves : jamais deux fois la même de suite, les plus dures arrivent ensuite.
     const easy = ['green', 'target', 'stroop', 'mash', 'odd'], hard = ['count', 'math', 'arrow', 'memory', 'odd', 'stroop'];
     const plan = []; for (let i = 0; i < 14; i++) { const pool = i < 3 ? easy : [...easy, ...hard, ...hard]; let t; do t = R.pick(pool); while (t === plan[i - 1]); plan.push(t); }
@@ -166,17 +171,65 @@ export default {
         if (alive <= 1) return end(1);
       }
     };
-    const end = (rank) => {
+    // Partie en ligne : le serveur lance les manches et dit qui passe. Les messages sont traités dans l'ordre.
+    const online = () => {
+      const { room, start } = net; const me = room.sessionId;
+      let chain = Promise.resolve(), out = false;
+      const queue = (fn) => (m) => { chain = chain.then(() => (ctx.alive && !out ? fn(m) : null)).catch((e) => console.error(e)); };
+      const humans = start.humans;
+      const paintAlive = (n) => [...dots.children].forEach((d, i) => { const on = i === 0 ? !out : i < n; d.style.background = on ? (i === 0 ? '#fff' : i < humans ? '#ff9de2' : 'var(--p4)') : 'rgba(255,255,255,.08)'; d.style.transform = on ? '' : 'scale(.6)'; });
+      paintAlive(100);
+      let lastT = Infinity, lastType = 'green';
+      const onRound = async (m) => {
+        round = m.round; alive = m.alive; lastType = m.type;
+        R = makeRng(`royale-${m.seed}-${m.round}`);
+        ctx.hud({ round: `Manche ${round}`, alive: `${alive} en lice` });
+        setHead(alive <= 3 ? 'FINALE' : `Manche ${round}`, `${alive} joueurs · ${TYPES[m.type].tag}`);
+        arena.replaceChildren(h('div.countdown', { style: { fontSize: '80px' } }, alive <= 3 ? '🔥' : '⚡'));
+        await sleep(850); if (!ctx.alive) return;
+        arena.onpointerdown = null;
+        lastT = await play(m.type); if (!ctx.alive) return;
+        arena.onpointerdown = null; bar.remove();
+        room.send('t', { round: m.round, t: lastT === Infinity ? null : lastT });
+        arena.replaceChildren(h('div', { style: { textAlign: 'center', display: 'grid', gap: '8px' } }, h('div.big-msg', { style: { fontSize: '28px' } }, lastT === Infinity ? 'Raté !' : `${(lastT * 1000) | 0} ms`), h('p.muted', 'En attente des autres joueurs…')));
+      };
+      const onRes = async (m) => {
+        const mine = m.ranks[me]; if (!mine) return;
+        if (!mine.ok) perfect = false;
+        if (lastT !== Infinity) { times.push(lastT); if (lastType === 'green') bestMs = Math.min(bestMs, lastT * 1000); }
+        lastT = Infinity;
+        const meOk = mine.ok, myRank = mine.rank;
+        if (meOk && myRank === m.keep) clutch = true;
+        alive = m.alive; paintAlive(alive);
+        arena.replaceChildren(h('div', { style: { textAlign: 'center', display: 'grid', gap: '8px', padding: '12px' } },
+          h('div', { style: { fontSize: '56px', animation: 'pop .3s var(--spring) both' } }, meOk ? '✅' : '❌'),
+          h('div.big-msg', { style: { fontSize: '28px' } }, mine.t == null ? 'Raté !' : `${(mine.t * 1000) | 0} ms`),
+          h('p.muted', meOk ? `${myRank}e sur ${m.total}. Qualifié !${myRank === m.keep ? ' De justesse 😅' : myRank === 1 ? ' Le plus rapide ⚡' : ''}` : `${myRank}e sur ${m.total}. Éliminé…`),
+          h('p', { style: { color: 'var(--text-3)', fontSize: '14px' } }, `${m.before - m.alive} éliminés · ${m.humans} vrai${m.humans > 1 ? 's' : ''} joueur${m.humans > 1 ? 's' : ''} encore en lice`),
+          m.fastest && myRank !== 1 ? h('p.faint', { style: { fontSize: '13px' } }, `⚡ Le plus rapide : ${m.fastest.name} (${(m.fastest.t * 1000) | 0} ms)`) : null));
+        if (meOk) { sfx.ok(); if (myRank === 1) ctx.pop('⚡ LE PLUS RAPIDE', stage.clientWidth / 2, stage.clientHeight * 0.3, '#ffd23f', 26); }
+        else { sfx.boom(); vibrate(120); ctx.shake(8); ctx.flash('rgba(255,61,90,.35)'); }
+        if (!meOk) { out = true; eliminatedAt = alive + 1; await sleep(1600); paintAlive(alive); return end(alive + 1, true); }
+      };
+      const onWin = async (m) => { await sleep(1600); if (m.id === me) end(1, true); };
+      room.onMessage('round', queue(onRound));
+      room.onMessage('res', queue(onRes));
+      room.onMessage('win', queue(onWin));
+      room.onLeave(() => { if (ctx.alive && !out) { setHead('Connexion perdue', 'Serveur'); ctx.timeout(() => end(alive, true), 1500); } });
+      chain = chain.then(() => ctx.countdown(3));
+      for (const [t, m] of room.take ? [...room.take('round').map((m) => ['round', m])] : []) queue(t === 'round' ? onRound : onRes)(m);
+    };
+    const end = (rank, isOnline = false) => {
       const avg = times.length ? Math.round((times.reduce((a, b) => a + b, 0) / times.length) * 1000) : null;
       ctx.end({
         score: 101 - rank, display: `#${rank}`, emoji: rank === 1 ? '👑' : rank <= 10 ? '🥈' : '💀', win: rank === 1,
         board: daily ? 'jour' : null,
         title: rank === 1 ? 'TOP 1 ! Couronné !' : rank <= 3 ? 'Sur le podium !' : rank <= 10 ? 'Top 10, respect' : 'Éliminé',
-        label: `${daily ? 'Royale du jour · ' : ''}Classement final sur 100 · ${round} manches${avg ? ` · moyenne ${avg} ms` : ''}`,
+        label: `${daily ? 'Royale du jour · ' : isOnline ? 'En ligne · ' : ''}Classement final sur 100 · ${round} manches${avg ? ` · moyenne ${avg} ms` : ''}`,
         feats: [rank === 1 && 'couronne', rank === 1 && perfect && round >= 6 && 'parfait', bestMs < 260 && 'eclair', clutch && rank <= 10 && 'justesse'].filter(Boolean),
         shareTail: daily ? 'Même épreuves pour tout le monde aujourd’hui.' : undefined,
       });
     };
-    loopRounds();
+    if (net) online(); else loopRounds();
   },
 };
