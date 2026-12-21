@@ -1,3 +1,4 @@
+import { worldBlock } from '../core/worldboard.js';
 import { h, sleep } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { makeRng, todayKey } from '../core/rng.js';
@@ -28,6 +29,8 @@ export default {
     if (!ctx.alive) return;
     if (ctx.mode === 'online' && !net) offlineNotice(ctx);
     let R = daily ? makeRng('royale-' + todayKey()) : ctx.rng;
+    const firstToday = daily && localStorage.getItem('mg:royaleDay') !== todayKey();
+    if (daily) localStorage.setItem('mg:royaleDay', todayKey());
     // L'ordre des épreuves : jamais deux fois la même de suite, les plus dures arrivent ensuite.
     const easy = ['green', 'target', 'stroop', 'mash', 'odd'], hard = ['count', 'math', 'arrow', 'memory', 'odd', 'stroop'];
     const plan = []; for (let i = 0; i < 14; i++) { const pool = i < 3 ? easy : [...easy, ...hard, ...hard]; let t; do t = R.pick(pool); while (t === plan[i - 1]); plan.push(t); }
@@ -228,6 +231,8 @@ export default {
         label: `${daily ? 'Royale du jour · ' : isOnline ? 'En ligne · ' : ''}Classement final sur 100 · ${round} manches${avg ? ` · moyenne ${avg} ms` : ''}`,
         feats: [rank === 1 && 'couronne', rank === 1 && perfect && round >= 6 && 'parfait', bestMs < 260 && 'eclair', clutch && rank <= 10 && 'justesse'].filter(Boolean),
         shareTail: daily ? 'Même épreuves pour tout le monde aujourd’hui.' : undefined,
+        // classement mondial du jour : seule la première partie du jour compte (les suivantes connaissent les épreuves)
+        extra: daily ? worldBlock('royale-' + todayKey(), { send: firstToday ? rank : null, fmt: (v) => `#${v}`, title: firstToday ? '🌍 Royale du jour : classement mondial' : '🌍 Royale du jour (seule ta 1re partie compte)' }) : undefined,
       });
     };
     if (net) online(); else loopRounds();

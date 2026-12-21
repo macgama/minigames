@@ -4,6 +4,7 @@ import { makeRng, todayKey, dayNumber } from '../core/rng.js';
 import { store } from '../core/store.js';
 import { share } from '../core/share.js';
 import { isPremium } from '../core/premium.js';
+import { worldBlock } from '../core/worldboard.js';
 
 const COLORS = ['#ff3d5a', '#ffb547', '#ffe14d', '#3ddc97', '#4cc9f0', '#b388ff'];
 const NAMES = ['rouge', 'orange', 'jaune', 'vert', 'bleu', 'violet'];
@@ -105,7 +106,8 @@ export default {
             title: won ? (rows.length <= 2 ? 'Génie du code !' : rows.length <= 4 ? 'Bien joué !' : 'Ouf, trouvé !') : 'Code non trouvé',
             label: daily ? `${C.label} #${num}${archive ? ' (archive)' : ''} · ${won ? `trouvé en ${rows.length} essais` : 'raté'}` : `Entraînement${hints ? ` · ${hints} indice(s)` : ''}`,
             feats: [won && rows.length <= 2 && !hints && 'devin', mode === 'expert' && won && 'expert', store.get('dailyStreak', { n: 0 }).n >= 7 && 'semaine'].filter(Boolean),
-            extra: daily ? statsBlock() : null,
+            extra: daily ? h('div', { style: { display: 'grid', gap: '14px', width: '100%' } }, statsBlock(),
+              !archive && worldBlock(`${mode === 'expert' ? 'defix' : 'defi'}-${day}`, { send: won ? rows.length : 99, fmt: (v) => (v >= 99 ? 'raté' : `${v} essai${v > 1 ? 's' : ''}`) })) : null,
           }), 1100);
         } else {
           res[0] + res[1] ? sfx.ok() : sfx.bad();
