@@ -38,7 +38,7 @@ const shuffle = (arr) => { const a = [...arr]; for (let i = a.length - 1; i > 0;
 const pickN = (arr, n) => shuffle(arr).slice(0, n);
 // Jeux solo joués en même temps sur chaque téléphone : on prend leur premier mode à un seul joueur.
 const MULTI = /joueur|duo|duel|soirée|archers|coopération|même écran/i;
-const soloMode = (g) => (g.modes || []).find((m) => !MULTI.test(m.label))?.id ?? g.modes?.[0]?.id;
+const soloMode = (g) => (g.modes || []).find((m) => m.id !== 'online' && !MULTI.test(m.label))?.id ?? g.modes?.[0]?.id;
 const durMs = (g) => { const m = /(\d+)\s*(s|min)/.exec(g.duration || ''); return m ? +m[1] * (m[2] === 'min' ? 60000 : 1000) : 120000; };
 export const soloGames = () => GAMES.filter((g) => g.cat.includes('solo') && g.id !== 'mode-fete');
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));

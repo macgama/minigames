@@ -70,7 +70,8 @@ export function mountGame(root, meta, party = null) {
       if (t === 'over') return locked(true);
       watchTrial();
     }
-    let mode = party ? party.mode : challenge?.mode || meta.modes?.[0]?.id;
+    // lien d'invitation à un duel en ligne (#/jeu/<id>?duel=ABCD) : mode « En ligne » d'office
+    let mode = party ? party.mode : challenge?.mode || (params.has('duel') && meta.modes?.some((m) => m.id === 'online') ? 'online' : meta.modes?.[0]?.id);
     const seg = meta.modes && !challenge && !party && h('div.seg', { role: 'group', 'aria-label': 'Mode de jeu' }, meta.modes.map((m) => h('button', {
       'aria-pressed': String(m.id === mode), onclick: (e) => { mode = m.id; [...seg.children].forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); sfx.click(); paintModeDesc(); },
     }, m.label)));

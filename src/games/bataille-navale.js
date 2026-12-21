@@ -1,6 +1,7 @@
 import { h } from '../core/dom.js';
 import { sfx, vibrate, tone } from '../core/sfx.js';
 import { passTo } from './kit.js';
+import { joinDuel, duelEnd, opponentLeft } from '../core/duel-net.js';
 
 const N = 8, FLEET = [4, 3, 3, 2, 2];
 
@@ -47,9 +48,15 @@ export function botShot(F, R) {
 
 export default {
   async start(ctx) {
-    const mode = ctx.mode || 'bot', duo = mode === 'duo', salve = mode === 'salve', R = ctx.rng;
+    let mode = ctx.mode || 'bot';
+    const net = mode === 'online' ? await joinDuel(ctx) : null;
+    if (!ctx.alive) return;
+    if (mode === 'online' && !net) mode = 'bot';
+    const duo = mode === 'duo', salve = mode === 'salve', R = ctx.rng;
     const area = h('div.center-stage', { style: { gap: '10px' } }); ctx.stage.append(area);
     const names = duo ? ['🔵 Joueur 1', '🔴 Joueur 2'] : ['Toi', 'Ordi'];
+    let gone = false;
+    if (net) net.onLeft((m) => { if (ctx.alive && !gone) { gone = true; opponentLeft(ctx, m.name, () => duelEnd(ctx, net, { win: true, label: 'forfait' })); } });
     const big = 'min(calc((92vw - 20px) / 8), calc((100dvh - 420px) / 8), 54px)', small = 'min(calc((40vw) / 8), 16px)';
 
     /** Grille. fleet = flotte affichée ; showShips = on voit ses bateaux. */
@@ -72,6 +79,16 @@ export default {
       });
     };
     const fleets = [await place(0)]; if (!ctx.alive || !fleets[0]) return;
+    if (net) {
+      // en ligne : fleets[0] = la mienne, fleets[1] = celle de l'adversaire (reçue une fois qu'il a fini de placer)
+      net.send({ fleet: fleets[0].occ });
+      area.replaceChildren(h('h2', 'Ta flotte est prête'), h('p.muted', `⏳ ${net.opp} place ses bateaux…`), gridEl(fleets[0], big, true));
+      let m; do m = await net.next(); while (ctx.alive && !m.fleet);
+      if (!ctx.alive || gone) return;
+      const occ = m.fleet.slice(0, N * N).map((v) => (v | 0));
+      const ships = FLEET.map((len, si) => ({ cells: occ.map((v, k) => (v === si ? k : -1)).filter((k) => k >= 0), hits: 0, len }));
+      fleets.push({ occ, ships, shots: Array(N * N).fill(0) });
+    } else
     fleets.push(duo ? await place(1) : randomFleet(R)); if (!ctx.alive || !fleets[1]) return;
 
     const stats = [{ shots: 0, streak: 0, best: 0 }, { shots: 0, streak: 0, best: 0 }];
@@ -89,9 +106,10 @@ export default {
     const humanTurn = (who) => new Promise((resolve) => {
       const enemy = fleets[1 - who], mine = fleets[who]; let left = salve ? 3 : 1, busy = false;
       const msg = h('div', { style: { fontWeight: 800, minHeight: '24px', fontSize: '18px' } }, salve ? 'Salve : 3 tirs !' : 'À toi de tirer');
-      const render = () => area.replaceChildren(h('div.faint', { style: { fontWeight: 800, letterSpacing: '.08em', fontSize: '13px' } }, duo ? `${names[who]} · FLOTTE ADVERSE` : 'FLOTTE DE L’ORDI'), msg,
+      const render = () => area.replaceChildren(h('div.faint', { style: { fontWeight: 800, letterSpacing: '.08em', fontSize: '13px' } }, duo ? `${names[who]} · FLOTTE ADVERSE` : net ? `FLOTTE DE ${net.opp.toUpperCase()}` : 'FLOTTE DE L’ORDI'), msg,
         gridEl(enemy, big, false, (k) => {
-          if (busy) return; const r = fire(enemy, k, who); hud();
+          if (gone) return;
+          if (busy) return; net?.send({ k }); const r = fire(enemy, k, who); hud();
           msg.textContent = r === 'coulé' ? '💥 Touché… coulé !' : r === 'touché' ? '🔥 Touché !' : '💧 À l’eau';
           if (allSunk(enemy)) { render(); busy = true; return ctx.timeout(() => resolve('win'), 900); }
           if (salve) left--; else if (r === 'eau') left = 0;
@@ -117,13 +135,34 @@ export default {
       ctx.timeout(shoot, 700);
     });
 
+    // tour de l'adversaire en ligne : on regarde ses tirs arriver sur notre flotte
+    const remoteTurn = () => new Promise((resolve) => {
+      const msg = h('div', { style: { fontWeight: 800, minHeight: '24px', fontSize: '18px' } }, `🎯 ${net.opp} vise…`);
+      const show = () => area.replaceChildren(h('div.faint', { style: { fontWeight: 800, letterSpacing: '.08em', fontSize: '13px' } }, 'TA FLOTTE'), msg, gridEl(fleets[0], big, true));
+      show();
+      (async () => {
+        for (;;) {
+          let m; do m = await net.next(); while (ctx.alive && !gone && !(m.k >= 0 && m.k < N * N));
+          if (!ctx.alive || gone) return;
+          if (fleets[0].shots[m.k]) continue;
+          const r = fire(fleets[0], m.k, 1); hud();
+          msg.textContent = r === 'coulé' ? `💥 ${net.opp} a coulé un de tes bateaux !` : r === 'touché' ? `🔥 ${net.opp} te touche !` : `💧 ${net.opp} tire dans l’eau`;
+          show();
+          if (allSunk(fleets[0])) return ctx.timeout(() => resolve('lose'), 1100);
+          if (r === 'eau') return ctx.timeout(() => resolve('next'), 1100);
+        }
+      })();
+    });
+
     hud();
-    let turn = 0;
+    // en ligne, « 0 » = moi : je commence si le serveur m'a donné le côté 0
+    let turn = net ? net.side : 0;
     for (;;) {
       if (duo) { await passTo(area, { name: names[turn], color: turn ? '#ff5c7a' : '#4cc9f0', emoji: turn ? '🔴' : '🔵' }, 'L’autre ne regarde pas 👀', 'Feu !'); if (!ctx.alive) return; }
-      const r = duo || turn === 0 ? await humanTurn(turn) : await botTurn(); if (!ctx.alive) return;
+      const r = duo || turn === 0 ? await humanTurn(turn) : net ? await remoteTurn() : await botTurn(); if (!ctx.alive || gone) return;
       if (r === 'win' || r === 'lose') {
-        const winner = r === 'win' ? turn : 1 - turn;
+        const winner = r === 'win' ? turn : 1; // « lose » vient du tour de l'ordi ou de l'adversaire (joueur 1)
+        if (net) { gone = true; const won = winner === 0; won ? sfx.win() : sfx.lose(); return duelEnd(ctx, net, { win: won, emoji: '🚢', label: won ? `flotte coulée en ${stats[0].shots} tirs` : `${sunkCount(fleets[1])}/5 bateaux coulés` }); }
         if (duo) return ctx.end({ multi: true, win: true, emoji: '🚢', display: `${names[winner]}`, title: `${names[winner]} gagne !`, label: `En ${stats[winner].shots} tirs` });
         const won = winner === 0, shots = stats[0].shots; won ? sfx.win() : sfx.lose();
         return ctx.end({ score: won ? 100 - shots : 0, display: won ? `${shots} tirs` : `${sunkCount(fleets[1])}/5 coulés`, emoji: won ? '🏆' : '🚢', win: won, record: won, board: salve ? 'salve' : null,
