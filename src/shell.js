@@ -21,11 +21,15 @@ export function medalRow(meta, board, got, compact = false) {
     h('span.mi', m.icon), !compact && h('small', f(th[i], board)))));
 }
 
-export function mountGame(root, meta) {
+/**
+ * party (Mode Fête, jeu solo sur une manette) : { seed, mode, onEnd(res, lowerIsBetter), onQuit }.
+ * Mode et graine imposés (même partie pour tous), pas de défi ni de « Rejouer » : le score part au grand écran.
+ */
+export function mountGame(root, meta, party = null) {
   let cleanups = [];
   let destroyed = false;
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
-  const challenge = params.has('v') ? { score: Number(params.get('v')), display: params.get('d') || params.get('v'), name: (params.get('n') || 'Un·e ami·e').slice(0, 16), seed: Number(params.get('s')) || undefined, mode: params.get('m') || undefined, board: params.get('b') || undefined } : null;
+  const challenge = !party && params.has('v') ? { score: Number(params.get('v')), display: params.get('d') || params.get('v'), name: (params.get('n') || 'Un·e ami·e').slice(0, 16), seed: Number(params.get('s')) || undefined, mode: params.get('m') || undefined, board: params.get('b') || undefined } : null;
   const hudEl = h('div.hud');
   const muteBtn = h('button.btn.btn-icon.btn-ghost', { 'aria-label': 'Couper le son', onclick: () => { sfx.setMuted(!sfx.muted); paintMute(); } });
   const paintMute = () => { muteBtn.innerHTML = icon(sfx.muted ? 'mute' : 'sound'); muteBtn.setAttribute('aria-label', sfx.muted ? 'Activer le son' : 'Couper le son'); };
@@ -49,7 +53,7 @@ export function mountGame(root, meta) {
   }
   const shell = h('div.game-shell', { style: { '--c1': meta.c1, '--c2': meta.c2, '--c1-a': meta.c1 + '40', '--c2-a': meta.c2 + '30' } },
     h('header.game-header',
-      h('a.btn.btn-icon.btn-ghost', { href: '#/', 'aria-label': 'Retour à l’accueil', html: icon('back') }),
+      party ? h('button.btn.btn-icon.btn-ghost', { 'aria-label': 'Abandonner', html: icon('back'), onclick: () => party.onQuit?.() }) : h('a.btn.btn-icon.btn-ghost', { href: '#/', 'aria-label': 'Retour à l’accueil', html: icon('back') }),
       h('div.title', h('span.emoji', meta.emoji), h('h1', meta.title)),
       trialChip, hudEl, muteBtn,
       h('button.btn.btn-icon.btn-ghost', { 'aria-label': 'Règles', html: icon('help'), onclick: () => { stop(); intro(); } })),
@@ -67,8 +71,8 @@ export function mountGame(root, meta) {
       watchTrial();
     }
     // lien d'invitation à un duel en ligne (#/jeu/<id>?duel=ABCD) : mode « En ligne » d'office
-    let mode = challenge?.mode || (params.has('duel') && meta.modes?.some((m) => m.id === 'online') ? 'online' : meta.modes?.[0]?.id);
-    const seg = meta.modes && !challenge && h('div.seg', { role: 'group', 'aria-label': 'Mode de jeu' }, meta.modes.map((m) => h('button', {
+    let mode = party ? party.mode : challenge?.mode || (params.has('duel') && meta.modes?.some((m) => m.id === 'online') ? 'online' : meta.modes?.[0]?.id);
+    const seg = meta.modes && !challenge && !party && h('div.seg', { role: 'group', 'aria-label': 'Mode de jeu' }, meta.modes.map((m) => h('button', {
       'aria-pressed': String(m.id === mode), onclick: (e) => { mode = m.id; [...seg.children].forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); sfx.click(); paintModeDesc(); },
     }, m.label)));
     const modeDesc = h('p.faint', { style: { fontSize: '14px', minHeight: '1.2em' } });
@@ -78,12 +82,13 @@ export function mountGame(root, meta) {
     const card = h('div.card.intro-card',
       h('div.tile', meta.emoji), h('h2', meta.title), h('p.muted', meta.tagline),
       challenge && h('div.challenge-banner', h('span', '⚔️'), h('div', h('b', `${challenge.name} te défie !`), h('div', `Score à battre : ${challenge.display}`))),
+      party && h('div.challenge-banner', h('span', '🎉'), h('div', h('b', 'Mode Fête'), h('div', 'Même partie pour tout le monde. Ton score s’affichera sur le grand écran.'))),
       h('ol.rules', meta.rules.map((r, i) => h('li', h('span', i + 1), h('span', r)))),
-      seg, meta.modes && modeDesc,
-      medalRow(meta, null, bestMedal(meta.id)),
-      meta.online && h('p.note', '🛰️ ', meta.online),
-      h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => { if (isParty && !canPartyNow()) { stop(); clear(stage); return intro(); } sfx.unlock(); sfx.go(); start(mode); } }, challenge ? 'Relever le défi' : 'Jouer'),
-      best && h('p.faint', `Ton record : ${best.display}`));
+      seg, meta.modes && !party && modeDesc,
+      !party && medalRow(meta, null, bestMedal(meta.id)),
+      !party && meta.online && h('p.note', '🛰️ ', meta.online),
+      h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => { if (isParty && !canPartyNow()) { stop(); clear(stage); return intro(); } sfx.unlock(); sfx.go(); start(mode, party?.seed); } }, challenge ? 'Relever le défi' : 'Jouer'),
+      !party && best && h('p.faint', `Ton record : ${best.display}`));
     stage.append(h('div.overlay', card));
   }
 
@@ -149,6 +154,7 @@ export function mountGame(root, meta) {
        */
       end(res) {
         if (!ctx.alive) return; ctx.alive = false;
+        if (party) { stop(); partyDone(res); return; }
         const board = res.board || null;
         const key = board ? `${meta.id}:${board}` : meta.id;
         const lower = res.lowerIsBetter ?? meta.lowerIsBetter;
@@ -158,10 +164,19 @@ export function mountGame(root, meta) {
         stop();
         results(res, rec, mode, seed, prog, beat, board, key, lower);
       },
-      restart: () => start(mode),
+      restart: () => start(mode, party?.seed),
     };
     cleanups.push(() => { ctx.alive = false; });
     return ctx;
+  }
+
+  function partyDone(res) {
+    party.onEnd(res, !!(res.lowerIsBetter ?? meta.lowerIsBetter));
+    sfx.win(); vibrate([20, 40, 20]);
+    stage.append(h('div.overlay', h('div.card.results',
+      h('div.tile', res.emoji || meta.emoji), res.title && h('h2', res.title),
+      res.display != null && h('div.score-big.grad-text', res.display), res.label && h('p.score-label', res.label),
+      h('p.muted', '📺 Score envoyé ! Regarde le grand écran.'))));
   }
 
   function results(res, rec, mode, seed, prog, beat, board, key, lower) {

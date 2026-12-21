@@ -1,7 +1,7 @@
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 
-const FILMS = [
+export const FILMS = [
   ['🦁👑', 'Le Roi Lion'], ['🧊👸❄️', 'La Reine des neiges'], ['🚢🧊💔', 'Titanic'], ['🦖🏝️', 'Jurassic Park'], ['🧙‍♂️💍🌋', 'Le Seigneur des anneaux'],
   ['🐠🔍', 'Le Monde de Nemo'], ['👽📞🏠', 'E.T.'], ['🕷️🧑', 'Spider-Man'], ['🦇🧑', 'Batman'], ['🧸🤠🚀', 'Toy Story'],
   ['🐭👨‍🍳🇫🇷', 'Ratatouille'], ['🏠🎈👴', 'Là-haut'], ['🦈🏖️', 'Les Dents de la mer'], ['⚡👓🧙', 'Harry Potter'], ['🍫🏭🎫', 'Charlie et la chocolaterie'],
@@ -10,7 +10,7 @@ const FILMS = [
   ['👸🍎🪞', 'Blanche-Neige'], ['🧹🧙‍♀️🌪️', 'Le Magicien d’Oz'], ['🐺🧒🌴', 'Le Livre de la jungle'], ['👠🎃🕛', 'Cendrillon'], ['🌹🐻‍❄️👸', 'La Belle et la Bête'],
   ['🏴‍☠️🦜🌊', 'Pirates des Caraïbes'], ['🐉🔥🧑', 'Dragons'], ['🥷🐢🍕', 'Les Tortues Ninja'], ['🚀⭐⚔️', 'La Guerre des étoiles'], ['😀😢😡🧠', 'Vice-Versa'],
 ];
-const EXPRESSIONS = [
+export const EXPRESSIONS = [
   ['🐱👅', 'Donner sa langue au chat'], ['🌧️🪢', 'Il pleut des cordes'], ['🥚🧺', 'Mettre tous ses œufs dans le même panier'], ['🐮🇪🇸🗣️', 'Parler français comme une vache espagnole'], ['🥕🥕♨️', 'Les carottes sont cuites'],
   ['🐟🗓️', 'Poisson d’avril'], ['🐰🎩', 'Sortir un lapin du chapeau'], ['🐔🦷', 'Quand les poules auront des dents'], ['🍰🍒', 'La cerise sur le gâteau'], ['🐘🧠', 'Une mémoire d’éléphant'],
   ['😴🐿️', 'Dormir comme une marmotte'], ['🔨🧊', 'Briser la glace'], ['☁️7️⃣', 'Être au septième ciel'], ['🦆🥶', 'Un froid de canard'], ['🐺😋', 'Avoir une faim de loup'],
