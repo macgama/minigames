@@ -3,6 +3,7 @@ import { createCanvas, loop, clamp } from '../core/canvas.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { makeRng, todayKey } from '../core/rng.js';
 import { store } from '../core/store.js';
+import { fetchGhosts, submitGhost, worldBlock } from '../core/worldboard.js';
 
 const R = 0.27, G = 22, LEVELS = 10;
 function maze(seed, N) {
@@ -62,6 +63,10 @@ function play(ctx, L) {
     const goal = { x: N - 0.5, y: N - 0.5 };
     let theta = 0, omega = 0, t = 0, started = false, done = false, tilt = null, falls = 0;
     const ghost = store.get('ghost:' + SEED); // { time, path: [[x,y],...] } à 30 Hz
+    // Fantômes des meilleurs joueurs du monde (serveur Pixel Sports), s'ils arrivent à temps
+    const TRACK = L.daily ? 'gravite-' + todayKey() : 'gravite-n' + L.k;
+    let world = [], worldHz = 15;
+    fetchGhosts(TRACK).then((r) => { if (r?.ghosts?.length && !started) { world = r.ghosts; worldHz = r.hz || 15; ctx.hud({ world: `🌍 ${(world[0].value / 100).toFixed(1).replace('.', ',')} s` }); } });
     const path = []; let rec = 0;
     const keys = new Set();
     ctx.on(window, 'keydown', (e) => { keys.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault(); });
@@ -120,6 +125,11 @@ function play(ctx, L) {
       g.save(); g.translate(goal.x * cs, goal.y * cs); g.rotate(theta); g.shadowColor = '#ffd23f'; g.shadowBlur = 24; g.fillStyle = '#ffd23f'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = (i % 2 ? 0.16 : 0.36) * cs; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.closePath(); g.fill(); g.shadowBlur = 0; g.restore();
       for (const ho of holes) { const gr = g.createRadialGradient(ho.x * cs, ho.y * cs, 1, ho.x * cs, ho.y * cs, cs * 0.32); gr.addColorStop(0, '#000'); gr.addColorStop(1, 'rgba(255,61,90,.35)'); g.fillStyle = gr; g.beginPath(); g.arc(ho.x * cs, ho.y * cs, cs * 0.3, 0, 7); g.fill(); }
       for (const gm of gems) if (!gm.got) { g.save(); g.translate(gm.x * cs, gm.y * cs); g.rotate(theta); g.font = `${cs * 0.5}px sans-serif`; g.fillText('💎', 0, 0); g.restore(); }
+      if (started) world.forEach((wg, i) => {
+        const [wx, wy] = wg.path[Math.min(wg.path.length - 1, Math.floor(t * worldHz))];
+        g.globalAlpha = 0.45; g.fillStyle = ['#ffd23f', '#c0c8d8', '#e0915a'][i] || '#ffd23f'; g.beginPath(); g.arc(wx * cs, wy * cs, R * cs, 0, 7); g.fill();
+        g.globalAlpha = 0.85; g.save(); g.translate(wx * cs, wy * cs); g.rotate(theta); g.font = `600 ${Math.max(10, cs * 0.22)}px Outfit Variable, sans-serif`; g.fillStyle = '#fff'; g.fillText(wg.name.slice(0, 12), 0, -R * cs - 8); g.restore(); g.globalAlpha = 1;
+      });
       if (ghost && started) { const k = Math.min(ghost.path.length - 1, Math.floor(t * 30)); const [gx, gy] = ghost.path[k]; g.globalAlpha = 0.4; g.fillStyle = '#b388ff'; g.beginPath(); g.arc(gx * cs, gy * cs, R * cs, 0, 7); g.fill(); g.globalAlpha = 1; }
       const grd = g.createRadialGradient(ball.x * cs - R * cs * 0.3, ball.y * cs - R * cs * 0.3, 1, ball.x * cs, ball.y * cs, R * cs);
       grd.addColorStop(0, '#fff'); grd.addColorStop(1, '#ff4fa3'); g.fillStyle = grd; g.shadowColor = '#ff4fa3'; g.shadowBlur = 18;
@@ -134,7 +144,13 @@ function play(ctx, L) {
       const nGems = gems.filter((q) => q.got).length;
       const stars = 1 + (nGems === 3 ? 1 : 0) + (t < par ? 1 : 0);
       const T = `${t.toFixed(2).replace('.', ',')} s`;
-      if (L.daily) return ctx.timeout(() => ctx.end({ score: Math.round(t * 100), lowerIsBetter: true, board: 'jour', display: T, emoji: '🌀', win: beat, title: 'Labyrinthe du jour réussi !', label: `${nGems}/3 💎 · ${falls} chute${falls > 1 ? 's' : ''} · même labyrinthe pour tous aujourd’hui`, feats: [nGems === 3 && falls === 0 && 'propre'].filter(Boolean) }), 400);
+      // Classement mondial et fantôme : le parcours part au serveur à 15 positions par seconde
+      const cs100 = Math.round(t * 100);
+      const ok = cs100 >= 150 && cs100 <= 20000;
+      const sent = ok ? submitGhost(TRACK, cs100, path.filter((_, i) => i % 2 === 0)) : null;
+      const fmtT = (v) => `${(v / 100).toFixed(2).replace('.', ',')} s`;
+      const extra = ok ? worldBlock(TRACK, { sent, fmt: fmtT, title: L.daily ? '🌍 Labyrinthe du jour : classement mondial' : `🌍 Niveau ${L.k} : records du monde` }) : null;
+      if (L.daily) return ctx.timeout(() => ctx.end({ score: Math.round(t * 100), lowerIsBetter: true, board: 'jour', display: T, emoji: '🌀', win: beat, title: 'Labyrinthe du jour réussi !', label: `${nGems}/3 💎 · ${falls} chute${falls > 1 ? 's' : ''} · même labyrinthe pour tous aujourd’hui`, feats: [nGems === 3 && falls === 0 && 'propre'].filter(Boolean), extra }), 400);
       const prog = store.get('gravite:prog', {}); const old = prog[L.k];
       prog[L.k] = { stars: Math.max(stars, old?.stars || 0), time: Math.min(t, old?.time ?? Infinity) }; store.set('gravite:prog', prog);
       const total = Object.values(prog).reduce((a, p) => a + p.stars, 0);
@@ -143,7 +159,7 @@ function play(ctx, L) {
         title: `Niveau ${L.k} : ${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}`,
         label: `${T} (référence ${par} s) · ${nGems}/3 💎${falls ? ` · ${falls} chute${falls > 1 ? 's' : ''}` : ''}${prev ? (beat ? ' · fantôme battu !' : ` · fantôme ${prev.toFixed(2).replace('.', ',')} s`) : ''} · total ${total}/${LEVELS * 3} ⭐`,
         feats: [stars === 3 && 'trois', total >= LEVELS * 3 && 'tout', L.k === LEVELS && 'dernier', nGems === 3 && falls === 0 && L.holes > 0 && 'propre'].filter(Boolean),
-        challenge: false,
+        challenge: false, extra,
       }), 400);
     }
   }
