@@ -1,3 +1,4 @@
+import { Q_PLUS } from '../data/majorite-plus.js';
 import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
@@ -19,6 +20,8 @@ export const Q = [
   ['Douche…', ['🌅 Le matin', '🌙 Le soir']], ['Plutôt…', ['🎢 Montagnes russes', '🎠 Manège tranquille']], ['Ton dessert ?', ['🍰 Gâteau', '🍨 Glace', '🍎 Fruit', '🧀 Fromage']],
 ];
 const ROUNDS = 8;
+
+Q.push(...Q_PLUS);
 
 export default {
   async start(ctx) {

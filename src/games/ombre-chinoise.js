@@ -1,3 +1,4 @@
+import { OMBRE_PLUS } from '../data/ombre-plus.js';
 import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
@@ -12,6 +13,8 @@ const ITEMS = [
   ['🚲', 'Vélo', 'v'], ['🚁', 'Hélicoptère', 'v'], ['⛵', 'Voilier', 'v'], ['🚂', 'Locomotive', 'v'], ['🛴', 'Trottinette', 'v'], ['✈️', 'Avion', 'v'], ['🚀', 'Fusée', 'v'], ['🛵', 'Scooter', 'v'],
   ['🍌', 'Banane', 'f'], ['🍐', 'Poire', 'f'], ['🍄', 'Champignon', 'f'], ['🥕', 'Carotte', 'f'], ['🍇', 'Raisin', 'f'], ['🍍', 'Ananas', 'f'], ['🌶️', 'Piment', 'f'], ['🥨', 'Bretzel', 'f'],
 ];
+// Nouveaux éléments, sans doublon avec la liste de base.
+for (const it of OMBRE_PLUS) if (!ITEMS.some((x) => x[0] === it[0] || x[1] === it[1])) ITEMS.push(it);
 const QN = 10, TIME = 8;
 
 export default {
