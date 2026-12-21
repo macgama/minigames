@@ -1,3 +1,5 @@
+import { MIME_PLUS } from '../data/fete-plus.js';
+import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { teamGame } from './tour-equipe.js';
 
@@ -30,11 +32,13 @@ const WORDS = {
   ],
 };
 
+for (const k of Object.keys(MIME_PLUS)) for (const w of MIME_PLUS[k]) if (!WORDS[k].includes(w)) WORDS[k].push(w);
 export default {
   start(ctx) {
     const mode = WORDS[ctx.mode] ? ctx.mode : 'classic';
+    const fd = freshDeck(ctx, ctx.rng, 'mime-express:' + mode, WORDS[mode]);
     teamGame(ctx, {
-      deck: ctx.rng.shuffle(WORDS[mode].slice()), emoji: '🙊', passes: 3,
+      deck: fd.deck, mark: fd.mark, emoji: '🙊', passes: 3,
       intro: 'Le mimeur prend le téléphone, les autres de son équipe devinent. Pas un mot, pas un son !',
       render: (w) => h('div', { style: { textAlign: 'center' } }, h('div.faint', { style: { fontWeight: 800, letterSpacing: '.08em', fontSize: '13px', marginBottom: '8px' } }, 'MIME :'),
         h('div', { style: { fontSize: w.length > 22 ? 'clamp(24px,6.5vw,34px)' : 'clamp(32px,9vw,48px)', fontWeight: 900, lineHeight: 1.15 } }, w)),

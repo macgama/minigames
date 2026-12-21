@@ -17,6 +17,7 @@ import { confetti } from '../core/fx.js';
 import { icon } from '../icons.js';
 import { ONE, kbd } from '../core/keys.js';
 import { hostNet, padNet, newRoomCode } from '../core/party-net.js';
+import { pickFresh } from '../core/fresh.js';
 import { QS } from './quiz-duel.js';
 import { FACTS } from './vrai-ou-fake.js';
 import { Q as POLLS } from './majorite.js';
@@ -311,12 +312,12 @@ export default {
 
     // 🧠 Quiz express
     async function quizGame() {
-      const items = pickN(QS, 5).map(([q, ...ans]) => { const order = shuffle([0, 1, 2, 3]); return { q, good: order.indexOf(0), choices: order.map((j, i) => ({ t: ans[j], ...TILES[i] })) }; });
+      const items = pickFresh(null, { shuffle }, 'fete:quiz', QS, 5).map(([q, ...ans]) => { const order = shuffle([0, 1, 2, 3]); return { q, good: order.indexOf(0), choices: order.map((j, i) => ({ t: ans[j], ...TILES[i] })) }; });
       return quizRounds({ title: '🧠 Quiz', items, ms: 14000 });
     }
     // 🕵️ Vrai ou Fake
     async function fakeGame() {
-      const items = pickN(FACTS, 6).map(([q, truth, why]) => ({ q, why, good: truth ? 0 : 1, choices: [{ t: 'Vrai', s: '✅', c: '#2fb36a' }, { t: 'Fake', s: '❌', c: '#ff3d5a' }] }));
+      const items = pickFresh(null, { shuffle }, 'fete:vrai', FACTS, 6).map(([q, truth, why]) => ({ q, why, good: truth ? 0 : 1, choices: [{ t: 'Vrai', s: '✅', c: '#2fb36a' }, { t: 'Fake', s: '❌', c: '#ff3d5a' }] }));
       return quizRounds({ title: '🕵️ Vrai ou Fake', items, ms: 10000, reveal: 2400 });
     }
     // ➕ Calcul mental
@@ -361,7 +362,7 @@ export default {
     // 🗳️ Majorité : on marque en votant comme le plus grand nombre
     async function pollGame() {
       const score = new Map(), ms = 12000;
-      const qs = pickN(POLLS, 4);
+      const qs = pickFresh(null, { shuffle }, 'fete:sondage', POLLS, 4);
       for (let r = 0; r < qs.length; r++) {
         const [q, opts] = qs[r];
         const choices = opts.map((t, i) => ({ t, ...TILES[i] }));

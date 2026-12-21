@@ -1,3 +1,5 @@
+import { BOMBE_PLUS } from '../data/fete-plus.js';
+import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { playerSetup } from '../core/players.js';
@@ -8,6 +10,7 @@ const THEMES = {
   enfants: ['Un animal', 'Une couleur', 'Un fruit', 'Un jouet', 'Un dessin animé', 'Un objet de l’école', 'Un animal qui vole', 'Quelque chose de rouge', 'Un prénom', 'Un aliment du petit-déjeuner', 'Un vêtement', 'Un animal de la jungle', 'Un véhicule', 'Quelque chose de froid', 'Une pièce de la maison', 'Un métier', 'Un sport', 'Un bonbon ou un gâteau', 'Quelque chose de jaune', 'Un animal de la ferme', 'Un personnage de conte', 'Un instrument de musique', 'Quelque chose qui fait du bruit', 'Un légume'],
   lettre: ['Un animal', 'Un prénom', 'Un pays ou une ville', 'Un objet', 'Un aliment', 'Un métier', 'Un verbe', 'Un mot de plus de 6 lettres', 'Une marque', 'Un mot qui se mange', 'Un vêtement ou accessoire', 'N’importe quel mot'],
 };
+for (const k of Object.keys(BOMBE_PLUS)) for (const t of BOMBE_PLUS[k]) if (!THEMES[k].includes(t)) THEMES[k].push(t);
 const LETTERS = 'ABCDEFGHIJLMNOPRSTV';
 const LIVES = 2;
 
@@ -18,10 +21,10 @@ export default {
     if (!ctx.alive) return;
     players.forEach((p) => Object.assign(p, { lives: LIVES, passes: 0, held: 0, out: 0 }));
     let cur = R.int(0, players.length - 1), dir = 1, ti = 0, roundN = 0, outOrder = 0, longest = 0, fastest = Infinity;
-    const themes = R.shuffle(THEMES[mode] || THEMES.classic);
+    const fd = freshDeck(ctx, R, 'bombe:' + mode, THEMES[mode] || THEMES.classic), themes = fd.deck;
     const scene = h('div.center-stage', { style: { gap: '14px' } }); ctx.stage.append(scene);
     const nextAlive = (i) => { let j = i; do j = (j + dir + players.length) % players.length; while (players[j].lives <= 0); return j; };
-    const newTheme = () => { const t = themes[ti++ % themes.length]; return mode === 'lettre' ? `${t} en ${R.pick(LETTERS)}` : t; };
+    const newTheme = () => { const t = themes[ti++ % themes.length]; fd.mark(t); return mode === 'lettre' ? `${t} en ${R.pick(LETTERS)}` : t; };
 
     const roundLoop = async () => {
       while (ctx.alive) {

@@ -1,3 +1,5 @@
+import { QSJ_PLUS } from '../data/fete-plus.js';
+import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { keyHint } from '../core/keys.js';
@@ -26,10 +28,11 @@ const WORDS = {
     'Saladier', 'Rouleau à pâtisserie', 'Fouet', 'Louche', 'Spatule', 'Tasse', 'Verre', 'Paille', 'Nappe', 'Serviette'],
 };
 
+for (const k of Object.keys(QSJ_PLUS)) for (const w of QSJ_PLUS[k]) if (!WORDS[k].includes(w)) WORDS[k].push(w);
 export default {
   async start(ctx) {
     const mode = WORDS[ctx.mode] ? ctx.mode : 'celebres';
-    const deck = ctx.rng.shuffle(WORDS[mode].slice());
+    const fd = freshDeck(ctx, ctx.rng, 'qui-suis-je:' + mode, WORDS[mode]); const deck = fd.deck;
     const area = h('div.center-stage', { style: { gap: '14px' } }); ctx.stage.append(area);
     let tilt = false;
     // Écran de préparation (et autorisation des capteurs sur iPhone)
@@ -52,7 +55,7 @@ export default {
       h('div', { style: { display: 'grid', gap: '10px', justifyItems: 'center' } }, timer, word),
       h('button', { 'aria-label': 'Trouvé', style: { alignSelf: 'stretch', justifySelf: 'stretch', border: 0, background: 'transparent', color: 'rgba(255,255,255,.45)', fontSize: '16px', fontWeight: 800 }, onclick: () => act(true) }, '✅ Trouvé (bas)'));
     area.replaceChildren(screen, keyHint(h('span', '↓ ou Espace : trouvé · ↑ : passer')));
-    const show = () => { word.textContent = deck[i % deck.length]; ctx.hud({ s: `✅ ${found.length}` }); };
+    const show = () => { word.textContent = deck[i % deck.length]; fd.mark(deck[i % deck.length]); ctx.hud({ s: `✅ ${found.length}` }); };
     const act = (ok) => {
       if (done || lock) return; lock = true; const w = deck[i % deck.length];
       if (ok) { found.push(w); streak++; bestStreak = Math.max(bestStreak, streak); sfx.ok(); vibrate(30); screen.style.background = 'rgba(61,220,151,.55)'; word.textContent = 'Trouvé !'; }

@@ -1,3 +1,5 @@
+import { PRIX_PLUS } from '../data/prix-plus.js';
+import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { makeRng, todayKey } from '../core/rng.js';
@@ -20,6 +22,7 @@ export const ITEMS = [
 const fmt = (v) => (v >= 100 ? Math.round(v).toLocaleString('fr-CH') : v.toFixed(2).replace('.', ',')).replace(/ |\s/g, ' ') + ' CHF';
 const ptsFor = (g, p) => { const e = Math.abs(g - p) / p; return Math.max(0, Math.round(100 * (1 - e * 1.4))) + (e <= 0.05 ? 20 : 0); };
 
+ITEMS.push(...PRIX_PLUS);
 export default {
   async start(ctx) {
     const mode = ctx.mode || 'solo', party = mode === 'soiree';
@@ -29,7 +32,7 @@ export default {
     players.forEach((p) => (p.pts = 0));
     const ROUNDS = party ? 6 : 8;
     // Mélange des petits et des gros prix
-    const pool = R.shuffle(ITEMS); const items = [...pool.filter((x) => x[2] < 50).slice(0, Math.ceil(ROUNDS / 2)), ...pool.filter((x) => x[2] >= 50).slice(0, Math.floor(ROUNDS / 2))];
+    const pool = [...pickFresh(ctx, R, 'prix-juste:petit', ITEMS.filter((x) => x[2] < 50), Math.ceil(ROUNDS / 2)), ...pickFresh(ctx, R, 'prix-juste:gros', ITEMS.filter((x) => x[2] >= 50), Math.floor(ROUNDS / 2))]; const items = [...pool.filter((x) => x[2] < 50).slice(0, Math.ceil(ROUNDS / 2)), ...pool.filter((x) => x[2] >= 50).slice(0, Math.floor(ROUNDS / 2))];
     const order = R.shuffle(items);
     const scene = h('div.center-stage', { style: { gap: '14px' } }); ctx.stage.append(scene);
     let total = 0, nearPerfect = false;

@@ -1,3 +1,5 @@
+import { Q_PLUS } from '../data/majorite-plus.js';
+import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { playerSetup } from '../core/players.js';
@@ -19,13 +21,15 @@ export const Q = [
 ];
 const ROUNDS = 8;
 
+Q.push(...Q_PLUS);
+
 export default {
   async start(ctx) {
     const minority = ctx.mode === 'minorite', R = ctx.rng;
     const players = await playerSetup(ctx.stage, { min: 3, max: 10, title: 'Qui vote ?', cta: 'Aux urnes 🗳️' }); if (!ctx.alive) return;
     players.forEach((p) => (p.pts = 0));
     const scene = h('div.center-stage', { style: { gap: '14px' } }); ctx.stage.append(scene);
-    const qs = R.shuffle(Q).slice(0, ROUNDS);
+    const qs = pickFresh(ctx, R, 'majorite', Q, ROUNDS);
     let solo = 0;
     for (let r = 0; r < ROUNDS && ctx.alive; r++) {
       const [q, opts] = qs[r];

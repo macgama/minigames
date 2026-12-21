@@ -1,0 +1,36 @@
+// Villes supplémentaires pour Carte Mentale : [nom, latitude, longitude]
+export const VILLES_PLUS = {
+  monde: [
+    ['Paris', 48.86, 2.35], ['Londres', 51.51, -0.13], ['Madrid', 40.42, -3.7], ['Rome', 41.9, 12.5], ['Berlin', 52.52, 13.4],
+    ['Chicago', 41.88, -87.63], ['Miami', 25.76, -80.19], ['San Francisco', 37.77, -122.42], ['Toronto', 43.65, -79.38], ['La Havane', 23.11, -82.37],
+    ['Caracas', 10.48, -66.9], ['Quito', -0.18, -78.47], ['La Paz', -16.5, -68.15], ['São Paulo', -23.55, -46.63], ['Montevideo', -34.9, -56.16],
+    ['Casablanca', 33.57, -7.59], ['Alger', 36.75, 3.06], ['Tunis', 36.81, 10.18], ['Abidjan', 5.36, -4.01], ['Kinshasa', -4.44, 15.27],
+    ['Johannesburg', -26.2, 28.05], ['Antananarivo', -18.88, 47.51], ['Dar es Salaam', -6.79, 39.21], ['Khartoum', 15.5, 32.56], ['Accra', 5.6, -0.19],
+    ['Riyad', 24.71, 46.68], ['Jérusalem', 31.77, 35.21], ['Karachi', 24.86, 67.0], ['New Delhi', 28.61, 77.21], ['Katmandou', 27.72, 85.32],
+    ['Shanghai', 31.23, 121.47], ['Hong Kong', 22.32, 114.17], ['Manille', 14.6, 120.98], ['Hanoï', 21.03, 105.85], ['Kuala Lumpur', 3.14, 101.69],
+    ['Oulan-Bator', 47.89, 106.91], ['Vladivostok', 43.12, 131.89], ['Perth', -31.95, 115.86], ['Melbourne', -37.81, 144.96], ['Nouméa', -22.27, 166.44],
+    ['Papeete', -17.54, -149.57], ['Nuuk', 64.18, -51.69], ['Ushuaïa', -54.8, -68.3], ['Lhassa', 29.65, 91.17], ['Bagdad', 33.31, 44.36],
+  ],
+  europe: [
+    ['Genève', 46.2, 6.14], ['Zurich', 47.37, 8.54], ['Luxembourg', 49.61, 6.13], ['Monaco', 43.74, 7.42], ['Andorre-la-Vieille', 42.51, 1.52],
+    ['Bratislava', 48.15, 17.11], ['Ljubljana', 46.06, 14.51], ['Sarajevo', 43.86, 18.41], ['Tirana', 41.33, 19.82], ['Skopje', 42.0, 21.43],
+    ['Podgorica', 42.44, 19.26], ['Chisinau', 47.01, 28.86], ['Minsk', 53.9, 27.57], ['Vilnius', 54.69, 25.28], ['Tallinn', 59.44, 24.75],
+    ['Saint-Pétersbourg', 59.93, 30.34], ['Istanbul', 41.01, 28.98], ['Ankara', 39.93, 32.86], ['Thessalonique', 40.64, 22.94],
+    ['Valence', 39.47, -0.38], ['Bilbao', 43.26, -2.93], ['Malaga', 36.72, -4.42], ['Palma de Majorque', 39.57, 2.65], ['Toulouse', 43.6, 1.44],
+    ['Nantes', 47.22, -1.55], ['Strasbourg', 48.57, 7.75], ['Lille', 50.63, 3.06], ['Nice', 43.7, 7.27], ['Ajaccio', 41.93, 8.74],
+    ['Francfort', 50.11, 8.68], ['Cologne', 50.94, 6.96], ['Dresde', 51.05, 13.74], ['Anvers', 51.22, 4.4], ['Rotterdam', 51.92, 4.48],
+    ['Manchester', 53.48, -2.24], ['Cardiff', 51.48, -3.18], ['Belfast', 54.6, -5.93], ['Glasgow', 55.86, -4.25], ['Bergen', 60.39, 5.32],
+    ['Göteborg', 57.71, 11.97], ['Gdańsk', 54.35, 18.65], ['Florence', 43.77, 11.26], ['Turin', 45.07, 7.69], ['Palerme', 38.12, 13.36],
+    ['La Valette', 35.9, 14.51], ['Nicosie', 35.19, 33.38], ['Salzbourg', 47.81, 13.04], ['Innsbruck', 47.27, 11.39], ['Odessa', 46.48, 30.72],
+  ],
+  suisse: [
+    ['Nyon', 46.38, 6.24], ['Morges', 46.51, 6.5], ['Vevey', 46.46, 6.84], ['Aigle', 46.32, 6.97], ['Monthey', 46.25, 6.95],
+    ['Sierre', 46.29, 7.53], ['Brigue', 46.32, 7.99], ['Saas-Fee', 46.11, 7.93], ['Crans-Montana', 46.31, 7.48], ['Champéry', 46.18, 6.87],
+    ['Bulle', 46.62, 7.06], ['Gruyères', 46.58, 7.08], ['Payerne', 46.82, 6.94], ['Morat', 46.93, 7.12], ['Bienne', 47.14, 7.25],
+    ['Le Locle', 47.06, 6.75], ['Porrentruy', 47.42, 7.08], ['Soleure', 47.21, 7.54], ['Olten', 47.35, 7.9], ['Baden', 47.47, 8.31],
+    ['Rapperswil', 47.23, 8.82], ['Glaris', 47.04, 9.07], ['Schwytz', 47.02, 8.65], ['Altdorf', 46.88, 8.64], ['Sarnen', 46.9, 8.25],
+    ['Stans', 46.96, 8.37], ['Engelberg', 46.82, 8.41], ['Andermatt', 46.64, 8.59], ['Frauenfeld', 47.56, 8.9], ['Herisau', 47.39, 9.28],
+    ['Appenzell', 47.33, 9.41], ['Arosa', 46.78, 9.68], ['Scuol', 46.8, 10.3], ['Poschiavo', 46.32, 10.06], ['Ascona', 46.16, 8.77],
+    ['Mendrisio', 45.87, 8.98], ['Leysin', 46.34, 7.01], ['Gstaad', 46.48, 7.29], ['Kreuzlingen', 47.65, 9.17],
+  ],
+};

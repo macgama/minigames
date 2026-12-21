@@ -1,3 +1,5 @@
+import { LOTS_PLUS } from '../data/encheres-plus.js';
+import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { playerSetup } from '../core/players.js';
@@ -17,6 +19,7 @@ const LOTS = [
   ['🧳 Une valise oubliée à l’aéroport', '📷 Un appareil photo professionnel', 400], ['🧳 Une valise oubliée', '🧦 Des chaussettes dépareillées', 2],
   ['🗝️ La clé d’un garde-meuble', '🛋️ Des meubles design', 550], ['🗝️ La clé d’une cave', '🥔 Des sacs de pommes de terre', 30],
 ];
+LOTS.push(...LOTS_PLUS);
 const ROUNDS = 8, START = 1000;
 const BOTS = [{ name: 'Mme Prudence', emoji: '🧐', color: '#4cc9f0', style: 'prudent' }, { name: 'Le Flambeur', emoji: '🤑', color: '#ff9f43', style: 'joueur' }, { name: 'Oncle Radin', emoji: '🧓', color: '#3ddc97', style: 'radin' }];
 
@@ -28,7 +31,7 @@ export default {
     else players = [{ name: 'Toi', emoji: '🙂', color: '#ff4fa3', human: true }, ...BOTS.map((b) => ({ ...b }))];
     if (party) players.forEach((p) => (p.human = true));
     players.forEach((p) => { p.cash = START; p.items = []; p.pts = 0; });
-    const lots = R.shuffle(LOTS).slice(0, ROUNDS).map(([hint, what, v]) => {
+    const lots = pickFresh(ctx, R, 'encheres', LOTS, ROUNDS).map(([hint, what, v]) => {
       // L'expert donne une fourchette… pas toujours fiable
       const fake = R.float(0, 1) < 0.25, mid = fake ? R.float(250, 700) : Math.max(60, v * R.float(0.75, 1.25));
       return { hint, what, v, lo: Math.round((mid * 0.6) / 10) * 10, hi: Math.round((mid * 1.4) / 10) * 10 };

@@ -1,3 +1,5 @@
+import { BLUFF_PLUS } from '../data/fete-plus.js';
+import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { makeRng } from '../core/rng.js';
@@ -12,6 +14,7 @@ const POOL = [
   ['🌈', 'Arc-en-ciel', 'nature'], ['🌵', 'Cactus', 'nature'], ['🌻', 'Tournesol', 'nature'], ['🍄', 'Champignon', 'nature'], ['🌋', 'Volcan', 'nature'], ['⛄', 'Bonhomme de neige', 'nature'], ['🌙', 'Lune', 'nature'], ['🌲', 'Sapin', 'nature'], ['🌊', 'Vague', 'nature'],
   ['⚽', 'Ballon de foot', 'objet'], ['🎸', 'Guitare', 'objet'], ['🎈', 'Ballon', 'objet'], ['💎', 'Diamant', 'objet'], ['👑', 'Couronne', 'objet'], ['🎃', 'Citrouille', 'objet'], ['⏰', 'Réveil', 'objet'], ['🔑', 'Clé', 'objet'], ['🎁', 'Cadeau', 'objet'], ['🧸', 'Ours en peluche', 'objet'], ['📷', 'Appareil photo', 'objet'],
 ];
+for (const it of BLUFF_PLUS) if (!POOL.some((x) => x[0] === it[0] || x[1] === it[1])) POOL.push(it);
 const ROUNDS = 10, LIVES = 3;
 const STYLES = ['pixel', 'tiles', 'zoom'];
 const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
@@ -22,7 +25,7 @@ export default {
     const race = ctx.mode === 'online' ? await joinRace(ctx) : null;
     if (!ctx.alive) return;
     const R = race ? makeRng(race.seed) : ctx.rng;
-    const deck = R.shuffle(POOL).slice(0, ROUNDS);
+    const deck = pickFresh(ctx, R, 'bluff-pixel', POOL, ROUNDS);
     let round = 0, score = 0, bet = 1, raf = 0, t0 = 0, answered = false, streak = 0, bestStreak = 0, lives = LIVES, flash = false, correct = 0;
     const src = document.createElement('canvas'); src.width = src.height = 128;
     const sg = src.getContext('2d', { willReadFrequently: true });

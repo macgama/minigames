@@ -1,0 +1,30 @@
+// Rébus supplémentaires pour Emoji Rébus : [emojis, réponse]
+export const FILMS_PLUS = [
+  ['🧜‍♂️🔱🌊', 'Aquaman'], ['🧑‍🚀🌽🕳️', 'Interstellar'], ['🦖🦖🌋', 'Jurassic World'], ['🐒👑🏙️', 'La Planète des singes'],
+  ['👦🏠🎄🪤', 'Maman, j’ai raté l’avion'], ['🧑‍🦯🕶️💊', 'Matrix'], ['🦸‍♂️🛡️🇺🇸', 'Captain America'], ['🔨⚡🌩️', 'Thor'],
+  ['🤖🚗🔄', 'Transformers'], ['🧪💚😡', 'Hulk'], ['🐜🧑‍🔬', 'Ant-Man'], ['🦇🃏', 'The Dark Knight'], ['🕷️🌐👨‍👦', 'Spider-Man: New Generation'],
+  ['🏹👧🔥', 'Hunger Games'], ['🧛‍♂️🌙💘', 'Twilight'], ['🧒⚡🧙‍♂️🏰', 'Harry Potter à l’école des sorciers'], ['💍🧝‍♂️🧔', 'Le Hobbit'], ['🦁🧙‍♀️🚪', 'Le Monde de Narnia'],
+  ['🐟🔍🐠', 'Le Monde de Dory'], ['🐻🍯🌳', 'Winnie l’ourson'], ['🐶🐶🐶🍝', 'La Belle et le Clochard'], ['🐶⚫⚪💯', 'Les 101 Dalmatiens'], ['🦊🐰🚔', 'Zootopie'],
+  ['🌺🏝️🌊🛶', 'Vaiana'], ['🧒💀🎸🌼', 'Coco'], ['👧🌀🐉', 'Le Voyage de Chihiro'], ['🐭🏠🎬', 'Stuart Little'], ['🟡🍌👓', 'Les Minions'],
+  ['🤢👑🫏', 'Shrek'], ['🐘🐘🧊', 'L’Âge de glace'], ['🐧🕺🎶', 'Happy Feet'], ['🐝🍯🎬', 'Bee Movie'], ['🦁🦓🦒🗽', 'Madagascar'],
+  ['🧚‍♀️🧒🏴‍☠️🐊', 'Peter Pan'], ['🐻👦🌴🐍', 'Le Livre de la jungle'], ['🐟🧜‍♀️👨‍🦰', 'Splash'], ['🤖❤️👦', 'Les Nouveaux Héros'], ['🦖🧸🏠', 'Toy Story 2'],
+  ['🎈🤡🔴', 'Ça'], ['🚤🦈🩸', 'Les Dents de la mer 2'], ['🏀👽🐰', 'Space Jam'], ['👻👻🧪🔫', 'SOS Fantômes 2'], ['🦍🦖⚔️', 'Godzilla vs Kong'],
+  ['🎩🍫🟣', 'Wonka'], ['👑👸🐸💋', 'La Princesse et la Grenouille'], ['🏹👩‍🦰🐻', 'Rebelle'], ['💇‍♀️🏰🦎', 'Raiponce'], ['🏰❄️⛄2️⃣', 'La Reine des neiges 2'],
+  ['🌋🔥💍', 'Le Retour du roi'], ['⭐🚀👦🏜️', 'Star Wars : Un nouvel espoir'], ['🚗💨🏎️🔥', 'Fast and Furious'], ['🕵️‍♂️🍸🔫', 'James Bond'], ['🧪⏰👴', 'L’Étrange Histoire de Benjamin Button'],
+  ['🎤👑🎸', 'Bohemian Rhapsody'], ['🎹🌃💃', 'La La Land'], ['🌪️🐄🚙', 'Twister'], ['👽🌎💥', 'Independence Day'],
+  ['🎄😈💚', 'Le Grinch'], ['🦊👦🏜️🌹', 'Le Petit Prince'], ['🐭🧀🐱', 'Tom et Jerry'], ['🐇⏰🎩🫖', 'Alice au pays des merveilles'], ];
+export const EXPRESSIONS_PLUS = [
+  ['🐔🥚❓', 'L’œuf ou la poule'], ['🐟💧', 'Comme un poisson dans l’eau'], ['🦊🧀🐦‍⬛', 'Le Corbeau et le Renard'], ['🐘🏺🏪', 'Un éléphant dans un magasin de porcelaine'], ['🐌🐌🏃', 'Lent comme un escargot'],
+  ['🐂🔴', 'Comme un taureau devant un chiffon rouge'], ['🐱👝🙈', 'Acheter chat en poche'], ['🐻🧸🔪', 'Vendre la peau de l’ours'], ['🐺🐑', 'Le loup dans la bergerie'], ['🐰🎩', 'Poser un lapin'],
+  ['☁️😊', 'Être sur un petit nuage'], ['🌧️🔨', 'Après la pluie, le beau temps'], ['🔥🔥😡', 'Être tout feu tout flammes'], ['❄️🧊🫥', 'Rester de glace'], ['🌙🙏', 'Promettre la lune'],
+  ['🍅😳', 'Rouge comme une tomate'], ['🥜💰', 'Travailler pour des cacahuètes'], ['🍌🙂', 'Avoir la banane'], ['🍐✂️', 'Couper la poire en deux'],
+  ['🥖🥖🛒', 'Se vendre comme des petits pains'], ['🧀🧀🐭', 'En faire tout un fromage'], ['🥚🥚🚶', 'Marcher sur des œufs'], ['🍯🌙', 'La lune de miel'], ['🌶️😤', 'Avoir la moutarde qui monte au nez'],
+  ['👀🐆', 'Avoir des yeux de lynx'], ['👂👂🐰', 'Avoir les oreilles qui sifflent'], ['🖐️💚', 'Avoir la main verte'], ['🔫🦶', 'Se tirer une balle dans le pied'], ['❤️💎', 'Avoir un cœur d’or'],
+  ['👃🔼', 'Avoir le nez en l’air'], ['🧠🐦', 'Avoir une cervelle d’oiseau'], ['😴🎵', 'Dormir sur ses deux oreilles'], ['👅🔪', 'Avoir la langue bien affûtée'], ['💪🍳', 'Mettre la main à la pâte'],
+  ['🕐🕐🕐🐌', 'Prendre son temps'], ['📅⏩', 'Remettre au lendemain'], ['⌛🔚', 'Le temps est compté'], ['🌅🐓', 'Être du matin'],
+  ['🌉🔥', 'Couper les ponts'], ['🚪📭', 'Trouver porte close'], ['🏰💨', 'Bâtir des châteaux en Espagne'], ['🧱🗣️', 'Parler à un mur'], ['🪟👀', 'Faire du lèche-vitrines'],
+  ['🃏🎲', 'Jouer cartes sur table'], ['🎯🍀', 'Tomber pile poil'], ['🎻🛀', 'Accorder ses violons'], ['🎶🎶🔁', 'Toujours la même chanson'],
+  ['🦁🐭', 'Le Lion et le Rat'], ['🐢🐇🏁', 'Le Lièvre et la Tortue'], ['🐜🦗❄️', 'La Cigale et la Fourmi'],
+  ['💸🪟', 'Jeter l’argent par les fenêtres'], ['🪙🪙🔁', 'Rendre la monnaie de sa pièce'], ['⚡😍', 'Avoir le coup de foudre'],
+  ['🗻⛰️🐭', 'La montagne qui accouche d’une souris'], ['🌊🥄', 'Vider l’océan à la petite cuillère'], ['🌳🌲👀', 'L’arbre qui cache la forêt'], ['🌹🌵', 'Pas de rose sans épines'],
+];

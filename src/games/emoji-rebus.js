@@ -1,3 +1,5 @@
+import { FILMS_PLUS, EXPRESSIONS_PLUS } from '../data/rebus-plus.js';
+import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 
@@ -21,11 +23,12 @@ export const EXPRESSIONS = [
 ];
 const QN = 10, TIME = 12;
 
+FILMS.push(...FILMS_PLUS); EXPRESSIONS.push(...EXPRESSIONS_PLUS);
 export default {
   start(ctx) {
     const mode = ctx.mode || 'mix', R = ctx.rng;
     const pool = mode === 'films' ? FILMS.map((x) => [...x, 'f']) : mode === 'expressions' ? EXPRESSIONS.map((x) => [...x, 'e']) : [...FILMS.map((x) => [...x, 'f']), ...EXPRESSIONS.map((x) => [...x, 'e'])];
-    const qs = R.shuffle(pool).slice(0, QN);
+    const qs = pickFresh(ctx, R, 'emoji-rebus', pool, QN);
     let i = 0, score = 0, lives = 3, streak = 0, good = 0, fast = 0, jokers = 2, usedJoker = false, t0 = 0, cur = null, locked = false;
     const head = h('div.faint', { style: { fontSize: '12px', fontWeight: 700, letterSpacing: '.1em' } });
     const kind = h('div.chip');

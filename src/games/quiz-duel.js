@@ -1,3 +1,5 @@
+import { QS_PLUS } from '../data/quiz-plus.js';
+import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { kbd, sideBySide } from '../core/keys.js';
 import { sfx, vibrate } from '../core/sfx.js';
@@ -31,6 +33,7 @@ export const QS = [
   ['Quel fruit est traditionnellement associé à Isaac Newton ?', 'La pomme', 'La poire', 'L’orange', 'La cerise'], ['Combien de zéros dans un million ?', '6', '5', '7', '9'],
   ['Quel tunnel ferroviaire suisse est le plus long du monde ?', 'Le Gothard (base)', 'Le Lötschberg', 'Le Simplon', 'Le Furka'], ['Quel oiseau ne peut pas voler ?', 'L’autruche', 'Le cygne', 'Le héron', 'La mouette'],
 ];
+QS.push(...QS_PLUS);
 
 export default {
   async start(ctx) {
@@ -42,7 +45,7 @@ export default {
     const names = net ? net.names : bot ? ['Toi', 'L’ordi'] : ['Bleu', 'Rouge'];
     const pts = [0, 0], jok = [{ f: 1, d: 1, g: 1 }, { f: 1, d: 1, g: 1 }];
     let qi = 0, cur = null, fastOk = false, usedAll = false, botT = null;
-    const qs = R.shuffle(QS).slice(0, QN).map(([q, a, ...w]) => ({ q, a, opts: R.shuffle([a, ...w]) }));
+    const qs = pickFresh(ctx, R, 'quiz', QS, QN).map(([q, a, ...w]) => ({ q, a, opts: R.shuffle([a, ...w]) }));
     const side = (k) => {
       const el = h('div', { style: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '8px', justifyContent: 'center', alignItems: 'center', padding: '8px', transform: k === 1 && !wide && !net ? 'rotate(180deg)' : '', background: k === 0 ? 'linear-gradient(180deg,transparent,rgba(76,201,240,.12))' : 'linear-gradient(180deg,transparent,rgba(255,92,122,.12))' } });
       return el;

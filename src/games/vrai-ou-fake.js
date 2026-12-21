@@ -1,3 +1,5 @@
+import { FACTS_PLUS } from '../data/vrai-plus.js';
+import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { kbd, sideBySide } from '../core/keys.js';
 import { sfx, vibrate } from '../core/sfx.js';
@@ -55,6 +57,7 @@ export const FACTS = [
   ['Les vaches dorment debout.', false, 'Elles peuvent somnoler debout, mais pour dormir profondément, elles se couchent.'],
   ['Le dromadaire stocke de l’eau dans sa bosse.', false, 'Sa bosse est surtout une réserve de graisse.'],
 ];
+FACTS.push(...FACTS_PLUS);
 const QN = 12, TIME = 8;
 
 export default {
@@ -65,7 +68,7 @@ export default {
     // Clavier : J1 Q/A = fake, D = vrai · J2 ← = fake, → = vrai (en solo, les deux marchent)
     const KEYS = [['KeyA', 'KeyD'], ['ArrowLeft', 'ArrowRight']];
     const R = race ? makeRng(race.seed) : mode === 'jour' ? makeRng('vraifake-' + todayKey()) : ctx.rng;
-    const qs = R.shuffle(FACTS).slice(0, QN);
+    const qs = pickFresh(ctx, R, 'vrai-ou-fake', FACTS, QN);
     let i = 0, score = 0, lives = 3, streak = 0, best = 0, good = 0, fast = 0, t0 = 0, cur = null;
     const dp = [0, 0];
     const card = h('div', { style: { width: 'min(88vw,420px)', minHeight: '170px', padding: '22px', borderRadius: '24px', background: 'linear-gradient(160deg,#fff,#e4e0ff)', color: '#1b1450', fontSize: 'clamp(18px,5vw,22px)', fontWeight: 800, display: 'grid', placeItems: 'center', textAlign: 'center', boxShadow: '0 18px 40px rgba(0,0,0,.35)', touchAction: 'none' } });

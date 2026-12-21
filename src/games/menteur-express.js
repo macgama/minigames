@@ -1,3 +1,5 @@
+import { MENTEUR_PLUS } from '../data/fete-plus.js';
+import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { playerSetup } from '../core/players.js';
@@ -56,6 +58,7 @@ const PAIRS = [
   ['Quel est ton surnom secret ?', 'Quel surnom donnerais-tu à ton voisin de gauche ?'],
 ];
 
+for (const p of MENTEUR_PLUS) if (!PAIRS.some((x) => x[0] === p[0])) PAIRS.push(p);
 export default {
   async start(ctx) {
     const { stage } = ctx;
@@ -63,13 +66,13 @@ export default {
     if (!ctx.alive) return;
     const rounds = Math.min(players.length, 5);
     players.forEach((p) => (p.pts = 0));
-    const used = new Set(); const liars = ctx.rng.shuffle(players);
+    const fd = freshDeck(ctx, ctx.rng, 'menteur', PAIRS); let pi = 0; const liars = ctx.rng.shuffle(players);
     const scene = h('div.center-stage'); ctx.stage.append(scene);
     const show = (...kids) => scene.replaceChildren(h('div.card', ...kids.filter(Boolean)));
     const board = () => h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'center' } }, [...players].sort((a, b) => b.pts - a.pts).map((p) => h('span.chip', { style: { borderColor: p.color } }, `${p.emoji} ${p.name} · ${p.pts}`)));
     for (let r = 0; r < rounds && ctx.alive; r++) {
       ctx.hud({ round: `Manche ${r + 1}/${rounds}` });
-      let pair; do pair = ctx.rng.pick(PAIRS); while (used.has(pair[0])); used.add(pair[0]);
+      const pair = fd.deck[pi++ % fd.deck.length]; fd.mark(pair);
       const [truth, lie] = pair; const liar = liars[r % liars.length];
       for (const p of players) {
         await new Promise((res) => show(h('div.tile', { style: { background: p.color } }, p.emoji), h('h2', `Passe le téléphone à ${p.name}`), h('p.muted', 'Les autres ne regardent pas l’écran 🙈'), h('button.btn.btn-primary.btn-lg.btn-block', { onclick: res }, `Je suis ${p.name}, voir ma question`)));
