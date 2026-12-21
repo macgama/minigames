@@ -1,11 +1,15 @@
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { makeRng, todayKey } from '../core/rng.js';
+import { joinRace } from '../core/online.js';
 
 export default {
-  start(ctx) {
-    const mode = ctx.mode || 'classic', tables = mode === 'tables', survie = mode === 'survie';
-    const R = mode === 'jour' ? makeRng('calcul-' + todayKey()) : ctx.rng;
+  async start(ctx) {
+    // En ligne : le même rush pour tous les joueurs de la salle, classement en direct
+    const race = ctx.mode === 'online' ? await joinRace(ctx) : null;
+    if (!ctx.alive) return;
+    const mode = ctx.mode === 'online' ? 'classic' : ctx.mode || 'classic', tables = mode === 'tables', survie = mode === 'survie';
+    const R = race ? makeRng(race.seed) : mode === 'jour' ? makeRng('calcul-' + todayKey()) : ctx.rng;
     let n = 0, score = 0, combo = 0, bestCombo = 0, left = 60, lives = 3, entry = '', q = null, over = false, maxLvl = 1, t0 = 0;
     const lvl = () => (tables ? 1 + Math.min(4, Math.floor(n / 10)) : n < 8 ? 1 : n < 16 ? 2 : n < 26 ? 3 : n < 36 ? 4 : 5);
     const make = () => {
@@ -26,7 +30,7 @@ export default {
     const pad = h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '8px', width: 'min(80vw,300px)' } },
       ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⏭', '0', '⌫'].map((k) => h('button.btn', { style: { minHeight: '56px', fontSize: '24px', fontWeight: 800 }, onpointerdown: (e) => { e.preventDefault(); press(k); } }, k === '⏭' ? (survie ? '' : 'Passer') : k)));
     ctx.stage.append(h('div.center-stage', { style: { gap: '12px' } }, lvlEl, qEl, aEl, bar, pad));
-    const hud = () => ctx.hud({ pts: `${score} pts`, time: survie ? null : `${Math.max(0, Math.ceil(left))} s`, lives: survie ? '❤️'.repeat(lives) + '🖤'.repeat(3 - lives) : null, combo: combo >= 5 ? `🔥 ×2` : null });
+    const hud = () => (race?.score(score), ctx.hud({ pts: `${score} pts`, time: survie ? null : `${Math.max(0, Math.ceil(left))} s`, lives: survie ? '❤️'.repeat(lives) + '🖤'.repeat(3 - lives) : null, combo: combo >= 5 ? `🔥 ×2` : null }));
     const next = () => {
       q = make(); entry = ''; aEl.textContent = ''; qEl.textContent = q.t; t0 = performance.now();
       const L = lvl(); if (L > maxLvl) { maxLvl = L; sfx.go(); ctx.pop(`Niveau ${L} !`, ctx.stage.clientWidth / 2, ctx.stage.clientHeight * 0.2, '#ffd23f', 28); }
