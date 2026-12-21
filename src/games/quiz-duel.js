@@ -3,7 +3,7 @@ import { kbd, sideBySide } from '../core/keys.js';
 import { sfx, vibrate } from '../core/sfx.js';
 
 // [question, bonne réponse, 3 fausses]
-const QS = [
+export const QS = [
   ['Quelle est la plus grande planète du Système solaire ?', 'Jupiter', 'Saturne', 'Neptune', 'La Terre'], ['Combien de pattes a une araignée ?', '8', '6', '10', '12'],
   ['Quel est le plus long fleuve de France ?', 'La Loire', 'La Seine', 'Le Rhône', 'La Garonne'], ['Dans quel pays se trouve Machu Picchu ?', 'Pérou', 'Mexique', 'Chili', 'Bolivie'],
   ['Combien de cantons compte la Suisse ?', '26', '23', '20', '30'], ['Quel gaz les plantes absorbent-elles pour la photosynthèse ?', 'Le dioxyde de carbone', 'L’oxygène', 'L’azote', 'L’hélium'],

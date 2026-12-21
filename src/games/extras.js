@@ -120,7 +120,7 @@ export const EXTRAS = {
     feats: { faucon: { icon: '🦅', name: 'Œil de faucon', desc: '30 intrus en 45 s' }, combo: { icon: '⚡', name: 'Réflexe éclair', desc: 'Combo de 10' }, zen: { icon: '🧘', name: 'Patience zen', desc: '40 intrus en mode Zen' }, precis: { icon: '🎯', name: 'Chirurgien', desc: '15 intrus sans aucune erreur' } },
   },
   'mode-fete': {
-    rules: ['Un écran affiche la partie (télé, ordi, tablette). Les joueurs scannent le QR code : leur téléphone devient une manette.', 'La soirée enchaîne 3 épreuves : 🚀 course de fusées, ⚡ réflexe, 🐑 compte les moutons.', '1er +3, 2e +2, 3e +1. Le meilleur total est sacré roi de la soirée.'],
+    rules: ['Un écran affiche la partie (télé, ordi, tablette). Les joueurs scannent le QR code : leur téléphone devient une manette.', 'Compose ta soirée : 13 épreuves sur grand écran (quiz, vrai ou fake, majorité, patate chaude, course de fusées…) et les 90 jeux solo, joués en même temps sur chaque téléphone avec la même partie pour tous.', '1er +3, 2e +2, 3e +1. Le meilleur total est sacré roi de la soirée.'],
   },
 };
 export const fmts = { cs, sec1 };
