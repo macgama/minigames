@@ -1,3 +1,4 @@
+import { FRISE_PLUS } from '../data/fete-plus.js';
 import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate, tone } from '../core/sfx.js';
@@ -81,6 +82,8 @@ const EVENTS = `-17000|Peintures de la grotte de Lascaux|🦬
 2020|Le monde se confine (Covid-19)|😷`.split('\n').map((l) => { const [y, t, e] = l.split('|'); return { y: Number(y), t, e }; });
 
 const fmtY = (y) => (y < 0 ? `${-y} av. J.-C.` : String(y));
+
+for (const l of FRISE_PLUS.split('\n')) { const [y, t, e] = l.split('|'); if (!EVENTS.some((x) => x.t === t)) EVENTS.push({ y: Number(y), t, e }); }
 
 /** 4 événements bien séparés dans le temps (écart minimal qui diminue au fil des frises). */
 export function pickFrise(R, round, pool = EVENTS) {

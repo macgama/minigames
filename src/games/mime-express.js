@@ -1,3 +1,4 @@
+import { MIME_PLUS } from '../data/fete-plus.js';
 import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { teamGame } from './tour-equipe.js';
@@ -31,6 +32,7 @@ const WORDS = {
   ],
 };
 
+for (const k of Object.keys(MIME_PLUS)) for (const w of MIME_PLUS[k]) if (!WORDS[k].includes(w)) WORDS[k].push(w);
 export default {
   start(ctx) {
     const mode = WORDS[ctx.mode] ? ctx.mode : 'classic';

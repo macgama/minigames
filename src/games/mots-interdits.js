@@ -1,3 +1,4 @@
+import { CARTES_PLUS } from '../data/fete-plus.js';
 import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { teamGame } from './tour-equipe.js';
@@ -74,6 +75,7 @@ Moustache|poils|nez|lèvre|barbe|homme
 Pyjama|dormir|nuit|lit|vêtement|rayé
 Banane|jaune|fruit|singe|éplucher|peau`.split('\n').map((l) => { const [w, ...f] = l.split('|'); return { w, f }; });
 
+for (const l of CARTES_PLUS.split('\n')) { const [w, ...f] = l.split('|'); if (!CARDS.some((c) => c.w === w)) CARDS.push({ w, f }); }
 export default {
   start(ctx) {
     const easy = ctx.mode === 'facile';

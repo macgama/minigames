@@ -1,3 +1,4 @@
+import { QSJ_PLUS } from '../data/fete-plus.js';
 import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
@@ -27,6 +28,7 @@ const WORDS = {
     'Saladier', 'Rouleau à pâtisserie', 'Fouet', 'Louche', 'Spatule', 'Tasse', 'Verre', 'Paille', 'Nappe', 'Serviette'],
 };
 
+for (const k of Object.keys(QSJ_PLUS)) for (const w of QSJ_PLUS[k]) if (!WORDS[k].includes(w)) WORDS[k].push(w);
 export default {
   async start(ctx) {
     const mode = WORDS[ctx.mode] ? ctx.mode : 'celebres';

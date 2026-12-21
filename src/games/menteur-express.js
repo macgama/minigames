@@ -1,3 +1,4 @@
+import { MENTEUR_PLUS } from '../data/fete-plus.js';
 import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
@@ -57,6 +58,7 @@ const PAIRS = [
   ['Quel est ton surnom secret ?', 'Quel surnom donnerais-tu à ton voisin de gauche ?'],
 ];
 
+for (const p of MENTEUR_PLUS) if (!PAIRS.some((x) => x[0] === p[0])) PAIRS.push(p);
 export default {
   async start(ctx) {
     const { stage } = ctx;

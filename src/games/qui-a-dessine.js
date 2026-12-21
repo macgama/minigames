@@ -1,3 +1,4 @@
+import { DESSIN_PLUS, DESSIN_PAIRES_PLUS } from '../data/fete-plus.js';
 import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
@@ -6,6 +7,8 @@ import { playerSetup } from '../core/players.js';
 const WORDS = ['Un chat qui fait du ski', 'Une licorne', 'La tour Eiffel', 'Un dinosaure', 'Une pizza', 'Un astronaute', 'Un robot amoureux', 'Un pingouin en vacances', 'Une fusée', 'Un château fort', 'Un escargot pressé', 'Un vampire', 'Une baleine', 'Le Cervin', 'Un fantôme', 'Un hamburger géant', 'Une sirène', 'Un dragon', 'Un bonhomme de neige', 'Ton voisin de gauche',
   'Une vache qui fait du surf', 'Un pirate', 'Un arc-en-ciel', 'Une girafe à la piscine', 'Un extraterrestre', 'Un sapin de Noël', 'Un ninja', 'Une sorcière sur son balai', 'Un camion de pompiers', 'Un chien qui promène son maître', 'Un volcan', 'Une montgolfière', 'Un super-héros fatigué', 'Une raclette', 'Un panda qui fait du yoga', 'Un éléphant dans un ascenseur', 'Une tempête', 'Un chevalier', 'Un mouton qui compte les humains', 'Un roi sur son trône', 'Une moto', 'Un concert de rock', 'Une poule qui pond un œuf en or', 'Un zombie au supermarché', 'Une île déserte', 'Ton prof préféré', 'Une course de tortues', 'Un gâteau d’anniversaire', 'Un magicien', 'Un crocodile chez le dentiste'];
 const PAIRS = [['Un chat', 'Un tigre'], ['Une pizza', 'Une tarte'], ['Une fusée', 'Un avion'], ['Un château', 'Une église'], ['Une baleine', 'Un requin'], ['Un dragon', 'Un dinosaure'], ['Le Cervin', 'Un volcan'], ['Une sirène', 'Un poisson'], ['Un vampire', 'Une chauve-souris'], ['Un vélo', 'Une trottinette'], ['Un bonhomme de neige', 'Un igloo'], ['Une guitare', 'Un violon'], ['Un hamburger', 'Un sandwich'], ['Une maison', 'Une tente'], ['Une pomme', 'Une cerise'], ['Un lion', 'Un chien'], ['Un hélicoptère', 'Un drone'], ['Une montre', 'Une boussole'], ['Un parapluie', 'Un champignon'], ['Une plage', 'Un désert']];
+for (const w of DESSIN_PLUS) if (!WORDS.includes(w)) WORDS.push(w);
+for (const p of DESSIN_PAIRES_PLUS) if (!PAIRS.some((x) => x[0] === p[0] && x[1] === p[1])) PAIRS.push(p);
 const INK = ['#1b1450', '#ff3d5a', '#3a8bff', '#2ecc71', '#ffb547', '#8d5524', '#ffffff'];
 const TIME = 15;
 

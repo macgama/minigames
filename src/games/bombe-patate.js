@@ -1,3 +1,4 @@
+import { BOMBE_PLUS } from '../data/fete-plus.js';
 import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
@@ -9,6 +10,7 @@ const THEMES = {
   enfants: ['Un animal', 'Une couleur', 'Un fruit', 'Un jouet', 'Un dessin animé', 'Un objet de l’école', 'Un animal qui vole', 'Quelque chose de rouge', 'Un prénom', 'Un aliment du petit-déjeuner', 'Un vêtement', 'Un animal de la jungle', 'Un véhicule', 'Quelque chose de froid', 'Une pièce de la maison', 'Un métier', 'Un sport', 'Un bonbon ou un gâteau', 'Quelque chose de jaune', 'Un animal de la ferme', 'Un personnage de conte', 'Un instrument de musique', 'Quelque chose qui fait du bruit', 'Un légume'],
   lettre: ['Un animal', 'Un prénom', 'Un pays ou une ville', 'Un objet', 'Un aliment', 'Un métier', 'Un verbe', 'Un mot de plus de 6 lettres', 'Une marque', 'Un mot qui se mange', 'Un vêtement ou accessoire', 'N’importe quel mot'],
 };
+for (const k of Object.keys(BOMBE_PLUS)) for (const t of BOMBE_PLUS[k]) if (!THEMES[k].includes(t)) THEMES[k].push(t);
 const LETTERS = 'ABCDEFGHIJLMNOPRSTV';
 const LIVES = 2;
 
