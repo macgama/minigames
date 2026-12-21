@@ -23,6 +23,7 @@ export default {
     if (net) {
       net.room.onMessage('board', (b) => { netBoard = b; });
       net.room.onMessage('final', (b) => { finalBoard = b; });
+      net.room.take('board'); finalBoard = net.room.take('final').pop() || null;
       await ctx.countdown(3); if (!ctx.alive) return;
     }
     const sendScore = (done = false) => net?.room.send('s', { score, words: totalFound, done });

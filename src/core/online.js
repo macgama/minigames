@@ -47,9 +47,10 @@ export function joinOnline(ctx, roomName, { msgs = [], title = 'Recherche de jou
       room = r;
       const early = [];
       // messages arrivés entre « start » et l'abonnement du jeu
-      const keep = (type) => (m) => early.push([type, m]);
+      const taken = new Set();
+      const keep = (type) => (m) => { if (!taken.has(type)) early.push([type, m]); };
       for (const t of msgs) r.onMessage(t, keep(t));
-      r.take = (type) => early.filter((e) => e[0] === type).map((e) => e[1]);
+      r.take = (type) => { taken.add(type); return early.filter((e) => e[0] === type).map((e) => e[1]); };
       r.onMessage('lobby', (m) => {
         big.textContent = m.left > 0 ? `${m.left} s` : 'C’est parti !';
         status.textContent = `${m.players} joueur${m.players > 1 ? 's' : ''} connecté${m.players > 1 ? 's' : ''} (max ${m.max})`;
@@ -82,6 +83,7 @@ export async function joinRace(ctx, { title } = {}) {
   let board = net.start.board, final = null, myScore = 0, sent = -1, ending = false;
   room.onMessage('board', (b) => { board = b; paint(); });
   room.onMessage('final', (b) => { final = b; });
+  room.take('board'); final = room.take('final').pop() || null;
   const chip = (p, i) => h('span.chip', { style: { fontSize: '12px', padding: '2px 8px', ...(p.id === me ? { background: 'var(--brand-1)', color: '#fff', borderColor: 'transparent' } : {}) } },
     `${i + 1}. ${p.id === me ? 'Toi' : p.name}${p.ghost ? ' 👻' : ''} ${p.id === me ? myScore : p.score}${p.done && p.id !== me ? ' ✓' : ''}`);
   const bar = h('div', { style: { position: 'absolute', top: '4px', left: '50%', transform: 'translateX(-50%)', zIndex: 12, display: 'flex', gap: '4px', flexWrap: 'wrap', justifyContent: 'center', maxWidth: '96%', pointerEvents: 'none' } });
@@ -115,4 +117,33 @@ export async function joinRace(ctx, { title } = {}) {
     seed: net.start.seed,
     score(n) { myScore = n; paint(); if (n !== sent) { sent = n; try { room.send('s', { score: n }); } catch { /* coupé */ } } },
   };
+}
+
+/**
+ * Arène temps réel (salle « mg-arene ») : le premier joueur (l'hôte) fait tourner la partie et envoie l'état,
+ * les autres envoient leurs commandes. Rend null sans serveur (le jeu repart contre les robots).
+ * { seed, seat, seats (pseudos par place), host, send(m), on(fn), onHostLeft(fn) }
+ * Chez l'hôte, on(fn) reçoit { s: place, m } (ou { s, gone: true }) ; chez les autres, l'état tel quel.
+ */
+export async function joinArena(ctx, { max = 4, title } = {}) {
+  const net = await joinOnline(ctx, 'mg-arene', { msgs: ['m', 'hostleft'], join: { game: ctx.meta.id, max }, title: title || `${ctx.meta.title} en ligne`,
+    note: 'Jusqu’à ' + max + ' joueurs. Les places libres sont prises par des robots : la partie démarre même si tu es seul.' });
+  if (!ctx.alive) return null;
+  if (!net) { offlineNotice(ctx); return null; }
+  const { room, start } = net;
+  const subs = [], hl = [];
+  const early = [...room.take('m')];
+  room.onMessage('m', (m) => subs.forEach((f) => f(m)));
+  room.onMessage('hostleft', (m) => hl.forEach((f) => f(m)));
+  return {
+    seed: start.seed, seat: start.seat, seats: start.seats, host: start.host,
+    send: (m) => { try { room.send('m', m); } catch { /* coupé */ } },
+    on: (f) => { subs.push(f); early.splice(0).forEach(f); },
+    onHostLeft: (f) => hl.push(f),
+  };
+}
+
+/** L'hôte est parti : fin de partie pour les autres. */
+export function hostLeft(ctx, name, endFn) {
+  ctx.overlay(h('div', { style: { fontSize: '48px' } }, '📡'), h('h2', `${name || 'L’hôte'} a quitté la partie`), h('p.muted', 'La partie s’arrête là.'), h('button.btn.btn-primary.btn-block', { onclick: endFn }, 'Continuer'));
 }
