@@ -92,7 +92,7 @@ export const EPREUVES = [
   { id: 'film', icon: '🎬', name: 'Film en emojis', how: 'Devinez le film ou l’expression cachés derrière les emojis.' },
   { id: 'compare', icon: '⚖️', name: 'Lequel est le plus… ?', how: 'Le plus lourd, le plus haut, le plus peuplé… entre deux choses. 6 duels.' },
   { id: 'odd', icon: '🔍', name: 'L’intrus', how: 'Un emoji n’est pas comme les autres. Dans quel coin de l’écran se cache-t-il ?' },
-  { id: 'zoom', icon: '🔎', name: 'Zoom mystère', how: 'Un objet très zoomé se dévoile petit à petit. Répondez le plus tôt possible.' },
+  { id: 'zoom', icon: '🔎', name: 'Zoom mystère', how: 'Une image cachée se dévoile petit à petit : zoom, flou, ombre, tuiles… Répondez le plus tôt possible.' },
   { id: 'missing', icon: '👀', name: 'Qu’est-ce qui a disparu ?', how: 'Mémorisez les objets : l’un d’eux va disparaître. Lequel ?' },
   { id: 'price', icon: '💰', name: 'Le juste prix', how: 'Le prix d’un objet en francs suisses. Le plus proche gagne. 3 manches.' },
   { id: 'year', icon: '📅', name: 'En quelle année ?', how: 'Un événement historique : tapez l’année. Le plus proche gagne. 3 manches.' },
@@ -918,17 +918,37 @@ export default {
       }
       return finScore(score);
     }
+    /** Image cachée qui se dévoile en `ms`, de cinq façons différentes. */
+    function mysteryPic(em, look, ms) {
+      const anim = { duration: ms, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' };
+      const inner = h('div', { style: { fontSize: '120px', lineHeight: 1, gridArea: '1 / 1' } }, em);
+      const box = h('div.fete-pic', { style: { width: 'min(60vw,31vh,300px)', height: 'min(60vw,31vh,300px)', borderRadius: '30px', overflow: 'hidden', background: 'rgba(255,255,255,.9)', display: 'grid', placeItems: 'center', position: 'relative' } }, inner);
+      if (look === 'flou') { inner.animate([{ filter: 'blur(34px) grayscale(1)' }, { filter: 'blur(12px) grayscale(.6)', offset: 0.6 }, { filter: 'blur(0) grayscale(0)' }], { ...anim, easing: 'linear' }); return { box, hint: '🌫️ Image floue' }; }
+      if (look === 'ombre') { inner.animate([{ filter: 'brightness(0)', transform: 'rotate(180deg) scale(.5)' }, { filter: 'brightness(0)', transform: 'rotate(0) scale(1)', offset: 0.75 }, { filter: 'brightness(1)', transform: 'none' }], { ...anim, easing: 'linear' }); return { box, hint: '👤 Ombre qui tourne' }; }
+      if (look === 'loupe') {
+        const at = () => `${rnd(30, 70)}% ${rnd(30, 70)}%`;
+        inner.animate([{ clipPath: `circle(9% at ${at()})` }, { clipPath: `circle(12% at ${at()})`, offset: 0.25 }, { clipPath: `circle(16% at ${at()})`, offset: 0.5 }, { clipPath: `circle(24% at ${at()})`, offset: 0.75 }, { clipPath: 'circle(80% at 50% 50%)' }], { ...anim, easing: 'linear' });
+        return { box, hint: '🔦 Coup de projecteur' };
+      }
+      if (look === 'tuiles') {
+        const N = 5, order = shuffle(Array.from({ length: N * N }, (_, i) => i));
+        const grid = h('div', { style: { position: 'absolute', inset: 0, display: 'grid', gridTemplateColumns: `repeat(${N},1fr)` } }, order.map(() => h('i', { style: { background: '#3b2f7a', outline: '1px solid #55479f' } })));
+        order.forEach((k, i) => grid.children[k].animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, delay: 300 + (i / (N * N)) * ms * 0.9, fill: 'forwards' }));
+        box.append(grid); return { box, hint: '🧱 Tuiles qui tombent' };
+      }
+      inner.style.transformOrigin = `${rnd(35, 65)}% ${rnd(35, 65)}%`;
+      inner.animate([{ transform: 'scale(14)' }, { transform: 'scale(1)' }], anim);
+      return { box, hint: '🔎 Zoom géant' };
+    }
     // 🔎 Zoom mystère
     async function zoomGame() {
-      const score = new Map(), ROUNDS = 5, ms = 12000;
+      const score = new Map(), ROUNDS = 5, ms = 12000, looks = shuffle(['zoom', 'flou', 'ombre', 'tuiles', 'loupe']);
       for (let r = 0; r < ROUNDS; r++) {
         const [em, name] = pickNew('fete:zoom', ZOOM, 1)[0];
         const opts = shuffle([name, ...pickN(ZOOM.filter((z) => z[1] !== name), 3).map((z) => z[1])]);
         const good = opts.indexOf(name), choices = opts.map((t, i) => ({ t, ...TILES[i] }));
-        const inner = h('div', { style: { fontSize: '120px', lineHeight: 1, transformOrigin: `${rnd(35, 65)}% ${rnd(35, 65)}%` } }, em);
-        const box = h('div.fete-pic', { style: { width: 'min(60vw,31vh,300px)', height: 'min(60vw,31vh,300px)', borderRadius: '30px', overflow: 'hidden', background: 'rgba(255,255,255,.9)', display: 'grid', placeItems: 'center' } }, inner);
-        inner.animate([{ transform: 'scale(14)' }, { transform: 'scale(1)' }], { duration: ms, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' });
-        const got = await ask({ label: '🔎 Qu’est-ce que c’est ?', choices, ms, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🔎 Manche ${r + 1} sur ${ROUNDS} · plus tu réponds tôt, plus ça rapporte`), box, tilesGrid(choices), bar, info, loc) });
+        const { box, hint } = mysteryPic(em, looks[r % looks.length], ms);
+        const got = await ask({ label: '🔎 Qu’est-ce que c’est ?', choices, ms, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🔎 Manche ${r + 1} sur ${ROUNDS} · plus tu réponds tôt, plus ça rapporte`), h('b', hint), box, tilesGrid(choices), bar, info, loc) });
         if (!ctx.alive) return [];
         const right = [...got].filter(([, v]) => v.k === good).sort((a, b) => a[1].t - b[1].t);
         right.forEach(([p, v]) => { score.set(p, (score.get(p) || 0) + speedPts(v.t, ms)); nailed(p, v.t); });
