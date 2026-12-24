@@ -88,9 +88,16 @@ for (const l of FRISE_PLUS.split('\n')) { const [y, t, e] = l.split('|'); if (!E
 /** 4 événements bien séparés dans le temps (écart minimal qui diminue au fil des frises). */
 export function pickFrise(R, round, pool = EVENTS) {
   const gap = [300, 150, 80, 50, 30, 20, 12, 8][Math.min(7, round)];
-  for (let t = 0; t < 400; t++) {
-    const set = R.shuffle(pool.slice()).slice(0, 4), ys = set.map((e) => e.y).sort((a, b) => a - b);
-    if (ys.every((y, i) => !i || y - ys[i - 1] >= gap) && (round < 4 || ys[3] - ys[0] < 400)) return set;
+  // On complète la frise au fur et à mesure ; si c'est impossible, on resserre l'écart (jamais deux fois la même année).
+  for (let g = gap; ; g = Math.max(1, Math.floor(g / 2))) {
+    for (let t = 0; t < 60; t++) {
+      const set = [];
+      for (const e of R.shuffle(pool.slice())) {
+        if (set.every((x) => Math.abs(x.y - e.y) >= g && (round < 4 || Math.abs(x.y - e.y) < 400))) set.push(e);
+        if (set.length === 4) return set;
+      }
+    }
+    if (g === 1) break;
   }
   return R.shuffle(EVENTS.slice()).slice(0, 4);
 }
