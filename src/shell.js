@@ -33,6 +33,7 @@ export function mountGame(root, meta, party = null) {
   const hudEl = h('div.hud');
   const muteBtn = h('button.btn.btn-icon.btn-ghost', { 'aria-label': 'Couper le son', onclick: () => { sfx.setMuted(!sfx.muted); paintMute(); } });
   const paintMute = () => { muteBtn.innerHTML = icon(sfx.muted ? 'mute' : 'sound'); muteBtn.setAttribute('aria-label', sfx.muted ? 'Activer le son' : 'Couper le son'); };
+  window.addEventListener('minigames:son', paintMute);
   paintMute();
   const stage = h('main.stage');
   // essai gratuit du Mode Fête : minuteur visible, la partie s'arrête à la fin des 10 minutes
@@ -234,5 +235,5 @@ export function mountGame(root, meta, party = null) {
   }
 
   intro();
-  return () => { destroyed = true; clearInterval(trialTimer); stop(); };
+  return () => { destroyed = true; window.removeEventListener('minigames:son', paintMute); clearInterval(trialTimer); stop(); };
 }

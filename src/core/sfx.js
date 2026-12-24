@@ -44,6 +44,6 @@ export const sfx = {
   combo: (n) => tone(660 + n * 110, 0.12, { type: 'triangle', vol: 0.18 }),
   unlock() { ctx(); },
   get muted() { return muted; },
-  setMuted(v) { muted = v; store.set('muted', v); },
+  setMuted(v) { muted = v; store.set('muted', v); window.dispatchEvent(new Event('minigames:son')); },
 };
 export const vibrate = (p = 15) => { try { navigator.vibrate?.(p); } catch { /* ignore */ } };
