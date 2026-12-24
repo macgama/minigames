@@ -7,7 +7,14 @@
  *   state {phase:'choose', label, choices, count?} boutons de réponse (count : nombre de touches avant verrouillage)
  *   state {phase:'number', label}                 pavé numérique
  *   state {phase:'pause'|'countdown', text}
- * Messages manettes → écran : join, leave, hello, tap {id}, pick {id,k}, num {id,v}.
+ *   state {phase:'ready', boss, name, icon, how}   règles ; le joueur 1 (boss) lance l'épreuve
+ *   state {phase:'result', rows, tie, boss}        place et points de chacun ; {phase:'end', …} fin de soirée
+ *   state {phase:'lobby'}                          retour au salon
+ *   part {to:'pads', key…}                         image souvenir par morceaux (core/blobs.js)
+ * Messages manettes → écran : join, leave, hello, tap {id}, pick {id,k}, num {id,v}, go {id}, part (photo), need.
+ *
+ * Photos des joueurs : gardées en mémoire seulement, effacées à la fin de la partie.
+ * Chaque épreuve renvoie fin(valeur, détail, note) : valeurs égales = même place, valeur null = aucun point.
  */
 import qrcode from 'qrcode-generator';
 import { h, clear } from '../core/dom.js';
@@ -26,9 +33,15 @@ import { FILMS, EXPRESSIONS } from './emoji-rebus.js';
 import { ITEMS } from './prix-juste.js';
 import { EVENTS } from './frise-chrono.js';
 import { CAPITALS, COMPARE, ODD_PAIRS, ZOOM, WHO } from './fete-data.js';
+import { NOT_FAMILY, FRIENDS_BOOST, QUIZ_LIKE, WHO_FRIENDS, POLLS_FRIENDS } from '../data/fete-ambiance.js';
+import { blobSender, blobReceiver, isImageData } from '../core/blobs.js';
+import { t as tr } from '../core/i18n.js';
+import { canParty, trialLeft } from '../core/premium.js';
+import { TEAMS, avatar, chip, chips, names, withPlaces, endScene, standingsScene, newsOf, awards, podium, souvenir, shrink, souvenirCard, ptsTxt, say } from './fete-ui.js';
 
 const GOAL = 60;
-const SOIREE_LEN = 5;
+const DURATIONS = [10, 20, 40]; // minutes
+const LAST_MS = 3 * 60_000; // il reste moins que ça : l'épreuve suivante est la manche finale
 // Couleurs + formes des réponses (lisibles même pour les daltoniens)
 const TILES = [{ c: '#ff3d5a', s: '▲' }, { c: '#3a8bff', s: '◆' }, { c: '#e0a800', s: '●' }, { c: '#2fb36a', s: '■' }];
 const INKS = [['ROUGE', '#ff3d5a'], ['BLEU', '#3a8bff'], ['VERT', '#2fd27a'], ['JAUNE', '#ffd23f'], ['VIOLET', '#a45cff'], ['ORANGE', '#ff8a1f']];
@@ -97,14 +110,21 @@ function epreuve(id) {
 
 export default {
   start(ctx) {
-    session ||= { room: newRoomCode(), players: new Map(), net: null, status: 'connecting', picked: [] };
+    session ||= { room: newRoomCode(), players: new Map(), net: null, status: 'connecting', picked: [], mins: 20, mood: 'family', vote: true, teams: false };
     const openRoom = () => {
       session.net = hostNet(session.room, (st) => {
         if (st === 'taken') { session.net.close(); session.room = newRoomCode(); openRoom(); listen(); lobby(); return; }
         session.status = st; session.onStatus?.();
       });
+      // l'image souvenir peut être redemandée même après la fin de la partie
+      session.net.on((m) => { if (m.type === 'need' && m.to === 'host') session.sender?.onNeed(m); });
     };
     const net = { send: (m) => session.net?.send(m) };
+    session.sender ||= blobSender((m) => session.net?.send(m), { to: 'pads' });
+    const photos = blobReceiver((m, data) => {
+      const p = players.get(m.from);
+      if (p && !p.local && data.length < 60000 && isImageData(data)) { p.photo = data; sfx.pop(); lobby(); }
+    }, (need, m) => net.send({ type: 'need', to: m.from, ...need }));
     // Dernier écran envoyé aux manettes : renvoyé à un téléphone qui se reconnecte en pleine partie.
     let lastPad = null;
     const padState = (m) => { lastPad = { type: 'state', ...m }; net.send(lastPad); };
@@ -113,24 +133,42 @@ export default {
     const listen = () => { unsub?.(); unsub = session.net.on(onMessage); };
     const players = session.players; // id -> {name,color,emoji,pos,local}
     let phase = 'lobby';
-    const scene = h('div.center-stage', { style: { gap: '18px', overflowY: 'auto', justifyContent: 'flex-start', paddingTop: '20px' } }); ctx.stage.append(scene);
+    const scene = h('div.center-stage.fete'); ctx.stage.append(scene);
 
+    const newStats = () => ({ right: 0, time: 0, taps: 0, outs: 0, places: [], ranks: [], climb: 0 });
+    const welcome = (p) => net.send({ type: 'welcome', id: p.id, color: p.color, emoji: p.emoji, room: session.room });
+    const late = new Map(); // arrivés en pleine épreuve : ils entrent à la suivante
     const addPlayer = (id, name, local = false) => {
-      if (players.has(id)) { const p = players.get(id); net.send({ type: 'welcome', id, color: p.color, emoji: p.emoji, room: session.room }); if (phase !== 'lobby') net.send(lastPad || { type: 'state', phase: 'pause', text: 'Partie en cours, regarde l’écran' }); return; }
-      if (players.size >= 8) return;
-      const i = players.size;
-      players.set(id, { id, name: (name || `Joueur ${i + 1}`).slice(0, 14), color: PCOLORS[i], emoji: PEMOJI[i], pos: 0, local });
-      net.send({ type: 'welcome', id, color: PCOLORS[i], emoji: PEMOJI[i], room: session.room });
+      if (players.has(id)) { const p = players.get(id); p.gone = false; welcome(p); if (lastPad) net.send(lastPad); return; }
+      if (players.size + late.size >= 8) { net.send({ type: 'late', id, full: true }); return; }
+      if (phase === 'play') { late.set(id, name); net.send({ type: 'late', id }); return; }
+      const used = [...players.values()].map((p) => p.color);
+      const i = Math.max(0, PCOLORS.findIndex((c) => !used.includes(c)));
+      const teamSize = (k) => [...players.values()].filter((p) => p.team === k).length;
+      const p = { id, name: (name || `Joueur ${i + 1}`).slice(0, 14), color: PCOLORS[i], emoji: PEMOJI[i], pos: 0, local, pts: 0, st: newStats(), team: teamSize(1) < teamSize(0) ? 1 : 0 };
+      players.set(id, p); welcome(p);
       sfx.pop(); lobby();
     };
+    const letIn = () => { const list = [...late]; late.clear(); const keep = phase; phase = 'between'; list.forEach(([id, name]) => addPlayer(id, name)); phase = keep; };
+    /** Joueurs encore là (une manette fermée en pleine partie ne bloque plus les autres). */
+    const present = () => [...players.values()].filter((p) => !p.gone).length || 1;
+    /** Joueur 1 : le premier téléphone encore là, sinon le premier joueur sur cet écran. */
+    const boss = () => { const ps = [...players.values()].filter((p) => !p.gone); return ps.find((p) => !p.local) || ps[0]; };
     // Gestionnaires de l'épreuve en cours
-    let onTap = null, onPick = null, onNum = null, onScore = null;
-    const tap = (id) => { const p = players.get(id); if (p && onTap) onTap(p); };
+    let onTap = null, onPick = null, onNum = null, onScore = null, onGo = null;
+    const tap = (id) => { const p = players.get(id); if (p && onTap) { p.st.taps++; onTap(p); } };
     const pick = (id, k) => { const p = players.get(id); if (p && onPick) onPick(p, k); };
     const num = (id, v) => { const p = players.get(id); const n = Math.round(Number(v)); if (p && onNum && Number.isFinite(n)) onNum(p, Math.max(0, Math.min(99999, n))); };
     function onMessage(m) {
       if (m.type === 'join' && typeof m.id === 'string') addPlayer(m.id, String(m.name || ''));
-      if (m.type === 'leave' && phase === 'lobby' && players.has(m.id)) { players.delete(m.id); lobby(); }
+      if (m.type === 'leave') {
+        late.delete(m.id);
+        if (phase === 'lobby' && players.delete(m.id)) lobby();
+        else if (players.has(m.id)) players.get(m.id).gone = true;
+      }
+      if (m.type === 'go' && onGo && players.has(m.id)) onGo(players.get(m.id));
+      if (m.type === 'part' && players.has(m.from)) photos.part(m);
+      if (m.type === 'nophoto' && players.has(m.id)) { players.get(m.id).photo = null; lobby(); }
       if (m.type === 'tap') tap(m.id);
       if (m.type === 'pick') pick(m.id, m.k);
       if (m.type === 'num') num(m.id, m.v);
@@ -139,8 +177,11 @@ export default {
     }
     if (!session.net) openRoom();
     listen();
+    // Nouvelle partie dans le même salon : on oublie les absents et les manettes reviennent à l'accueil
+    players.forEach((p) => { if (p.gone) players.delete(p.id); });
+    if (players.size) padState({ phase: 'lobby' });
     session.onStatus = () => lobby();
-    ctx.onCleanup(() => { unsub?.(); session.onStatus = null; });
+    ctx.onCleanup(() => { unsub?.(); photos.clear(); session.onStatus = null; players.forEach((p) => { p.photo = null; }); });
     const locals = () => [...players.values()].filter((p) => p.local);
     // Joueurs sur cet écran : les 4 premiers ont aussi une touche du clavier (S, L, V, P)
     const keyOf = (p) => ONE[locals().indexOf(p)];
@@ -155,7 +196,7 @@ export default {
       inp.onkeydown = (e) => { if (e.key === 'Enter') send(); };
       return h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center' } }, h('b', { style: { color: p.color } }, p.emoji), inp, h('button.btn.btn-sm', { onclick: send }, 'OK'));
     }));
-    ctx.on(window, 'keydown', (e) => { if (e.repeat || phase === 'lobby') return; const ls = locals(); const i = ONE.findIndex((ks) => ks.includes(e.code)); if (i >= 0 && ls[i]) { e.preventDefault(); tap(ls[i].id); } });
+    ctx.on(window, 'keydown', (e) => { if (e.repeat || phase === 'lobby') return; if (onGo && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); onGo(null); return; } const ls = locals(); const i = ONE.findIndex((ks) => ks.includes(e.code)); if (i >= 0 && ls[i]) { e.preventDefault(); tap(ls[i].id); } });
 
     function lobby() {
       if (phase !== 'lobby') return;
@@ -176,7 +217,17 @@ export default {
         return h('button.btn.btn-sm', { title: g.tagline, style: { justifyContent: 'flex-start', textAlign: 'left', gap: '6px', ...(n ? { borderColor: '#7c5cff', background: 'rgba(124,92,255,.22)' } : {}) }, onclick: () => toggle(sid) },
           n ? h('b', { style: { color: '#b9a8ff' } }, `${n}.`) : '', `${g.emoji} ${g.title}`, h('span.faint', { style: { marginLeft: 'auto', fontSize: '11px', whiteSpace: 'nowrap' } }, g.duration));
       }));
-      const launchTxt = picked.length ? `🎉 Lancer ${picked.length} épreuve${picked.length > 1 ? 's' : ''}` : `🎉 Lancer la soirée (${SOIREE_LEN} épreuves au hasard)`;
+      const launchTxt = picked.length ? `🎉 Lancer ${picked.length} épreuve${picked.length > 1 ? 's' : ''}` : `🎉 Lancer la soirée (${session.mins} min)`;
+      const seg = (label, key, opts) => h('div.fete-set', h('b', label), h('div.seg', { role: 'group', 'aria-label': label }, opts.map(([v, txt]) => h('button', { 'aria-pressed': String(session[key] === v), onclick: () => { session[key] = v; sfx.click(); lobby(); } }, txt))));
+      const teamOk = list.length >= 4;
+      const settings = [
+        seg('Ambiance', 'mood', [['family', '👨‍👩‍👧 En famille'], ['friends', '🥳 Entre amis']]),
+        picked.length ? '' : seg('Durée', 'mins', DURATIONS.map((d) => [d, `${d} min`])),
+        picked.length ? '' : seg('Épreuve suivante', 'vote', [[true, '🗳️ Vote'], [false, '🎲 Hasard']]),
+        teamOk ? seg('Équipes', 'teams', [[false, 'Chacun pour soi'], [true, '🔴 🔵 2 équipes']]) : '',
+        teamOk && session.teams ? h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } }, h('button.btn.btn-sm', { onclick: () => { shuffle(list).forEach((p, i) => { p.team = i % 2; }); sfx.pop(); lobby(); } }, '🔀 Mélanger les équipes'), h('span.faint', { style: { fontSize: '13px' } }, 'Touche un joueur pour le changer d’équipe.')) : '',
+      ];
+      const teamed = teamOk && session.teams;
       scene.replaceChildren(
         h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,280px),1fr))', gap: '18px', width: '100%', maxWidth: '900px', alignItems: 'start' } },
           h('div.panel', { style: { padding: '22px', display: 'grid', gap: '14px', justifyItems: 'center', textAlign: 'center' } },
@@ -186,10 +237,11 @@ export default {
             h('button.btn.btn-sm', { onclick: () => window.open(url, '_blank'), html: icon('share', 16) + ' Ouvrir une manette (nouvel onglet)' })),
           h('div.panel', { style: { padding: '22px', display: 'grid', gap: '14px' } },
             h('h2', { style: { fontSize: '24px' } }, `Joueurs (${list.length}/8)`),
-            list.length ? h('div.players-list', list.map((p) => h('div.player-row.anim-pop', h('span', { style: { fontSize: '26px' } }, p.emoji), h('b', { style: { color: p.color, flex: 1 } }, p.name), h('span.chip', p.local ? 'sur cet écran' : '📱 manette', p.local && keyOf(p) ? kbd(keyOf(p)[0]) : ''))))
+            list.length ? h('div.players-list', { class: list.length > 4 ? 'fete-two' : '' }, list.map((p) => h('div.player-row', { style: teamed ? { cursor: 'pointer' } : {}, onclick: () => { if (teamed) { p.team = 1 - p.team; sfx.tick(); lobby(); } } }, avatar(p, 44), h('b', { style: { color: p.color, flex: 1, textAlign: 'left' } }, p.name), teamed ? h('span', { style: { fontSize: '20px' } }, TEAMS[p.team].e) : '', h('span.chip', list.length > 4 ? (p.local ? '🖥️' : '📱') : p.local ? 'sur cet écran' : '📱 manette', p.local && keyOf(p) ? kbd(keyOf(p)[0]) : ''))))
               : h('p.muted', 'En attente des manettes… Scanne le QR code avec un téléphone, ou ajoute des joueurs sur cet écran pour tester.'),
             h('button.btn', { onclick: () => addPlayer('local-' + players.size, null, true), disabled: players.size >= 8 }, '+ Joueur sur cet écran'),
-            h('button.btn.btn-primary.btn-lg', { disabled: players.size < 1, onclick: () => soiree(picked.length ? [...picked] : randomSoiree()) }, launchTxt),
+            settings,
+            h('button.btn.btn-primary.btn-lg', { disabled: players.size < 1, onclick: () => soiree([...picked]) }, launchTxt),
             h('p.note', { 'data-net': session.status }, `${dot} ${stText}`))),
         h('div.panel', { style: { padding: '18px 22px', display: 'grid', gap: '12px', width: '100%', maxWidth: '900px' } },
           h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '10px', flexWrap: 'wrap' } },
@@ -202,77 +254,185 @@ export default {
           soloChips));
     }
     function toggle(id) { const picked = session.picked; const i = picked.indexOf(id); if (i >= 0) picked.splice(i, 1); else picked.push(id); sfx.tick(); lobby(); }
-    // Soirée au hasard : des épreuves maison + un jeu solo court au milieu (s'il y a des téléphones)
-    const randomSoiree = () => {
-      const remote = [...players.values()].some((p) => !p.local);
-      const list = pickN(EPREUVES.filter((E) => !E.min || players.size >= E.min).map((E) => E.id), remote ? SOIREE_LEN - 1 : SOIREE_LEN);
-      if (remote) list.splice(2, 0, 'solo:' + pickN(soloGames().filter((g) => durMs(g) <= 60000), 1)[0].id);
-      return list;
-    };
+    /** Épreuves possibles pour la suite, tirées selon l'ambiance, sans reprendre celles déjà jouées. */
+    function proposals(n, done) {
+      const remote = [...players.values()].some((p) => !p.local && !p.gone);
+      const friends = session.mood === 'friends';
+      let ids = EPREUVES.filter((E) => (!E.min || present() >= E.min) && (friends || !NOT_FAMILY.includes(E.id))).map((E) => E.id);
+      const left = ids.filter((id) => !done.includes(id));
+      if (left.length >= n) ids = left;
+      if (friends) ids = [...ids, ...ids.filter((id) => FRIENDS_BOOST.includes(id))];
+      const out = [];
+      // un jeu solo court, sur les téléphones, de temps en temps
+      if (remote && done.length && !done.slice(-2).some((id) => id.startsWith('solo:')) && Math.random() < (n > 1 ? 1 : 0.35)) {
+        const s = pickN(soloGames().filter((g) => durMs(g) <= 60000 && !done.includes('solo:' + g.id)), 1)[0];
+        if (s) out.push('solo:' + s.id);
+      }
+      for (const id of shuffle(ids)) {
+        if (out.length >= n) break;
+        if (out.includes(id) || (n > 1 && QUIZ_LIKE.includes(id) && out.filter((x) => QUIZ_LIKE.includes(x)).length >= 2)) continue;
+        out.push(id);
+      }
+      return shuffle(out);
+    }
+    /** Vote sur les téléphones entre 4 épreuves ; à égalité, tirage au sort entre les premières. */
+    async function voteNext(done, final) {
+      const opts = proposals(4, done).map(epreuve);
+      const choices = opts.map((E, i) => ({ t: E.name, s: E.icon, c: TILES[i].c }));
+      const got = await ask({ label: '🗳️ On joue à quoi ?', choices, ms: 15000, fixed: true, draw: (info, bar, loc) => scene.replaceChildren(final ? h('div.fete-final', '🔥 MANCHE FINALE · points doublés') : h('p.faint', '🗳️ Votez sur votre téléphone'), banner('On joue à quoi ?'), tilesGrid(choices), bar, info, loc) });
+      if (!ctx.alive) return null;
+      const votes = choices.map((_, i) => [...got].filter(([, a]) => a.k === i).map(([p]) => p));
+      const top = Math.max(...votes.map((v) => v.length));
+      const k = pickN(votes.map((v, i) => i).filter((i) => votes[i].length === top), 1)[0];
+      pause('Regarde l’écran'); sfx.ok();
+      scene.replaceChildren(banner(`${opts[k].icon} ${opts[k].name} !`), tilesGrid(choices, k, votes), votes.filter((v) => v.length === top).length > 1 ? h('p.muted', 'Égalité : le hasard a choisi 🎲') : '');
+      await ctx.wait(2200);
+      return ctx.alive ? opts[k].id : null;
+    }
 
     const RUN = { race: raceGame, reflex: reflexGame, count: countGame, quiz: quizGame, fake: fakeGame, stroop: stroopGame, calc: calcGame, poll: pollGame, guess: guessGame, memo: memoGame, bomb: bombGame, chrono: chronoGame, balloon: balloonGame,
       gauge: gaugeGame, simon: simonGame, rhythm: rhythmGame, blind: blindCountGame, nerves: nervesGame, higher: higherGame, capital: capitalGame, film: emojiFilmGame, compare: compareGame, odd: oddGame, zoom: zoomGame, missing: missingGame, price: priceGame, year: yearGame, unique: uniqueGame, who: whoGame, mine: mineGame };
     const banner = (txt) => h('div.big-msg', { style: { textAlign: 'center' } }, txt);
 
+    /** Attend ms, ou que le joueur 1 (ou le bouton de l'écran) passe à la suite. */
+    const waitGo = (ms) => new Promise((res) => {
+      const go = onGo = (p) => { if (!p || p === boss()) { onGo = null; res(); } };
+      ctx.timeout(() => { if (onGo === go) go(null); }, ms);
+    });
+    /** Règles : elles restent affichées jusqu'à ce que le joueur 1 lance l'épreuve. */
+    async function readRules(G, head, final) {
+      const b = boss();
+      const pad = (who) => padState({ phase: 'ready', boss: who, bossName: b?.name, icon: G.icon, name: G.name, how: G.how, final });
+      const hint = h('div.fete-boss');
+      const launch = h('button.btn.btn-primary.btn-lg', { onclick: () => onGo?.(null) }, '▶ Lancer l’épreuve');
+      hint.replaceChildren(...(b && !b.local ? [avatar(b, 56), h('span', `📱 ${b.name}, lance l’épreuve quand tout le monde a lu !`)] : [h('span', 'Tout le monde a lu ? C’est parti !')]));
+      scene.replaceChildren(h('p.faint', head), final ? h('div.fete-final', '🔥 MANCHE FINALE · points doublés') : '', h('div.anim-pop', { style: { fontSize: '84px', lineHeight: 1.1 } }, G.icon), banner(G.name),
+        h('div.panel.fete-rules', h('div', G.how), G.solo ? h('ol', { style: { marginTop: '14px' } }, G.solo.rules.map((r) => h('li', r))) : ''), hint, launch);
+      sfx.go(); pad(b?.id);
+      let open = false, go;
+      // le joueur 1 est parti chercher à boire : après 40 s, n'importe quel téléphone peut lancer
+      ctx.timeout(() => { if (onGo !== go) return; open = true; hint.replaceChildren(h('span', '📱 Tout le monde peut lancer l’épreuve !')); pad('*'); }, 40000);
+      await new Promise((res) => { go = onGo = (p) => { if (p && p !== b && !open) return; onGo = null; res(); }; });
+      if (ctx.alive) sfx.ok();
+    }
+    const ranking = () => withPlaces([...players.values()].map((p) => ({ p, v: p.pts })));
+    /** Score des équipes : total des membres, ramené à la même taille si une équipe a un joueur de moins. */
+    const teamRanking = () => {
+      const g = TEAMS.map((T, k) => ({ label: T.name, color: T.c, members: [...players.values()].filter((p) => p.team === k) })).filter((T) => T.members.length);
+      const big = Math.max(...g.map((T) => T.members.length));
+      return withPlaces(g.map((T) => ({ ...T, v: Math.round((T.members.reduce((n, p) => n + p.pts, 0) * big) / T.members.length) })));
+    };
+    const byTeam = (list) => TEAMS.map((T) => list.find((g) => g.label === T.name)).filter(Boolean);
+
+    /** order : épreuves choisies à la main, ou vide pour une soirée minutée (vote ou hasard). */
     async function soiree(order) {
       phase = 'play';
-      players.forEach((p) => (p.pts = 0));
+      const teams = session.teams && players.size >= 4;
+      session.sender.clear();
+      players.forEach((p) => { p.pts = 0; p.st = newStats(); });
       order = order.filter((id) => { const E = epreuve(id); return E && (!E.min || players.size >= E.min); });
-      if (!order.length) order = ['race'];
-      for (let gi = 0; gi < order.length; gi++) {
-        const G = epreuve(order[gi]);
-        padState({ phase: 'pause', text: `${G.icon} ${G.name}` });
-        scene.replaceChildren(h('p.faint', order.length > 1 ? `Épreuve ${gi + 1} sur ${order.length}` : ''), h('div.anim-pop', { style: { fontSize: '90px' } }, G.icon), banner(G.name), h('p.muted', { style: { textAlign: 'center', maxWidth: '520px' } }, G.how));
-        sfx.go(); await ctx.wait(3200); if (!ctx.alive) return;
-        const order_ = await (G.solo ? soloGame(G.solo) : RUN[G.id]()); if (!ctx.alive) return;
+      const manual = order.length > 0, done = [], t0 = Date.now();
+      const left = () => Math.min(manual ? Infinity : session.mins * 60_000 - (Date.now() - t0), canParty() ? Infinity : trialLeft() - 45_000);
+      let final = false;
+      while (!final) {
+        letIn();
+        final = manual ? done.length === order.length - 1 || left() < LAST_MS : left() < LAST_MS;
+        const double = final && done.length > 0;
+        const id = manual ? order[done.length] : session.vote ? await voteNext(done, double) : proposals(1, done)[0];
+        if (!ctx.alive) return;
+        const G = epreuve(id);
+        const mins = Math.max(1, Math.round(left() / 60000));
+        const head = manual ? (order.length > 1 ? `Épreuve ${done.length + 1} sur ${order.length}` : '') : double ? `Épreuve ${done.length + 1}` : `Épreuve ${done.length + 1} · encore ${mins} min environ`;
+        await readRules(G, head, double); if (!ctx.alive) return;
+        const { entries, note } = await (G.solo ? soloGame(G.solo) : RUN[G.id]()); if (!ctx.alive) return;
         onTap = onPick = onNum = onScore = null;
-        order_.forEach((p, k) => (p.pts += Math.max(0, 3 - k)));
-        net.send({ type: 'result', winner: order_[0].id, name: order_[0].name });
-        if (order.length > 1) {
-          scene.replaceChildren(banner(`${order_[0].emoji} ${order_[0].name} gagne l’épreuve !`), scoreTable(), h('p.faint', '1er +3 · 2e +2 · 3e +1'));
-          sfx.win(); await ctx.wait(3400); if (!ctx.alive) return;
+        const before = ranking();
+        entries.forEach((e) => { e.gain = e.v == null ? 0 : Math.max(0, 4 - e.place) * (double ? 2 : 1); e.p.pts += e.gain; e.p.st.places.push(e.v == null ? 0 : e.place); });
+        done.push(id);
+        const after = ranking();
+        after.forEach((e) => { const r = e.p.st.ranks; if (done.length > 1) e.p.st.climb = Math.max(...r) - e.place; r.push(e.place); });
+        const won = entries.filter((e) => e.gain && e.place === 1).map((e) => e.p);
+        const rows = entries.map((e) => [e.p.id, e.v == null ? 0 : e.place, e.gain, e.p.pts, after.find((a) => a.p === e.p).place]);
+        padState({ phase: 'result', rows, tie: won.length > 1, boss: boss()?.id });
+        scene.replaceChildren(endScene({ G, entries, note, double })); scene.scrollTop = 0;
+        won.length ? (sfx.win(), confetti()) : sfx.lose();
+        await waitGo(5000 + entries.length * 450); if (!ctx.alive) return;
+        if (!final) {
+          scene.replaceChildren(...standingsScene({ before, after, news: newsOf(before, after), teams: teams ? byTeam(teamRanking()) : null, height: ctx.stage.clientHeight - (teams ? 330 : 190) }));
+          await waitGo(5200); if (!ctx.alive) return;
         }
       }
+      await finale(teams, done);
+    }
+    /** Podium, titres drôles et image souvenir. */
+    async function finale(teams, done) {
       phase = 'over'; onTap = onPick = onNum = onScore = null;
-      const final = [...players.values()].sort((a, b) => b.pts - a.pts);
-      const w = final[0];
-      const one = order.length === 1 ? epreuve(order[0]) : null;
-      net.send({ type: 'result', winner: w.id, name: w.name });
-      confetti();
-      ctx.end({ emoji: w.emoji, title: one ? `${w.name} gagne : ${one.icon} ${one.name} !` : `${w.name} est le roi de la soirée !`, display: '🏆', label: `${players.size} joueur${players.size > 1 ? 's' : ''} · aucune appli installée`, win: true, multi: true, extra: one ? null : scoreTable() });
+      const solo = ranking().map((e) => ({ ...e, members: [e.p] }));
+      const groups = teams ? teamRanking() : solo;
+      const top = groups.filter((g) => g.place === 1), winners = top.flatMap((g) => g.members);
+      const [phrase, who] = teams ? (top.length > 1 ? ['Égalité parfaite entre les deux équipes !', ''] : ['{0} gagne la soirée !', top[0].label]) : winners.length > 1 ? ['Ex æquo ! {0} gagnent la soirée !', names(winners)] : ['{0} gagne la soirée !', winners[0].name];
+      const headline = say(phrase, tr(who));
+      const titles = awards([...players.values()], winners);
+      padState({ phase: 'pause', text: '🏆 Le podium ! Regarde l’écran' });
+      const { box, reveal } = podium(groups, (ms) => ctx.wait(ms));
+      const head = banner('🏆 Et le podium est…');
+      scene.replaceChildren(head, box); scene.scrollTop = 0;
+      await ctx.wait(900); await reveal(); if (!ctx.alive) return;
+      head.textContent = headline;
+      const list = h('div.fete-awards'); const bar = h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center' } });
+      scene.append(bar, list);
+      let url = null;
+      const pic = souvenir({ groups, titles, headline }).then((c) => {
+        url = shrink(c, 1080, 0.86);
+        // version plus légère envoyée aux téléphones, pour l'enregistrer ou la partager
+        if ([...players.values()].some((p) => !p.local)) session.sender.send('souvenir-' + Date.now(), shrink(c, 760, 0.72));
+      }).catch((e) => console.error(e));
+      const rows = solo.map((e) => [e.p.id, e.place, titles.get(e.p).icon, titles.get(e.p).title, e.v]);
+      padState({ phase: 'end', rows, phrase, who, won: winners.map((p) => p.id) });
+      for (const [p, a] of titles) { list.append(h('div.fete-award', avatar(p, 50), h('div', h('b', a.title), h('small', { translate: 'no', style: { color: p.color, fontWeight: 800 } }, p.name), h('small', ' · '), h('small', a.desc)), h('span.ic', a.icon))); sfx.pop(); await ctx.wait(700); if (!ctx.alive) return; }
+      await pic; if (!ctx.alive) return;
+      const finish = () => ctx.end({ emoji: teams && top.length === 1 ? (top[0].label === TEAMS[0].name ? '🔴' : '🔵') : winners[0].emoji, title: headline, display: '🏆', label: `${players.size} joueur${players.size > 1 ? 's' : ''} · ${done.length} épreuve${done.length > 1 ? 's' : ''}`, win: true, multi: true, extra: url ? souvenirCard(url) : null });
+      bar.append(h('button.btn.btn-primary.btn-lg', { onclick: finish }, '📸 Image souvenir et suite'));
     }
-    function scoreTable() {
-      return h('div', { style: { display: 'grid', gap: '6px', width: '100%', maxWidth: '520px' } }, [...players.values()].sort((a, b) => b.pts - a.pts).map((p, i) => h('div', { style: { display: 'flex', justifyContent: 'space-between', padding: '10px 14px', borderRadius: '14px', background: i === 0 ? 'rgba(255,210,63,.14)' : 'rgba(255,255,255,.05)' } }, h('span', `${['🥇', '🥈', '🥉'][i] || i + 1 + '.'} ${p.emoji} ${p.name}`), h('b', `${p.pts} pts`))));
-    }
-    /** Classe les joueurs par score décroissant. */
-    const byScore = (score) => [...players.values()].sort((a, b) => (score.get(b) || 0) - (score.get(a) || 0));
-    const rows = (list, val) => h('div', { style: { display: 'grid', gap: '6px', width: '100%', maxWidth: '520px' } }, list.map((p) => h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '10px', padding: '8px 12px', borderRadius: '12px', background: 'rgba(255,255,255,.05)' } }, h('span', `${p.emoji} ${p.name}`), h('b', val(p)))));
+    /** Résultat d'une épreuve. val(p) : plus grand = mieux, égal = ex æquo, null = aucun point ; detail(p) : texte affiché. */
+    const fin = (val, detail, note = '') => ({ entries: withPlaces([...players.values()].map((p) => ({ p, v: val(p) ?? null, detail: detail(p) }))), note });
+    /** Résultat d'un total de points : zéro ou moins ne rapporte rien. */
+    const finScore = (score, detail = (p, n) => ptsTxt(n), note) => fin((p) => ((score.get(p) || 0) > 0 ? score.get(p) : null), (p) => detail(p, score.get(p) || 0), note);
+    /** Bonne réponse, pour les titres de fin de soirée (t : temps de réponse en ms). */
+    const nailed = (p, t) => { p.st.right++; p.st.time += t; };
+    /** Joueurs qui ont trouvé, du plus rapide au plus lent, avec leurs points. */
+    const found = (list, gain) => (list.length ? chips(list.map(([p, a], i) => chip(p, `${i === 0 && list.length > 1 ? '⚡ ' : ''}${gain ? gain(p, a, i) : ''}`))) : h('p', 'Personne n’a trouvé 😅'));
+    /** Temps de réponse : un peu plus long en famille. */
+    const paced = (ms) => (session.mood === 'family' ? Math.round(ms * 1.35) : ms);
+    const rows = (list, val) => h('div', { style: { display: 'grid', gap: '6px', width: '100%', maxWidth: '520px' } }, list.map((p) => h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '10px', padding: '8px 12px', borderRadius: '12px', background: 'rgba(255,255,255,.05)' } }, h('span', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, avatar(p, 32), h('span', p.name)), h('b', val(p)))));
     const timerBar = (ms) => { const bar = h('div', { style: { height: '100%', width: '100%', background: 'linear-gradient(90deg,#7c5cff,#00d1b2)', borderRadius: '8px' } }); bar.animate([{ width: '100%' }, { width: '0%' }], { duration: ms, easing: 'linear', fill: 'forwards' }); return h('div', { style: { width: 'min(90vw,640px)', height: '10px', borderRadius: '8px', background: 'rgba(255,255,255,.08)', overflow: 'hidden' } }, bar); };
-    const answered = (got) => h('p.faint', { style: { textAlign: 'center' } }, `Réponses : ${got.size}/${players.size}`);
+    const answered = (got) => h('p.faint', { style: { textAlign: 'center' } }, `Réponses : ${got.size}/${present()}`);
 
     /**
      * Pose une question à choix. Résout avec Map joueur -> {k, t} (k : réponse, ou tableau si count > 1 ; t : ms).
      * draw(info) affiche la scène ; info est mis à jour à chaque réponse.
      */
-    function ask({ label, choices, ms, count = 1, draw }) {
+    function ask({ label, choices, ms, count = 1, cols = 2, fixed = false, draw }) {
+      if (!fixed) ms = paced(ms);
       return new Promise((res) => {
         const got = new Map(), seqs = new Map(), t0 = performance.now();
         const info = answered(got);
         draw(info, timerBar(ms), localChoices(choices.map((c, i) => ({ ...c, s: c.s || c.t, k: c.k ?? i }))));
-        padState({ phase: 'choose', label, count, choices: choices.map((c, i) => ({ k: c.k ?? i, t: c.t, c: c.c, s: c.s })) });
+        padState({ phase: 'choose', label, count, cols, choices: choices.map((c, i) => ({ k: c.k ?? i, t: c.t, c: c.c, s: c.s })) });
         let over = false;
         const finish = () => { if (over) return; over = true; onPick = null; res(got); };
         onPick = (p, k) => {
           if (got.has(p)) return;
           if (count > 1) { const s = seqs.get(p) || []; s.push(k); seqs.set(p, s); if (s.length < count) return; k = s; }
           got.set(p, { k, t: performance.now() - t0 }); sfx.tick();
-          info.textContent = `Réponses : ${got.size}/${players.size}`;
-          if (got.size >= players.size) ctx.timeout(finish, 400);
+          info.textContent = `Réponses : ${got.size}/${present()}`;
+          if (got.size >= present()) ctx.timeout(finish, 400);
         };
         ctx.timeout(finish, ms);
       });
     }
     function askNumber({ label, ms, draw }) {
+      ms = paced(ms);
       return new Promise((res) => {
         const got = new Map();
         const info = answered(got);
@@ -280,34 +440,36 @@ export default {
         padState({ phase: 'number', label });
         let over = false;
         const finish = () => { if (over) return; over = true; onNum = null; res(got); };
-        onNum = (p, v) => { if (got.has(p)) return; got.set(p, v); sfx.tick(); info.textContent = `Réponses : ${got.size}/${players.size}`; if (got.size >= players.size) ctx.timeout(finish, 400); };
+        onNum = (p, v) => { if (got.has(p)) return; got.set(p, v); sfx.tick(); info.textContent = `Réponses : ${got.size}/${present()}`; if (got.size >= present()) ctx.timeout(finish, 400); };
         ctx.timeout(finish, ms);
       });
     }
     const pause = (text) => padState({ phase: 'pause', text });
     /** Points pour une bonne réponse : 500 + bonus de vitesse jusqu'à 500. */
-    const speedPts = (t, ms) => 500 + Math.round(500 * Math.max(0, 1 - t / ms));
+    const speedPts = (t, ms) => 500 + Math.round(500 * Math.max(0, 1 - t / paced(ms)));
     const qText = (txt, size = 34) => h('div', { style: { fontSize: `clamp(22px,4.5vw,${size}px)`, fontWeight: 800, textAlign: 'center', maxWidth: '900px', lineHeight: 1.2 } }, txt);
-    const tilesGrid = (choices, good = null) => h('div', { style: { display: 'grid', gridTemplateColumns: choices.length > 2 ? 'repeat(auto-fit,minmax(min(100%,260px),1fr))' : '1fr 1fr', gap: '10px', width: '100%', maxWidth: '900px' } },
-      choices.map((c, i) => h('div', { style: { background: c.c, color: '#fff', padding: '16px 18px', borderRadius: '18px', fontSize: '22px', fontWeight: 800, display: 'flex', gap: '12px', alignItems: 'center', opacity: good == null || good === i ? 1 : 0.25, outline: good === i ? '4px solid #fff' : 'none' } }, h('span', { style: { fontSize: '26px' } }, c.s || ''), c.t)));
+    /** Réponses en 2 colonnes, dans le même ordre et les mêmes couleurs que sur les téléphones. by[i] : joueurs qui ont choisi i. */
+    const tilesGrid = (choices, good = null, by = null) => h('div.fete-tiles', { class: choices.length > 4 ? 'many' : '' },
+      choices.map((c, i) => h('div.fete-tile', { class: good == null ? '' : good === i ? 'good' : 'off', style: { background: c.c } }, c.s && c.s !== c.t ? h('span.s', c.s) : '', h('span', c.t),
+        by?.[i]?.length ? h('span', { style: { display: 'flex', gap: '4px', flexWrap: 'wrap', justifyContent: 'center' } }, by[i].map((p) => avatar(p, 34))) : '')));
+    /** Qui a choisi quoi, pour l'affichage de la réponse. */
+    const byChoice = (got, n) => Array.from({ length: n }, (_, i) => [...got].filter(([, a]) => a.k === i).map(([p]) => p));
     /** Épreuve générique de questions à choix (quiz, vrai/fake, calcul). */
     async function quizRounds({ title, items, ms, reveal = 2600 }) {
-      const score = new Map();
+      const score = new Map(), hits = new Map();
       for (let r = 0; r < items.length; r++) {
         const it = items[r];
         const got = await ask({ label: `${title} ${r + 1}/${items.length}`, choices: it.choices, ms, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `${title} · ${r + 1} sur ${items.length}`), qText(it.q, it.big || 34), tilesGrid(it.choices), bar, info, loc) });
         if (!ctx.alive) return [];
-        const right = [...got].filter(([, a]) => a.k === it.good);
-        right.forEach(([p, a]) => score.set(p, (score.get(p) || 0) + speedPts(a.t, ms)));
+        const right = [...got].filter(([, a]) => a.k === it.good).sort((a, b) => a[1].t - b[1].t);
+        right.forEach(([p, a]) => { score.set(p, (score.get(p) || 0) + speedPts(a.t, ms)); hits.set(p, (hits.get(p) || 0) + 1); nailed(p, a.t); });
         pause('Regarde l’écran');
         right.length ? sfx.ok() : sfx.bad();
-        scene.replaceChildren(qText(it.q, 26), tilesGrid(it.choices, it.good), it.why ? h('p.muted', { style: { textAlign: 'center', maxWidth: '640px' } }, it.why) : '',
-          h('p', { style: { textAlign: 'center' } }, right.length ? `✅ ${right.map(([p]) => p.emoji + ' ' + p.name).join(', ')}` : 'Personne n’a trouvé 😅'));
+        scene.replaceChildren(qText(it.q, 26), tilesGrid(it.choices, it.good, byChoice(got, it.choices.length)), it.why ? h('p.muted', { style: { textAlign: 'center', maxWidth: '640px' } }, it.why) : '',
+          found(right, (p, a) => `+${speedPts(a.t, ms)}`));
         await ctx.wait(it.why ? reveal + 1200 : reveal); if (!ctx.alive) return [];
       }
-      const rank = byScore(score);
-      scene.replaceChildren(banner(title), rows(rank, (p) => `${score.get(p) || 0} pts`)); await ctx.wait(2600);
-      return rank;
+      return finScore(score, (p, n) => `${hits.get(p) || 0}/${items.length} justes · ${ptsTxt(n)}`);
     }
 
     // 🧠 Quiz express
@@ -348,21 +510,19 @@ export default {
         const got = await ask({ label: '🎨 Couleur de l’ENCRE ?', choices, ms, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🎨 Manche ${r + 1} sur ${ROUNDS} · touchez la couleur de l’ENCRE`), h('div.anim-pop', { style: { fontSize: 'clamp(54px,12vw,120px)', fontWeight: 900, color: ink[1], letterSpacing: '.04em' } }, word[0]), tilesGrid(choices.map((c) => ({ ...c, t: c.t }))), bar, info, loc) });
         if (!ctx.alive) return [];
         const right = [...got].filter(([, a]) => a.k === good).sort((x, y) => x[1].t - y[1].t);
-        right.forEach(([p], i) => score.set(p, (score.get(p) || 0) + (i === 0 ? 3 : 2)));
+        right.forEach(([p, a], i) => { score.set(p, (score.get(p) || 0) + (i === 0 ? 3 : 2)); nailed(p, a.t); });
         [...got].filter(([, a]) => a.k !== good).forEach(([p]) => score.set(p, (score.get(p) || 0) - 1));
         pause('Regarde l’écran');
-        scene.replaceChildren(h('div', { style: { fontSize: '64px', fontWeight: 900, color: ink[1] } }, word[0]), h('p', { style: { textAlign: 'center' } }, `C’était ${ink[0]} ! ${right.length ? `⚡ ${right[0][0].emoji} ${right[0][0].name} le plus rapide` : 'Personne 😅'}`));
+        scene.replaceChildren(h('div', { style: { fontSize: '64px', fontWeight: 900, color: ink[1] } }, word[0]), banner(`C’était ${ink[0]} !`), found(right, (p, a, i) => (i === 0 ? '+3' : '+2')));
         right.length ? sfx.ok() : sfx.bad();
-        await ctx.wait(1500); if (!ctx.alive) return [];
+        await ctx.wait(1900); if (!ctx.alive) return [];
       }
-      const rank = byScore(score);
-      scene.replaceChildren(banner('🎨 Couleur piège'), rows(rank, (p) => `${score.get(p) || 0} pts`)); await ctx.wait(2600);
-      return rank;
+      return finScore(score);
     }
     // 🗳️ Majorité : on marque en votant comme le plus grand nombre
     async function pollGame() {
       const score = new Map(), ms = 12000;
-      const qs = pickFresh(null, { shuffle }, 'fete:sondage', POLLS, 4);
+      const qs = session.mood === 'friends' ? shuffle([...pickFresh(null, { shuffle }, 'fete:sondage-amis', POLLS_FRIENDS, 2), ...pickFresh(null, { shuffle }, 'fete:sondage', POLLS, 2)]) : pickFresh(null, { shuffle }, 'fete:sondage', POLLS, 4);
       for (let r = 0; r < qs.length; r++) {
         const [q, opts] = qs[r];
         const choices = opts.map((t, i) => ({ t, ...TILES[i] }));
@@ -374,13 +534,11 @@ export default {
         got.forEach((a, p) => { if (winners.includes(a.k)) score.set(p, (score.get(p) || 0) + 1); });
         pause('Regarde l’écran'); sfx.ok();
         scene.replaceChildren(qText(q, 30), h('div', { style: { display: 'grid', gap: '8px', width: '100%', maxWidth: '640px' } }, choices.map((c, i) => h('div', { style: { display: 'grid', gridTemplateColumns: '1fr auto', gap: '10px', alignItems: 'center', padding: '10px 14px', borderRadius: '14px', background: winners.includes(i) ? c.c : 'rgba(255,255,255,.06)', color: '#fff', fontWeight: 700 } },
-          h('span', c.t), h('span', [...got].filter(([, a]) => a.k === i).map(([p]) => p.emoji).join(' ') || '—')))),
+          h('span', c.t), h('span', { style: { display: 'flex', gap: '4px', flexWrap: 'wrap' } }, byChoice(got, choices.length)[i].map((p) => avatar(p, 32)))))),
         h('p.muted', winners.length ? 'La majorité marque 1 point.' : 'Personne n’a voté !'));
         await ctx.wait(3200); if (!ctx.alive) return [];
       }
-      const rank = byScore(score);
-      scene.replaceChildren(banner('🗳️ Majorité'), rows(rank, (p) => `${score.get(p) || 0} / ${qs.length}`)); await ctx.wait(2600);
-      return rank;
+      return finScore(score, (p, n) => `${n} fois avec la majorité`);
     }
     // 🔢 Combien ? : estimation d'un nombre d'objets vus 4 secondes
     async function guessGame() {
@@ -404,9 +562,7 @@ export default {
         scene.replaceChildren(banner(`Il y en avait ${n} ${em}`), rows(ranked.map(([p]) => p), (p) => `${got.get(p)} ${got.get(p) === n ? '🎯' : `(${got.get(p) > n ? '+' : ''}${got.get(p) - n})`}`), h('p.faint', 'Le plus proche +3, puis +2, +1 · pile juste +2 bonus'));
         await ctx.wait(3800); if (!ctx.alive) return [];
       }
-      const rank = byScore(score);
-      scene.replaceChildren(banner('🔢 Combien ?'), rows(rank, (p) => `${score.get(p) || 0} pts`)); await ctx.wait(2600);
-      return rank;
+      return finScore(score);
     }
     // 🧩 Mémoire flash : refaire une suite de couleurs
     async function memoGame() {
@@ -423,18 +579,16 @@ export default {
           big.textContent = ''; big.style.background = 'rgba(255,255,255,.06)'; await ctx.wait(220);
         }
         const ms = 6000 + len * 1500;
-        const got = await ask({ label: `🧩 Refais la suite (${len})`, choices: MEMO.map((m) => ({ t: m.t, c: m.c, s: m.t })), ms, count: len, draw: (info, bar, loc) => scene.replaceChildren(banner(`À vous ! Refaites les ${len} couleurs`), h('div', { style: { fontSize: '80px' } }, '🤔'), bar, info, loc) });
+        const got = await ask({ label: `🧩 Refais la suite (${len})`, choices: MEMO.map((m) => ({ t: m.t, c: m.c, s: m.t })), ms, count: len, draw: (info, bar, loc) => scene.replaceChildren(banner(`À vous ! Refaites les ${len} couleurs`), tilesGrid(MEMO.map((m) => ({ t: '', s: m.t, c: m.c }))), bar, info, loc) });
         if (!ctx.alive) return [];
         const ok = [...got].filter(([, a]) => a.k.every((k, i) => k === seq[i])).sort((x, y) => x[1].t - y[1].t);
-        ok.forEach(([p], i) => score.set(p, (score.get(p) || 0) + len + (i === 0 ? 2 : 0)));
+        ok.forEach(([p], i) => { score.set(p, (score.get(p) || 0) + len + (i === 0 ? 2 : 0)); });
         pause('Regarde l’écran'); ok.length ? sfx.ok() : sfx.bad();
         scene.replaceChildren(banner('La bonne suite'), h('div', { style: { fontSize: '54px', letterSpacing: '.1em' } }, seq.map((k) => MEMO[k].t).join('')),
-          h('p', { style: { textAlign: 'center' } }, ok.length ? `✅ ${ok.map(([p]) => p.emoji + ' ' + p.name).join(', ')}` : 'Personne n’a réussi 😅'));
+          ok.length ? found(ok, (p, a, i) => `+${len + (i === 0 ? 2 : 0)}`) : h('p', 'Personne n’a réussi 😅'));
         await ctx.wait(3000); if (!ctx.alive) return [];
       }
-      const rank = byScore(score);
-      scene.replaceChildren(banner('🧩 Mémoire flash'), rows(rank, (p) => `${score.get(p) || 0} pts`)); await ctx.wait(2600);
-      return rank;
+      return finScore(score);
     }
     // 💣 Patate chaude : la bombe explose dans les mains de quelqu'un, il est éliminé
     async function bombGame() {
@@ -460,10 +614,10 @@ export default {
         onTap = null; if (!ctx.alive) return [];
         out.push(holder); alive = alive.filter((q) => q !== holder);
         sfx.bad(); vibrate(200); pause(`💥 ${holder.name} a explosé !`);
-        face.textContent = '💥'; who.textContent = `${holder.emoji} ${holder.name} a explosé !`;
+        holder.st.outs++; face.textContent = '💥'; who.textContent = `${holder.emoji} ${holder.name} a explosé !`;
         await ctx.wait(2400); if (!ctx.alive) return [];
       }
-      return [...alive, ...out.reverse()];
+      return fin((p) => (alive.includes(p) ? 100 : out.indexOf(p) + 1), (p) => (alive.includes(p) ? '🛡️ survivant' : `💥 explosion n° ${out.indexOf(p) + 1}`));
     }
     // ⏱️ 10 secondes pile
     async function chronoGame() {
@@ -480,16 +634,12 @@ export default {
       const tick = () => { const t = performance.now() - t0; clock.textContent = t < 3000 ? (t / 1000).toFixed(2).replace('.', ',') : '?,??'; raf = requestAnimationFrame(tick); };
       tick(); ctx.onCleanup(() => cancelAnimationFrame(raf));
       await new Promise((res) => {
-        onTap = (p) => { if (stops.has(p)) return; stops.set(p, performance.now() - t0); sfx.tick(); info.textContent = `${stops.size}/${players.size} ont tapé`; if (stops.size >= players.size) ctx.timeout(res, 500); };
+        onTap = (p) => { if (stops.has(p)) return; stops.set(p, performance.now() - t0); sfx.tick(); info.textContent = `${stops.size}/${present()} ont tapé`; if (stops.size >= present()) ctx.timeout(res, 500); };
         ctx.timeout(res, 18000);
       });
       cancelAnimationFrame(raf); onTap = null; if (!ctx.alive) return [];
       const err = (p) => (stops.has(p) ? Math.abs(stops.get(p) - TARGET) : Infinity);
-      const rank = [...players.values()].sort((a, b) => err(a) - err(b));
-      pause('Regarde l’écran'); sfx.win();
-      clock.textContent = '10,00';
-      scene.replaceChildren(banner('⏱️ Résultats'), rows(rank, (p) => (stops.has(p) ? `${(stops.get(p) / 1000).toFixed(2).replace('.', ',')} s ${err(p) < 100 ? '🎯' : ''}` : 'pas tapé'))); await ctx.wait(3800);
-      return rank;
+      return fin((p) => (stops.has(p) ? -Math.round(err(p) / 10) : null), (p) => (stops.has(p) ? `${(stops.get(p) / 1000).toFixed(2).replace('.', ',')} s ${err(p) < 100 ? '🎯' : ''}` : 'pas tapé'), 'Il fallait taper à 10,00 s');
     }
     // 📱 Jeu solo du catalogue : chaque téléphone joue la même partie (même graine), le meilleur score gagne
     async function soloGame(g) {
@@ -499,7 +649,7 @@ export default {
       const limit = Math.min(8 * 60000, durMs(g) * 2 + 60000);
       const list = h('div', { style: { display: 'grid', gap: '6px', width: '100%', maxWidth: '520px' } });
       const status = (p) => { const r = res.get(p); return r ? (r.quit || r.score == null ? '🏳️ abandon' : `✅ ${r.display}`) : p.local ? 'sur cet écran : ne joue pas' : '🎮 en jeu…'; };
-      const paint = () => list.replaceChildren(...[...players.values()].map((p) => h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '10px', padding: '8px 12px', borderRadius: '12px', background: 'rgba(255,255,255,.05)' } }, h('span', `${p.emoji} ${p.name}`), h('b', status(p)))));
+      const paint = () => list.replaceChildren(...[...players.values()].map((p) => h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '10px', padding: '8px 12px', borderRadius: '12px', background: 'rgba(255,255,255,.05)' } }, h('span', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, avatar(p, 32), h('span', p.name)), h('b', status(p)))));
       let finish = () => {};
       paint();
       scene.replaceChildren(h('div.anim-pop', { style: { fontSize: '70px' } }, g.emoji), banner(g.title),
@@ -513,17 +663,13 @@ export default {
           if (m.round !== round || res.has(p)) return;
           const score = m.quit || m.score == null || !Number.isFinite(Number(m.score)) ? null : Number(m.score);
           res.set(p, { score, display: String(m.display ?? score), lower: !!m.lower, quit: !!m.quit }); sfx.pop(); paint();
-          if (remote.every((q) => res.has(q))) ctx.timeout(finish, 1200);
+          if (remote.every((q) => q.gone || res.has(q))) ctx.timeout(finish, 1200);
         };
         ctx.timeout(finish, remote.length ? limit : 2500);
       });
       if (!ctx.alive) return [];
       const lower = [...res.values()].some((r) => r.lower) || !!g.lowerIsBetter;
-      const done = [...players.values()].filter((p) => res.get(p)?.score != null).sort((a, b) => (lower ? 1 : -1) * (res.get(a).score - res.get(b).score));
-      const rank = [...done, ...[...players.values()].filter((p) => !done.includes(p))];
-      pause('Regarde l’écran'); sfx.win();
-      scene.replaceChildren(banner(`${g.emoji} ${g.title}`), rows(rank, status)); await ctx.wait(4200);
-      return rank;
+      return fin((p) => { const v = res.get(p)?.score; return v == null ? null : lower ? -v : v; }, status);
     }
     // 🎈 Ballon gourmand : gonfler sans dépasser son point d'éclatement secret
     async function balloonGame() {
@@ -538,12 +684,9 @@ export default {
       await ctx.countdown(); if (!ctx.alive) return [];
       padState({ phase: 'play', label: '🎈 Tape pour gonfler… arrête-toi à temps !' });
       const t0 = performance.now();
-      onTap = (p) => { const s = st.get(p); if (s.pop) return; s.n++; s.at = performance.now() - t0; if (s.n > s.limit) { s.pop = true; sfx.bad(); } else sfx.tick(); paint(); };
+      onTap = (p) => { const s = st.get(p); if (s.pop) return; s.n++; s.at = performance.now() - t0; if (s.n > s.limit) { s.pop = true; p.st.outs++; sfx.bad(); } else sfx.tick(); paint(); };
       await ctx.wait(ms); onTap = null; if (!ctx.alive) return [];
-      const rank = [...st].sort((a, b) => (a[1].pop - b[1].pop) || (b[1].n - a[1].n) || (a[1].at - b[1].at)).map(([p]) => p);
-      pause('Regarde l’écran'); sfx.win();
-      scene.replaceChildren(banner('🎈 Résultats'), rows(rank, (p) => { const s = st.get(p); return s.pop ? `💥 éclaté à ${s.n} (limite ${s.limit})` : `${s.n} (limite ${s.limit})`; })); await ctx.wait(4200);
-      return rank;
+      return fin((p) => (st.get(p).pop ? null : st.get(p).n), (p) => { const s = st.get(p); return s.pop ? `💥 éclaté à ${s.n} (limite ${s.limit})` : `${s.n} (limite ${s.limit})`; });
     }
 
     // 🚀 Course : premier à GOAL taps
@@ -558,13 +701,13 @@ export default {
       net.send({ type: 'state', phase: 'play', label: '🚀 TAPE !' });
       return new Promise((res) => {
         onTap = (p) => { if (finished.includes(p)) return; p.pos = Math.min(GOAL, p.pos + 1); sfx.tick(); paintRace(); if (p.pos >= GOAL) { finished.push(p); if (finished.length === 1) { sfx.win(); ctx.timeout(done, 1500); } } };
-        const done = () => { onTap = null; const rest = [...players.values()].filter((p) => !finished.includes(p)).sort((a, b) => b.pos - a.pos); res([...finished, ...rest]); };
+        const done = () => { onTap = null; res(fin((p) => (finished.includes(p) ? 1000 - finished.indexOf(p) : p.pos || null), (p) => (finished.includes(p) ? '🏁 arrivé' : `${p.pos} / ${GOAL}`))); };
       });
     }
     function paintRace() {
       if (!raceEl) return;
-      raceEl.replaceChildren(...[...players.values()].map((p) => h('div', { style: { display: 'grid', gridTemplateColumns: '110px 1fr', gap: '10px', alignItems: 'center' } },
-        h('b', { style: { color: p.color, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, `${p.emoji} ${p.name}`),
+      raceEl.replaceChildren(...[...players.values()].map((p) => h('div', { style: { display: 'grid', gridTemplateColumns: 'clamp(110px,18vw,190px) 1fr', gap: '10px', alignItems: 'center' } },
+        h('b', { style: { color: p.color, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '8px' } }, avatar(p, 38), h('span', p.name)),
         h('div', { style: { position: 'relative', height: '54px', borderRadius: '16px', background: 'rgba(255,255,255,.06)', overflow: 'hidden' } },
           h('div', { style: { position: 'absolute', inset: '0 auto 0 0', width: `${(p.pos / GOAL) * 100}%`, background: `linear-gradient(90deg,transparent,${p.color}66)`, transition: 'width .08s' } }),
           h('span', { style: { position: 'absolute', top: '50%', left: `calc(${(p.pos / GOAL) * 100}% - ${(p.pos / GOAL) * 40}px)`, transform: 'translateY(-50%) rotate(45deg)', fontSize: '34px', transition: 'left .08s' } }, '🚀'),
@@ -573,7 +716,7 @@ export default {
 
     // ⚡ Réflexe : 3 manches, le premier à taper après le vert gagne la manche
     async function reflexGame() {
-      const wins = new Map([...players.values()].map((p) => [p, 0]));
+      const wins = new Map([...players.values()].map((p) => [p, 0])), bestMs = new Map(); let greenAt = 0;
       for (let r = 0; r < 3; r++) {
         const burnt = new Set(); let green = false, winner = null;
         const pad = h('div', { style: { width: 'min(90vw,640px)', height: 'min(46vh,360px)', borderRadius: '28px', background: '#ff3d5a', display: 'grid', placeItems: 'center', fontSize: '40px', fontWeight: 900, transition: 'background .05s' } }, 'Attendez…');
@@ -583,14 +726,14 @@ export default {
         await new Promise((res) => {
           onTap = (p) => {
             if (winner || burnt.has(p)) return;
-            if (!green) { burnt.add(p); info.textContent = `${p.emoji} ${p.name} est grillé·e !`; sfx.bad(); if (burnt.size >= players.size) { winner = { none: true }; ctx.timeout(res, 1200); } return; }
-            winner = p; wins.set(p, wins.get(p) + 1); pad.textContent = `${p.emoji} ${p.name} !`; pad.style.background = p.color; sfx.ok(); ctx.timeout(res, 1500);
+            if (!green) { burnt.add(p); info.textContent = `${p.emoji} ${p.name} est grillé·e !`; sfx.bad(); if (burnt.size >= present()) { winner = { none: true }; ctx.timeout(res, 1200); } return; }
+            winner = p; wins.set(p, wins.get(p) + 1); bestMs.set(p, Math.min(bestMs.get(p) ?? 1e9, Math.round(performance.now() - greenAt))); pad.textContent = `${p.emoji} ${p.name} !`; pad.style.background = p.color; sfx.ok(); ctx.timeout(res, 1500);
           };
-          ctx.timeout(() => { if (winner) return; green = true; pad.style.background = '#2ecc71'; pad.textContent = 'MAINTENANT !'; sfx.go(); net.send({ type: 'state', phase: 'play', label: '⚡ TAPE !' }); }, 1800 + Math.random() * 3200);
+          ctx.timeout(() => { if (winner) return; green = true; greenAt = performance.now(); pad.style.background = '#2ecc71'; pad.textContent = 'MAINTENANT !'; sfx.go(); net.send({ type: 'state', phase: 'play', label: '⚡ TAPE !' }); }, 1800 + Math.random() * 3200);
         });
         onTap = null; if (!ctx.alive) return [];
       }
-      return [...players.values()].sort((a, b) => wins.get(b) - wins.get(a));
+      return finScore(wins, (p, n) => (n ? `${n} manche${n > 1 ? 's' : ''} · ${bestMs.get(p)} ms` : '0 manche'));
     }
 
     // 🐑 Compte les moutons : un tap par mouton, les chèvres sont des pièges
@@ -611,10 +754,7 @@ export default {
         await ctx.wait(300 + Math.random() * 650); if (!ctx.alive) return [];
       }
       await ctx.wait(2200); onTap = null; if (!ctx.alive) return [];
-      const order_ = [...players.values()].sort((a, b) => Math.abs(taps.get(a) - sheep) - Math.abs(taps.get(b) - sheep));
-      scene.replaceChildren(banner(`Il y avait ${sheep} moutons 🐑`), h('div', { style: { display: 'grid', gap: '6px', width: '100%', maxWidth: '460px' } }, order_.map((p) => h('div', { style: { display: 'flex', justifyContent: 'space-between', padding: '8px 12px', borderRadius: '12px', background: 'rgba(255,255,255,.05)' } }, h('span', `${p.emoji} ${p.name}`), h('b', `${taps.get(p)} ${taps.get(p) === sheep ? '🎯' : ''}`)))));
-      await ctx.wait(3200);
-      return order_;
+      return fin((p) => (taps.get(p) ? -Math.abs(taps.get(p) - sheep) : null), (p) => `${taps.get(p)} ${taps.get(p) === sheep ? '🎯' : ''}`, `Il y avait ${sheep} moutons 🐑`);
     }
     // ——— Épreuves 14 à 30 ———
     /** Course de survie au gros bouton : renvoie le classement (derniers éliminés en premier). */
@@ -633,7 +773,7 @@ export default {
         const tick = () => { x = 0.5 - 0.5 * Math.cos(((performance.now() - t0) / 1000) * speed * Math.PI); cursor.style.left = `${x * 100}%`; raf = requestAnimationFrame(tick); };
         tick(); ctx.onCleanup(() => cancelAnimationFrame(raf));
         await new Promise((res) => {
-          onTap = (p) => { if (hits.has(p)) return; hits.set(p, x); sfx.tick(); marks.append(h('span', { style: { position: 'absolute', left: `${x * 100}%`, top: '-34px', transform: 'translateX(-50%)', fontSize: '24px' } }, p.emoji)); if (hits.size >= players.size) ctx.timeout(res, 500); };
+          onTap = (p) => { if (hits.has(p)) return; hits.set(p, x); sfx.tick(); marks.append(h('span', { style: { position: 'absolute', left: `${x * 100}%`, top: '-34px', transform: 'translateX(-50%)', fontSize: '24px' } }, p.emoji)); if (hits.size >= present()) ctx.timeout(res, 500); };
           ctx.timeout(res, 6000);
         });
         cancelAnimationFrame(raf); onTap = null; if (!ctx.alive) return [];
@@ -641,13 +781,11 @@ export default {
         pause('Regarde l’écran'); sfx.ok();
         await ctx.wait(1400); if (!ctx.alive) return [];
       }
-      const rank = byScore(score);
-      scene.replaceChildren(banner('🎯 Stop la jauge'), rows(rank, (p) => `${score.get(p) || 0} pts`)); await ctx.wait(2600);
-      return rank;
+      return finScore(score);
     }
     // 🙅 Ne tape PAS !
     async function simonGame() {
-      let alive = [...players.values()]; const out = [];
+      let alive = [...players.values()]; const out = new Map(); // joueur -> manche de son élimination
       const sign = h('div', { style: { width: 'min(90vw,640px)', height: 'min(40vh,300px)', borderRadius: '28px', display: 'grid', placeItems: 'center', fontSize: 'clamp(36px,8vw,70px)', fontWeight: 900, background: 'rgba(255,255,255,.06)' } }, 'Prêts ?');
       const info = h('p.muted', '');
       scene.replaceChildren(banner('🙅 Ne tape PAS !'), sign, info, localPads());
@@ -661,15 +799,12 @@ export default {
         onTap = (p) => { if (!alive.includes(p) || tapped.has(p)) return; tapped.add(p); };
         await ctx.wait(win); onTap = null; if (!ctx.alive) return [];
         const bad = alive.filter((p) => (go ? !tapped.has(p) : tapped.has(p)));
-        if (bad.length && bad.length < alive.length) { alive = alive.filter((p) => !bad.includes(p)); out.unshift(...bad); sfx.bad(); info.textContent = `Éliminé${bad.length > 1 ? 's' : ''} : ${bad.map((p) => p.emoji + ' ' + p.name).join(', ')}`; }
+        if (bad.length && bad.length < alive.length) { alive = alive.filter((p) => !bad.includes(p)); bad.forEach((p) => { p.st.outs++; out.set(p, r + 1); }); sfx.bad(); info.textContent = `Éliminé${bad.length > 1 ? 's' : ''} : ${bad.map((p) => p.emoji + ' ' + p.name).join(', ')}`; }
         else if (bad.length) info.textContent = 'Tout le monde s’est trompé… on continue !';
         sign.textContent = ''; sign.style.background = 'rgba(255,255,255,.06)';
         await ctx.wait(500 + Math.random() * 900); if (!ctx.alive) return [];
       }
-      pause('Regarde l’écran');
-      const rank = [...alive, ...out];
-      scene.replaceChildren(banner(alive.length === 1 ? `${alive[0].emoji} ${alive[0].name} ne s’est jamais trompé !` : '🙅 Plusieurs survivants !'), rows(rank, (p) => (alive.includes(p) ? '✅ survivant' : '❌ éliminé'))); await ctx.wait(3200);
-      return rank;
+      return fin((p) => out.get(p) ?? 100, (p) => (out.has(p) ? `❌ manche ${out.get(p)}` : '✅ sans faute'));
     }
     // 🥁 Dans le rythme : 8 temps montrés, 8 temps à l'aveugle
     async function rhythmGame() {
@@ -688,10 +823,7 @@ export default {
       }
       await ctx.wait(300); onTap = null;
       const err = (p) => { const ts = taps.get(p); let s = 0; for (let b = 8; b < 16; b++) { const at = b * BEAT; s += Math.min(300, ...ts.map((t) => Math.abs(t - at)), 300); } return Math.round(s / 8); };
-      const rank = [...players.values()].sort((a, b) => err(a) - err(b));
-      pause('Regarde l’écran'); sfx.win();
-      scene.replaceChildren(banner('🥁 Les plus réguliers'), rows(rank, (p) => `écart moyen ${err(p)} ms`)); await ctx.wait(3400);
-      return rank;
+      return fin((p) => (taps.get(p).length ? -err(p) : null), (p) => `écart moyen ${err(p)} ms`);
     }
     // 🔢 Compteur aveugle
     async function blindCountGame() {
@@ -702,10 +834,7 @@ export default {
       padState({ phase: 'play', label: `🔢 Tape ${target} fois !` });
       onTap = (p) => { n.set(p, n.get(p) + 1); };
       await ctx.wait(10000); onTap = null; if (!ctx.alive) return [];
-      const rank = [...players.values()].sort((a, b) => Math.abs(n.get(a) - target) - Math.abs(n.get(b) - target));
-      pause('Regarde l’écran'); sfx.win();
-      scene.replaceChildren(banner(`Il fallait ${target} taps`), rows(rank, (p) => `${n.get(p)} ${n.get(p) === target ? '🎯' : ''}`)); await ctx.wait(3400);
-      return rank;
+      return fin((p) => (n.get(p) ? -Math.abs(n.get(p) - target) : null), (p) => `${n.get(p)} ${n.get(p) === target ? '🎯' : ''}`, `Il fallait ${target} taps`);
     }
     // 😬 Nerfs d'acier : taper le plus tard possible avant l'explosion secrète
     async function nervesGame() {
@@ -721,22 +850,20 @@ export default {
       onTap = (p) => { if (at.has(p)) return; at.set(p, performance.now() - t0); sfx.tick(); info.textContent = `${[...at.keys()].map((q) => q.emoji).join(' ')} se sont mis à l’abri`; };
       await ctx.wait(end); clearInterval(shake); onTap = null; if (!ctx.alive) return [];
       face.textContent = '💥'; sfx.boom?.(); vibrate(200);
-      const safe = [...players.values()].filter((p) => at.has(p)).sort((a, b) => at.get(b) - at.get(a));
-      const rank = [...safe, ...[...players.values()].filter((p) => !at.has(p))];
+      players.forEach((p) => { if (!at.has(p)) p.st.outs++; });
       pause('💥 BOUM ! Regarde l’écran');
-      await ctx.wait(1200);
-      scene.replaceChildren(banner(`💥 Explosion à ${(end / 1000).toFixed(1).replace('.', ',')} s`), rows(rank, (p) => (at.has(p) ? `abri à ${(at.get(p) / 1000).toFixed(2).replace('.', ',')} s (${((end - at.get(p)) / 1000).toFixed(2).replace('.', ',')} s avant)` : '💥 explosé'))); await ctx.wait(3600);
-      return rank;
+      await ctx.wait(1400);
+      return fin((p) => (at.has(p) ? Math.round(at.get(p) / 10) : null), (p) => (at.has(p) ? `${((end - at.get(p)) / 1000).toFixed(2).replace('.', ',')} s avant` : '💥 explosé'), `💥 Explosion à ${(end / 1000).toFixed(1).replace('.', ',')} s`);
     }
     // 🃏 Plus ou moins
     async function higherGame() {
       const NAMES = ['', 'As', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'Valet', 'Dame', 'Roi'];
       const card = (v) => h('div', { style: { width: '150px', height: '210px', borderRadius: '18px', background: '#fff', color: '#d0263e', display: 'grid', placeItems: 'center', fontSize: '46px', fontWeight: 900, boxShadow: '0 12px 40px rgba(0,0,0,.4)' } }, NAMES[v], h('div', { style: { fontSize: '30px' } }, '♥'));
-      let alive = [...players.values()]; const out = [];
+      let alive = [...players.values()]; const out = new Map();
       let cur = rnd(4, 10);
       for (let r = 0; r < 10 && alive.length > 0 && !(alive.length === 1 && players.size > 1); r++) {
         const choices = [{ t: 'Plus haut', s: '⬆️', c: '#2fb36a' }, { t: 'Plus bas', s: '⬇️', c: '#ff3d5a' }];
-        const got = await ask({ label: `🃏 Après ${NAMES[cur]} ?`, choices, ms: 8000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🃏 Carte ${r + 1} · encore en jeu : ${alive.map((p) => p.emoji).join(' ')}`), card(cur), banner('La suivante sera plus haute ou plus basse ?'), bar, info, loc) });
+        const got = await ask({ label: `🃏 Après ${NAMES[cur]} ?`, choices, cols: 1, ms: 8000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🃏 Carte ${r + 1} · encore en jeu : ${alive.map((p) => p.emoji).join(' ')}`), card(cur), banner('La suivante sera plus haute ou plus basse ?'), bar, info, loc) });
         if (!ctx.alive) return [];
         let nxt = rnd(1, 13); while (nxt === cur) nxt = rnd(1, 13);
         const good = nxt > cur ? 0 : 1;
@@ -744,11 +871,11 @@ export default {
         pause('Regarde l’écran');
         scene.replaceChildren(h('div', { style: { display: 'flex', gap: '20px', alignItems: 'center' } }, card(cur), h('span', { style: { fontSize: '40px' } }, '→'), card(nxt)), banner(good === 0 ? '⬆️ Plus haut !' : '⬇️ Plus bas !'), h('p', bad.length ? `Éliminé${bad.length > 1 ? 's' : ''} : ${bad.map((p) => p.emoji + ' ' + p.name).join(', ')}` : 'Personne d’éliminé 👏'));
         bad.length ? sfx.bad() : sfx.ok();
-        if (bad.length === alive.length) { await ctx.wait(2200); break; }
-        alive = alive.filter((p) => !bad.includes(p)); out.unshift(...bad); cur = nxt;
+        bad.forEach((p) => { p.st.outs++; out.set(p, r + 1); });
+        alive = alive.filter((p) => !bad.includes(p)); cur = nxt;
         await ctx.wait(2200); if (!ctx.alive) return [];
       }
-      return [...alive, ...out];
+      return fin((p) => (out.has(p) ? out.get(p) - 1 || null : 100), (p) => (out.has(p) ? (out.get(p) > 1 ? `${out.get(p) - 1} bonne${out.get(p) > 2 ? 's' : ''} carte${out.get(p) > 2 ? 's' : ''}` : '❌ première carte') : '✅ sans faute'));
     }
     // 🏙️ Capitales
     async function capitalGame() {
@@ -779,16 +906,14 @@ export default {
         const got = await ask({ label: '🔍 Où est l’intrus ?', choices: QUAD, ms: 15000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🔍 Manche ${r + 1} sur ${ROUNDS} · un emoji n’est pas comme les autres`), grid, bar, info, loc) });
         if (!ctx.alive) return [];
         const right = [...got].filter(([, v]) => v.k === good).sort((m, n) => m[1].t - n[1].t);
-        right.forEach(([p], i) => score.set(p, (score.get(p) || 0) + (i === 0 ? 3 : 2)));
+        right.forEach(([p, a], i) => { score.set(p, (score.get(p) || 0) + (i === 0 ? 3 : 2)); nailed(p, a.t); });
         pause('Regarde l’écran');
         grid.children[y * COLS + x].style.cssText += ';background:#ffd23f;border-radius:10px;transform:scale(1.3)';
         right.length ? sfx.ok() : sfx.bad();
-        scene.replaceChildren(grid, h('p', { style: { textAlign: 'center' } }, `${QUAD[good].s} C’était ${b} ! ${right.length ? `⚡ ${right[0][0].emoji} ${right[0][0].name} le plus rapide` : ''}`));
+        scene.replaceChildren(grid, h('p', { style: { textAlign: 'center', fontSize: '22px' } }, `${QUAD[good].s} C’était ${b} !`), found(right, (p, a, i) => (i === 0 ? '+3' : '+2')));
         await ctx.wait(2200); if (!ctx.alive) return [];
       }
-      const rank = byScore(score);
-      scene.replaceChildren(banner('🔍 L’intrus'), rows(rank, (p) => `${score.get(p) || 0} pts`)); await ctx.wait(2600);
-      return rank;
+      return finScore(score);
     }
     // 🔎 Zoom mystère
     async function zoomGame() {
@@ -802,15 +927,13 @@ export default {
         inner.animate([{ transform: 'scale(14)' }, { transform: 'scale(1)' }], { duration: ms, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' });
         const got = await ask({ label: '🔎 Qu’est-ce que c’est ?', choices, ms, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🔎 Manche ${r + 1} sur ${ROUNDS} · plus tu réponds tôt, plus ça rapporte`), box, tilesGrid(choices), bar, info, loc) });
         if (!ctx.alive) return [];
-        const right = [...got].filter(([, v]) => v.k === good);
-        right.forEach(([p, v]) => score.set(p, (score.get(p) || 0) + speedPts(v.t, ms)));
+        const right = [...got].filter(([, v]) => v.k === good).sort((a, b) => a[1].t - b[1].t);
+        right.forEach(([p, v]) => { score.set(p, (score.get(p) || 0) + speedPts(v.t, ms)); nailed(p, v.t); });
         pause('Regarde l’écran'); right.length ? sfx.ok() : sfx.bad();
-        scene.replaceChildren(h('div', { style: { fontSize: '120px' } }, em), banner(name), h('p', right.length ? `✅ ${right.map(([p]) => p.emoji + ' ' + p.name).join(', ')}` : 'Personne n’a trouvé 😅'));
+        scene.replaceChildren(h('div', { style: { fontSize: '120px' } }, em), banner(name), found(right, (p, v) => `+${speedPts(v.t, ms)}`));
         await ctx.wait(2000); if (!ctx.alive) return [];
       }
-      const rank = byScore(score);
-      scene.replaceChildren(banner('🔎 Zoom mystère'), rows(rank, (p) => `${score.get(p) || 0} pts`)); await ctx.wait(2600);
-      return rank;
+      return finScore(score);
     }
     // 👀 Qu'est-ce qui a disparu ?
     async function missingGame() {
@@ -824,17 +947,15 @@ export default {
         scene.replaceChildren(banner('🙈'), h('div', { style: { fontSize: '90px' } }, '🌫️')); await ctx.wait(900);
         const opts = shuffle([gone, ...pickN(set.filter((s) => s !== gone), 3)]);
         const good = opts.indexOf(gone), choices = opts.map(([e, t], i) => ({ t, s: e, c: TILES[i].c }));
-        const got = await ask({ label: '👀 Lequel a disparu ?', choices, ms: 10000, draw: (info, bar, loc) => scene.replaceChildren(banner('Lequel a disparu ?'), show(shuffle(set.filter((s) => s !== gone))), bar, info, loc) });
+        const got = await ask({ label: '👀 Lequel a disparu ?', choices, ms: 10000, draw: (info, bar, loc) => scene.replaceChildren(banner('Lequel a disparu ?'), show(shuffle(set.filter((s) => s !== gone))), tilesGrid(choices), bar, info, loc) });
         if (!ctx.alive) return [];
-        const right = [...got].filter(([, v]) => v.k === good);
-        right.forEach(([p, v]) => score.set(p, (score.get(p) || 0) + speedPts(v.t, 10000)));
+        const right = [...got].filter(([, v]) => v.k === good).sort((a, b) => a[1].t - b[1].t);
+        right.forEach(([p, v]) => { score.set(p, (score.get(p) || 0) + speedPts(v.t, 10000)); nailed(p, v.t); });
         pause('Regarde l’écran'); right.length ? sfx.ok() : sfx.bad();
-        scene.replaceChildren(h('div', { style: { fontSize: '110px' } }, gone[0]), banner(`${gone[1]} avait disparu`), h('p', right.length ? `✅ ${right.map(([p]) => p.emoji + ' ' + p.name).join(', ')}` : 'Personne n’a trouvé 😅'));
+        scene.replaceChildren(h('div', { style: { fontSize: '110px' } }, gone[0]), banner(`${gone[1]} avait disparu`), found(right, (p, v) => `+${speedPts(v.t, 10000)}`));
         await ctx.wait(2200); if (!ctx.alive) return [];
       }
-      const rank = byScore(score);
-      scene.replaceChildren(banner('👀 Disparu'), rows(rank, (p) => `${score.get(p) || 0} pts`)); await ctx.wait(2600);
-      return rank;
+      return finScore(score);
     }
     /** Estimations au pavé numérique : le plus proche +3, puis +2, +1, pile juste +2. */
     async function estimateRounds({ title, items, unit = '', fmtV = String }) {
@@ -849,9 +970,7 @@ export default {
         scene.replaceChildren(h('div', { style: { fontSize: '70px' } }, it.emoji), qText(it.q, 26), banner(`Réponse : ${fmtV(it.answer)}${unit}`), ranked.length ? '' : h('p.muted', 'Personne n’a répondu 😅'), rows(ranked.map(([p]) => p), (p) => `${fmtV(got.get(p))}${unit} ${got.get(p) === it.answer ? '🎯' : ''}`));
         await ctx.wait(3800); if (!ctx.alive) return [];
       }
-      const rank = byScore(score);
-      scene.replaceChildren(banner(title), rows(rank, (p) => `${score.get(p) || 0} pts`)); await ctx.wait(2600);
-      return rank;
+      return finScore(score);
     }
     // 💰 Le juste prix (arrondi au franc)
     async function priceGame() {
@@ -879,28 +998,25 @@ export default {
           h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center', maxWidth: '760px' } }, Array.from({ length: 10 }, (_, i) => i + 1).map((n) => h('div', { style: { minWidth: '62px', padding: '8px', borderRadius: '14px', textAlign: 'center', background: n === uniq[0] ? '#2fb36a' : (counts.get(n) || 0) > 1 ? 'rgba(255,61,90,.35)' : 'rgba(255,255,255,.06)' } }, h('b', { style: { fontSize: '24px' } }, n), h('div', { style: { fontSize: '18px', minHeight: '22px' } }, [...v].filter(([, m]) => m === n).map(([p]) => p.emoji).join(''))))));
         await ctx.wait(3600); if (!ctx.alive) return [];
       }
-      const rank = byScore(score);
-      scene.replaceChildren(banner('🤫 Le nombre unique'), rows(rank, (p) => `${score.get(p) || 0} pts`)); await ctx.wait(2600);
-      return rank;
+      return finScore(score);
     }
     // 🗳️ Qui est le plus susceptible de… ? (on vote pour un joueur, voter comme la majorité rapporte)
     async function whoGame() {
-      const score = new Map(), qs = pickN(WHO, 4), list = [...players.values()];
+      const score = new Map(), pool = [WHO, WHO_FRIENDS], list = [...players.values()];
+      const qs = session.mood === 'friends' ? shuffle([...pickFresh(null, { shuffle }, 'fete:qui-amis', pool[1], 3), ...pickFresh(null, { shuffle }, 'fete:qui', pool[0], 1)]) : pickFresh(null, { shuffle }, 'fete:qui', pool[0], 4);
       for (let r = 0; r < qs.length; r++) {
         const choices = list.map((p, i) => ({ k: i, t: p.name, s: p.emoji, c: p.color }));
-        const got = await ask({ label: `Qui est le plus susceptible ${qs[r]} ?`, choices, ms: 15000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🫵 Question ${r + 1} sur ${qs.length} · votez comme la majorité !`), qText(`Qui est le plus susceptible ${qs[r]} ?`, 40), h('div', { style: { display: 'flex', gap: '14px', flexWrap: 'wrap', justifyContent: 'center', fontSize: '40px' } }, list.map((p) => h('span', { title: p.name }, p.emoji))), bar, info, loc) });
+        const got = await ask({ label: `Qui est le plus susceptible ${qs[r]} ?`, choices, ms: 15000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🫵 Question ${r + 1} sur ${qs.length} · votez comme la majorité !`), qText(`Qui est le plus susceptible ${qs[r]} ?`, 40), tilesGrid(choices.map((c, i) => (list[i].photo ? { ...c, s: '' } : c)), null, list.map((p) => (p.photo ? [p] : []))), bar, info, loc) });
         if (!ctx.alive) return [];
         const votes = list.map((_, i) => [...got.values()].filter((a) => a.k === i).length), top = Math.max(0, ...votes);
         const chosen = top ? votes.map((v, i) => (v === top ? i : -1)).filter((i) => i >= 0) : [];
         got.forEach((a, p) => { if (chosen.includes(a.k)) score.set(p, (score.get(p) || 0) + 1); });
         pause('Regarde l’écran'); sfx.win();
-        scene.replaceChildren(qText(`Qui est le plus susceptible ${qs[r]} ?`, 28), banner(chosen.length ? `${chosen.map((i) => list[i].emoji + ' ' + list[i].name).join(' et ')} !` : 'Personne n’a voté'),
+        scene.replaceChildren(qText(`Qui est le plus susceptible ${qs[r]} ?`, 28), h('div.fete-winners', chosen.map((i) => avatar(list[i], 130))), banner(chosen.length ? `${names(chosen.map((i) => list[i]))} !` : 'Personne n’a voté'),
           rows(list.filter((_, i) => votes[i]).sort((a, b) => votes[list.indexOf(b)] - votes[list.indexOf(a)]), (p) => `${votes[list.indexOf(p)]} vote${votes[list.indexOf(p)] > 1 ? 's' : ''}`), h('p.faint', 'Ceux qui ont voté comme la majorité marquent 1 point.'));
         await ctx.wait(3800); if (!ctx.alive) return [];
       }
-      const rank = byScore(score);
-      scene.replaceChildren(banner('🫵 Qui est le plus…'), rows(rank, (p) => `${score.get(p) || 0} pts`)); await ctx.wait(2600);
-      return rank;
+      return finScore(score);
     }
     // ⛏️ La mine d'or : continuer à creuser ou encaisser, gare à l'éboulement
     async function mineGame() {
@@ -927,7 +1043,7 @@ export default {
           if (round > 1 && Math.random() < risk) {
             sfx.boom?.(); vibrate(200);
             scene.replaceChildren(h('div', { style: { fontSize: '110px' } }, '🪨'), banner('ÉBOULEMENT !'), h('p', `${inside.map((p) => p.emoji + ' ' + p.name).join(', ')} perd${inside.length > 1 ? 'ent' : ''} tout son butin`));
-            inside.forEach((p) => bag.set(p, 0)); inside = [];
+            inside.forEach((p) => { p.st.outs++; bag.set(p, 0); }); inside = [];
             await ctx.wait(2600); break;
           }
           const gold = rnd(2, 9);
@@ -937,9 +1053,7 @@ export default {
           if (round >= 8) { inside.forEach((p) => { bank.set(p, bank.get(p) + bag.get(p)); }); inside = []; }
         }
       }
-      const rank = byScore(bank);
-      scene.replaceChildren(banner('⛏️ Fortune finale'), rows(rank, (p) => `${bank.get(p)} 🪙`)); await ctx.wait(3000);
-      return rank;
+      return finScore(bank, (p, n) => `${n} 🪙`);
     }
     lobby();
   },
@@ -949,10 +1063,10 @@ export default {
 export function controller(root, params) {
   const room = (params.get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
   const id = 'c-' + Math.random().toString(36).slice(2, 8);
-  let me = null, name = '', joined = false, waitTimer = null, status = 'signal';
+  let me = null, name = '', joined = false, photo = null, last = null, end = null, stopCam = null, waitTimer = null, status = 'signal';
   const net = padNet(room, (st) => { status = st; showStatus(); if (st === 'online' && joined && me) net.send({ type: 'join', id, name }); });
   document.title = 'Manette · Minigames';
-  const wrap = h('div', { style: { position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '20px', padding: '20px', textAlign: 'center' } });
+  const wrap = h('div.fete-pad');
   const statusEl = h('p.faint', { style: { position: 'fixed', left: 0, right: 0, bottom: '12px', margin: 0, fontSize: '13px', textAlign: 'center', pointerEvents: 'none' } });
   const gameRoot = h('div', { style: { position: 'fixed', inset: 0, zIndex: 10, display: 'none' } });
   clear(root).append(wrap, statusEl, gameRoot);
@@ -985,18 +1099,92 @@ export function controller(root, params) {
           : 'Vérifie que ce téléphone et le grand écran ont Internet, puis réessaie.'),
       h('button.btn.btn-primary.btn-lg', { onclick: () => { net.retry(); net.send({ type: 'join', id, name }); waiting(); } }, 'Réessayer'));
   };
+  // ——— Photo de profil : prise dans la page (ou avec l'appareil photo du téléphone), gardée en mémoire seulement ———
+  const sender = blobSender((m) => net.send(m), { from: id });
+  const mine = (size) => avatar({ ...me, photo }, size);
+  /** Recadre au carré et réduit : quelques ko suffisent pour le grand écran. */
+  const usePhoto = (src, w, hgt, mirror) => {
+    const c = document.createElement('canvas'); c.width = c.height = 240;
+    const g = c.getContext('2d'), side = Math.min(w, hgt);
+    if (mirror) { g.translate(240, 0); g.scale(-1, 1); }
+    g.imageSmoothingQuality = 'high'; g.drawImage(src, (w - side) / 2, (hgt - side) / 2, side, side, 0, 0, 240, 240);
+    let q = 0.75; do { photo = c.toDataURL('image/jpeg', q); q -= 0.12; } while (photo.length > 24000 && q > 0.3);
+    sender.clear(); sender.send('photo-' + Math.random().toString(36).slice(2, 8), photo);
+    vibrate(20); show(last);
+  };
+  const pickFile = () => {
+    const inp = h('input', { type: 'file', accept: 'image/*', style: { display: 'none' } }); inp.setAttribute('capture', 'user');
+    inp.onchange = () => { const f = inp.files[0]; inp.remove(); if (!f) return; const im = new Image(); im.onload = () => { usePhoto(im, im.naturalWidth, im.naturalHeight); URL.revokeObjectURL(im.src); }; im.src = URL.createObjectURL(f); };
+    document.body.append(inp); inp.click();
+  };
+  const camera = async () => {
+    if (!navigator.mediaDevices?.getUserMedia) { pickFile(); return; }
+    const token = {}; let stream = null;
+    stopCam = () => { token.off = true; stream?.getTracks().forEach((x) => x.stop()); stopCam = null; };
+    const video = h('video', { playsInline: true, muted: true, autoplay: true });
+    const shoot = h('button.btn.btn-primary.btn-lg', { disabled: true, onclick: () => { const w = video.videoWidth, hh = video.videoHeight; if (!w) return; usePhoto(video, w, hh, true); } }, '📸 Clic !');
+    wrap.replaceChildren(h('div.big-msg', { style: { fontSize: '26px' } }, 'Souris !'), h('div.fete-cam', { style: { '--pc': me.color } }, video), shoot, h('button.btn', { onclick: () => show(last) }, 'Annuler'));
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 640 } }, audio: false });
+      if (token.off) { stream.getTracks().forEach((x) => x.stop()); return; }
+      video.srcObject = stream; video.onloadeddata = () => { shoot.disabled = false; }; await video.play();
+    } catch (e) {
+      if (token.off || e?.name === 'AbortError') return;
+      stopCam?.();
+      wrap.replaceChildren(h('div', { style: { fontSize: '60px' } }, '📷'), h('div.big-msg', { style: { fontSize: '24px' } }, 'La caméra n’est pas disponible ici'),
+        h('p.muted', { style: { maxWidth: '340px' } }, 'Autorise la caméra dans ton navigateur, ou passe par l’appareil photo du téléphone.'), h('button.btn.btn-primary.btn-lg', { onclick: pickFile }, 'Ouvrir l’appareil photo'), h('button.btn', { onclick: () => show(last) }, 'Annuler'));
+    }
+  };
+  const photoButtons = () => [
+    h('button.btn.btn-lg', { class: photo ? '' : 'btn-primary', onclick: camera }, photo ? '📸 Refaire la photo' : '📸 Prendre ma photo'),
+    photo ? h('button.btn.btn-sm.btn-ghost', { onclick: () => { photo = null; sender.clear(); net.send({ type: 'nophoto', id }); show(last); } }, 'Retirer la photo') : '',
+    h('p.faint', { style: { maxWidth: '330px', fontSize: '13px', margin: 0 } }, 'Facultatif. Ta photo s’affiche sur le grand écran et sur l’image souvenir, puis elle est effacée à la fin de la partie.'),
+  ];
+  const home = () => wrap.replaceChildren(mine(130), h('div.big-msg', photo ? 'Superbe !' : 'C’est bon !'), h('p.muted', { style: { margin: 0 } }, 'Regarde le grand écran, la partie va commencer.'), ...photoButtons());
+  // ——— Règles, fin d'épreuve, fin de soirée ———
+  const goBtn = (txt) => {
+    // petit délai : on évite de lancer sans le vouloir en tapant encore
+    const b = h('button.btn.btn-primary.btn-lg.btn-block', { disabled: true, style: { maxWidth: '360px', minHeight: '76px', fontSize: '22px' }, onclick: () => { b.disabled = true; vibrate(20); net.send({ type: 'go', id }); } }, txt);
+    setTimeout(() => { b.disabled = false; }, 1200);
+    return b;
+  };
+  const ready = (m) => {
+    const mineToGo = m.boss === id || m.boss === '*';
+    wrap.replaceChildren(m.final ? h('div.fete-final', '🔥 POINTS DOUBLÉS') : '', h('div', { style: { fontSize: '60px', lineHeight: 1.1 } }, m.icon), h('div.big-msg', { style: { fontSize: '28px' } }, m.name),
+      h('div.panel', { style: { padding: '16px 18px', fontSize: '18px', lineHeight: 1.4, maxWidth: '420px' } }, m.how),
+      mineToGo ? goBtn('▶ Lancer l’épreuve') : h('p.muted', `Lis bien les règles ! ${m.bossName || '…'} lance l’épreuve.`),
+      mineToGo ? h('p.faint', { style: { margin: 0 } }, 'Attends que tout le monde ait lu les règles.') : '');
+  };
+  const result = (m) => {
+    const r = (m.rows || []).find((x) => x[0] === id);
+    if (!r) { wrap.replaceChildren(mine(110), h('div.big-msg', 'Regarde l’écran')); return; }
+    const [, place, gain, pts, rank] = r, won = place === 1;
+    const line = won ? (m.tie ? 'Vainqueur ex æquo !' : 'Tu gagnes l’épreuve !') : gain ? `${place}e de l’épreuve` : 'Pas de point cette fois';
+    wrap.replaceChildren(won ? h('div.fete-winner', mine(130)) : mine(110), h('div.big-msg', line), gain ? h('div.score-big.grad-text', `+${gain}`) : h('div', { style: { fontSize: '50px' } }, '💪'),
+      h('p.muted', { style: { margin: 0 } }, `Total : ${ptsTxt(pts)}`), h('p.muted', { style: { margin: 0 } }, rank === 1 ? 'Tu es en tête de la soirée 👑' : `Tu es ${rank}e de la soirée`), m.boss === id ? goBtn('Suite ▶') : '');
+    if (won) vibrate([30, 50, 30]);
+  };
+  const ending = () => {
+    const r = (end.rows || []).find((x) => x[0] === id);
+    const won = (end.won || []).includes(id);
+    wrap.replaceChildren(h('div', { class: won ? 'fete-winner' : '' }, avatar({ ...me, photo: end.photo }, 110)), h('div.big-msg', { style: { fontSize: '26px' } }, won ? '🏆 Tu gagnes la soirée !' : say(end.phrase || '', tr(end.who || ''))),
+      r ? h('div.fete-award', h('div', h('b', r[3]), h('small', ptsTxt(r[4]))), h('span.ic', r[2])) : '',
+      end.pic ? souvenirCard(end.pic) : h('p.muted', '📸 L’image souvenir arrive…'),
+      ...(end.lobby ? [h('p.muted', 'Une nouvelle partie se prépare !'), ...photoButtons()] : []));
+  };
+  const pictures = blobReceiver((m, data) => { if (end && isImageData(data)) { end.pic = data; if (last?.phase === 'end' || last?.phase === 'lobby') { if (!stopCam) ending(); } } }, (need) => net.send({ type: 'need', to: 'host', ...need }));
   const pad = (msg) => {
-    const b = h('button', { style: { width: 'min(80vw,60vh)', aspectRatio: '1', borderRadius: '50%', border: 0, background: `radial-gradient(circle at 35% 30%, #fff8, ${me.color})`, boxShadow: `0 20px 60px ${me.color}88`, fontSize: '90px', touchAction: 'manipulation' },
-      onpointerdown: (e) => { e.preventDefault(); net.send({ type: 'tap', id }); vibrate(8); b.animate([{ transform: 'scale(.94)' }, { transform: 'scale(1)' }], { duration: 120 }); } }, me.emoji);
+    const b = h('button.fete-tap', { style: { '--pc': me.color }, 'aria-label': 'Tape ici',
+      onpointerdown: (e) => { e.preventDefault(); net.send({ type: 'tap', id }); vibrate(8); b.animate([{ transform: 'scale(.94)' }, { transform: 'scale(1)' }], { duration: 120 }); } }, photo ? h('img', { src: photo, alt: '', draggable: false }) : me.emoji);
     wrap.replaceChildren(h('div.big-msg', msg), b, h('p.muted', 'Regarde le grand écran et tape ici.'));
   };
   // Boutons de réponse (quiz, vote, couleurs…). count > 1 : une suite de touches (mémoire).
   const choose = (m) => {
     const need = Math.max(1, m.count || 1); let n = 0;
     const prog = h('p.muted', need > 1 ? `0 / ${need}` : 'Réponds vite !');
-    const two = (m.choices || []).length <= 2;
-    const grid = h('div', { style: { display: 'grid', gridTemplateColumns: two ? '1fr' : '1fr 1fr', gap: '12px', width: 'min(94vw,520px)', flex: '0 1 auto' } }, (m.choices || []).map((c) => h('button', {
-      style: { minHeight: two ? '22vh' : (m.choices.length > 4 ? '10vh' : '18vh'), borderRadius: '24px', border: 0, background: c.c || '#555', color: '#fff', fontSize: String(c.t).length > 14 ? '18px' : '24px', fontWeight: 800, padding: '10px', touchAction: 'manipulation', boxShadow: '0 8px 24px rgba(0,0,0,.3)' },
+    // même disposition que sur le grand écran : 2 colonnes, même ordre, mêmes couleurs
+    const grid = h('div.fete-pad-tiles', { class: `${m.cols === 1 ? 'one' : ''} ${(m.choices || []).length > 4 ? 'many' : ''}` }, (m.choices || []).map((c) => h('button', {
+      style: { background: c.c || '#555', fontSize: String(c.t).length > 14 ? '18px' : '24px' },
       onpointerdown: (e) => {
         e.preventDefault(); if (n >= need) return;
         n++; net.send({ type: 'pick', id, k: c.k }); vibrate(10);
@@ -1004,7 +1192,7 @@ export function controller(root, params) {
         if (need > 1) prog.textContent = `${n} / ${need}  ${'●'.repeat(n)}`;
         if (n >= need) wrap.replaceChildren(h('div', { style: { fontSize: '70px' } }, need > 1 ? '🧩' : (c.s && c.s.length <= 2 ? c.s : '✔️')), h('div.big-msg', 'Réponse envoyée !'), need > 1 ? '' : h('p', { style: { fontWeight: 700 } }, c.t), h('p.muted', 'Regarde le grand écran.'));
       },
-    }, c.s && c.s !== c.t ? h('div', { style: { fontSize: '28px' } }, c.s) : '', c.t)));
+    }, c.s && c.s !== c.t ? h('div.s', c.s) : '', c.t)));
     wrap.replaceChildren(h('div.big-msg', { style: { fontSize: '22px' } }, m.label || 'Choisis !'), grid, prog);
   };
   // Pavé numérique (estimations)
@@ -1037,22 +1225,42 @@ export function controller(root, params) {
       onQuit: () => { sendScore({ quit: true }); stopGame(); wrap.replaceChildren(h('div', { style: { fontSize: '70px' } }, '🏳️'), h('div.big-msg', 'Tu as abandonné'), h('p.muted', 'Regarde le grand écran, la suite arrive.')); },
     });
   };
+  /** Affiche l'état envoyé par le grand écran (null : accueil). */
+  function show(m) {
+    stopCam?.(); last = m;
+    if (m?.phase === 'solo') { playSolo(m); return; }
+    stopGame();
+    if (m && !['end', 'lobby'].includes(m.phase)) end = null;
+    if (!m) return home();
+    if (m.phase === 'lobby') { if (end) { end.lobby = true; ending(); } else home(); }
+    if (m.phase === 'play') pad((m.per && m.per[id]) || m.label || 'GO !');
+    if (m.phase === 'choose') choose(m);
+    if (m.phase === 'number') numberPad(m);
+    if (m.phase === 'ready') ready(m);
+    if (m.phase === 'result') result(m);
+    if (m.phase === 'end') { if (!end) { end = { ...m, photo: null }; end.photo = photo; photo = null; sender.clear(); } ending(); }
+    if (m.phase === 'countdown') wrap.replaceChildren(h('div.countdown', '3…'));
+    if (m.phase === 'pause') wrap.replaceChildren(mine(110), h('div.big-msg', m.text || 'Regarde l’écran'), h('p.muted', 'Garde ce téléphone en main.'));
+  }
   net.on((m) => {
+    if (m.type === 'late' && m.id === id && !me) {
+      clearTimeout(waitTimer);
+      wrap.replaceChildren(h('div', { style: { fontSize: '70px' } }, m.full ? '🙈' : '⏳'), h('div.big-msg', m.full ? 'Le salon est complet (8 joueurs)' : 'Une épreuve est en cours'), h('p.muted', m.full ? 'Attends qu’une place se libère.' : 'Tu entres dans la partie dès la prochaine épreuve.'));
+    }
     if (m.type === 'welcome' && m.id === id) {
       const first = !me; me = m; clearTimeout(waitTimer);
-      if (first) { wrap.replaceChildren(h('div', { style: { fontSize: '90px' } }, m.emoji), h('div.big-msg', 'C’est bon !'), h('p.muted', 'Regarde le grand écran, la partie va commencer.')); vibrate(30); }
+      if (first) { show(null); vibrate(30); }
     }
     if (!me) return;
-    if (m.type === 'state' && m.phase === 'solo') { playSolo(m); return; }
-    if (m.type === 'state') stopGame();
-    if (m.type === 'state' && m.phase === 'play') pad((m.per && m.per[id]) || m.label || 'GO !');
-    if (m.type === 'state' && m.phase === 'choose') choose(m);
-    if (m.type === 'state' && m.phase === 'number') numberPad(m);
-    if (m.type === 'state' && m.phase === 'countdown') wrap.replaceChildren(h('div.countdown', '3…'));
-    if (m.type === 'state' && m.phase === 'pause') wrap.replaceChildren(h('div', { style: { fontSize: '70px' } }, me.emoji), h('div.big-msg', m.text || 'Regarde l’écran'), h('p.muted', 'Garde ce téléphone en main.'));
-    if (m.type === 'result') wrap.replaceChildren(h('div', { style: { fontSize: '90px' } }, m.winner === id ? '🏆' : '😅'), h('div.big-msg', m.winner === id ? 'Tu as gagné !' : `${m.name} a gagné`), h('p.muted', 'La suite se passe sur le grand écran.'));
+    if (m.type === 'need' && m.to === id) sender.onNeed(m);
+    if (m.type === 'part' && m.to === 'pads') pictures.part(m);
+    if (m.type === 'state') show(m);
   });
+  // Page fermée : on libère la place (et on revient si le navigateur la ressort de son cache)
+  const bye = () => { if (me) net.send({ type: 'leave', id }); };
+  const back = (e) => { if (e.persisted && joined) net.send({ type: 'join', id, name }); };
+  window.addEventListener('pagehide', bye); window.addEventListener('pageshow', back);
   net.send({ type: 'hello', id });
   join();
-  return () => { clearTimeout(waitTimer); stopGame(); if (me) net.send({ type: 'leave', id }); net.close(); };
+  return () => { window.removeEventListener('pagehide', bye); window.removeEventListener('pageshow', back); clearTimeout(waitTimer); stopCam?.(); pictures.clear(); sender.clear(); stopGame(); bye(); net.close(); };
 }
