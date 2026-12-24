@@ -11,6 +11,12 @@
 import { store } from './store.js';
 import { enableOffline, disableOffline } from '../pwa.js';
 
+/**
+ * Mode Fête gratuit et sans limite de temps pour tous, provisoirement (demande de Gaël, 24.12.2026).
+ * Le Pass Soirée n'est alors plus vendu. Remettre à false pour retrouver l'essai de 10 min et le Pass.
+ */
+export const PARTY_FREE = true;
+
 export const OFFERS = {
   premium: { name: 'Minigames Premium', price: 'CHF 9.99',
     perks: ['Tous les jeux téléchargés pour jouer hors ligne, les nouveaux aussi', 'Salons privés pour défier tes amis', 'Statistiques détaillées et historique', 'Défis exclusifs et archives du Défi du jour', 'Mode Fête inclus, sans limite'] },
@@ -46,7 +52,7 @@ export const isPremium = () => !salesOpen() || premiumUntil() > Date.now();
 /** vrai Premium payé (pas l'accès offert pendant que la boutique est fermée) */
 export const hasPremium = () => premiumUntil() > Date.now();
 export const hasPass = () => passUntil() > Date.now();
-export const canParty = () => isPremium() || hasPass();
+export const canParty = () => PARTY_FREE || isPremium() || hasPass();
 
 /* ---------- Essai gratuit du Mode Fête : 10 minutes, une fois par appareil ---------- */
 export const TRIAL_MS = 10 * 60_000;
@@ -88,6 +94,7 @@ export async function refreshShop() {
 
 /** Ouvre la page de paiement Stripe. Renvoie un message d'erreur à afficher, ou null. */
 export async function checkout(productId) {
+  if (PARTY_FREE && productId === PRODUCT.pass) return { error: 'Le Mode Fête est gratuit en ce moment, pas besoin de Pass !' };
   const s = session();
   if (!s) return { login: true, error: 'Connecte-toi à ton compte ManiGames (gratuit, sans e-mail) : ton achat sera valable sur tous tes appareils.' };
   if (!s.account?.registered) return { login: true, error: 'Sécurise d’abord ton compte (pseudo et mot de passe, ou Google) : ton achat ne pourra jamais se perdre.' };

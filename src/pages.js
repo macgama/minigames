@@ -3,7 +3,7 @@ import { h, clear } from './core/dom.js';
 import { GAMES, CATS } from './games/index.js';
 import { getBest, store, totalPlays } from './core/store.js';
 import { icon } from './icons.js';
-import { OFFERS, PRODUCT, salesOpen, testMode, isPremium, hasPremium, hasPass, passUntil, premiumUntil, me, checkout, managePremium, trialState, trialLeft } from './core/premium.js';
+import { OFFERS, PRODUCT, PARTY_FREE, salesOpen, testMode, isPremium, hasPremium, hasPass, passUntil, premiumUntil, me, checkout, managePremium, trialState, trialLeft } from './core/premium.js';
 import { dayNumber } from './core/rng.js';
 import { toast, confetti } from './core/fx.js';
 import { installPrompt } from './pwa.js';
@@ -59,7 +59,7 @@ function gameCard(g, i) {
   return h('a.game-card', { href: `#/jeu/${g.id}`, style: { '--c1': g.c1, '--c2': g.c2, animationDelay: `${Math.min(i, 12) * 30}ms` } },
     h('div.game-art',
       h('span.num', String(g.num).padStart(2, '0')),
-      h('div.badges', g.isNew && h('span.chip', '✨', h('span.lbl', ' Nouveau')), g.premium === 'pass' && h('span.chip', '🎟️', h('span.lbl', ' Pass')), g.cat.includes('enligne') && h('span.chip', '🛰️', h('span.lbl', ' En ligne'))),
+      h('div.badges', g.isNew && h('span.chip', '✨', h('span.lbl', ' Nouveau')), g.premium === 'pass' && !PARTY_FREE && h('span.chip', '🎟️', h('span.lbl', ' Pass')), g.cat.includes('enligne') && h('span.chip', '🛰️', h('span.lbl', ' En ligne'))),
       h('span.emoji', { 'aria-hidden': 'true' }, g.emoji),
       bestMedal(g.id) > 0 && h('span.medal-mini', { title: 'Meilleure médaille' }, MEDALS[bestMedal(g.id) - 1].icon)),
     h('div.game-body',
@@ -130,6 +130,7 @@ function offers() {
       h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => buy(PRODUCT.premium), disabled: !!busy }, busy === PRODUCT.premium ? 'Ouverture du paiement…' : `Acheter Premium · ${OFFERS.premium.price}`));
   };
   const passAction = () => {
+    if (PARTY_FREE) return h('div.owned-box', h('p.owned', '✓ Gratuit pour tous en ce moment, sans limite de temps'), h('a.btn.btn-lg.btn-block', { href: '#/jeu/mode-fete' }, '🎉 Jouer au Mode Fête'));
     if (!open) return soon();
     if (hasPremium()) return h('p.owned', '✓ Inclus dans ton Premium');
     const t = trialState();
@@ -149,10 +150,10 @@ function offers() {
         h('ul', OFFERS.premium.perks.map((p) => h('li', p))),
         premiumAction()),
       h('div.offer.party.panel',
-        h('span.chip', { style: { alignSelf: 'flex-start' } }, '🎟️ Pour un soir'),
-        h('h3', OFFERS.pass.name),
-        h('div.price', OFFERS.pass.price, h('small', ' · valable ' + OFFERS.pass.duration)),
-        h('ul', OFFERS.pass.perks.map((p) => h('li', p))),
+        h('span.chip', { style: { alignSelf: 'flex-start' } }, PARTY_FREE ? '🎉 Offert' : '🎟️ Pour un soir'),
+        h('h3', PARTY_FREE ? 'Mode Fête' : OFFERS.pass.name),
+        h('div.price', PARTY_FREE ? 'Gratuit' : OFFERS.pass.price, h('small', PARTY_FREE ? ' · en ce moment' : ' · valable ' + OFFERS.pass.duration)),
+        h('ul', (PARTY_FREE ? OFFERS.pass.perks.slice(2, 4) : OFFERS.pass.perks).map((p) => h('li', p))),
         passAction())),
     open && h('p.muted.small-print', 'Paiement sécurisé par Stripe (carte, TWINT, Apple Pay, Google Pay). Achats rattachés à ton compte ManiGames, valables sur tous tes appareils. Pas d’abonnement : tu paies une fois.'));
 }
@@ -182,7 +183,7 @@ export function premiumPage(root) {
   clear(root).append(topbar(), h('div.container.page',
     h('a.back-link', { href: '#/', html: icon('back', 18) + ' Tous les jeux' }),
     h('h1', 'Jouer sans pub, ', h('span.grad-text', 'soutenir le projet')),
-    h('p.muted', { style: { marginBottom: '28px', maxWidth: '60ch' } }, `Les ${GAMES.length} jeux restent gratuits en ligne. Deux options pour aller plus loin : Premium (achat unique : jeu hors ligne, salons privés, stats…) pour les joueurs réguliers, et le Pass Soirée pour un soir de fête avec le Mode Fête multi-écrans. ${salesOpen() ? 'Sans pub, pour toujours.' : 'Les offres arrivent bientôt. En attendant, tout est offert : Mode Fête, jeu hors ligne et archives du Défi du jour.'}`),
+    h('p.muted', { style: { marginBottom: '28px', maxWidth: '60ch' } }, PARTY_FREE ? `Les ${GAMES.length} jeux restent gratuits en ligne, et le Mode Fête l’est aussi en ce moment. ${salesOpen() ? 'Premium (achat unique) ajoute le jeu hors ligne, les salons privés et les statistiques.' : 'Les offres arrivent bientôt.'}` : `Les ${GAMES.length} jeux restent gratuits en ligne. Deux options pour aller plus loin : Premium (achat unique : jeu hors ligne, salons privés, stats…) pour les joueurs réguliers, et le Pass Soirée pour un soir de fête avec le Mode Fête multi-écrans. ${salesOpen() ? 'Sans pub, pour toujours.' : 'Les offres arrivent bientôt. En attendant, tout est offert : Mode Fête, jeu hors ligne et archives du Défi du jour.'}`),
     offers(),
     salesOpen() && !account() && h('div.panel.lock-card', { style: { marginTop: '24px' } },
       h('span.icon', '👤'),
