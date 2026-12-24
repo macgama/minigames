@@ -368,7 +368,8 @@ export default {
     async function finale(teams, done) {
       phase = 'over'; onTap = onPick = onNum = onScore = null;
       const solo = ranking().map((e) => ({ ...e, members: [e.p] }));
-      const groups = teams ? teamRanking() : solo;
+      const all = teams ? teamRanking() : solo;
+      const groups = all.some((g) => g.v) ? all.filter((g) => g.v || teams) : all; // pas de podium à zéro point
       const top = groups.filter((g) => g.place === 1), winners = top.flatMap((g) => g.members);
       const [phrase, who] = teams ? (top.length > 1 ? ['Égalité parfaite entre les deux équipes !', ''] : ['{0} gagne la soirée !', top[0].label]) : winners.length > 1 ? ['Ex æquo ! {0} gagnent la soirée !', names(winners)] : ['{0} gagne la soirée !', winners[0].name];
       const headline = say(phrase, tr(who));
@@ -923,7 +924,7 @@ export default {
         const opts = shuffle([name, ...pickN(ZOOM.filter((z) => z[1] !== name), 3).map((z) => z[1])]);
         const good = opts.indexOf(name), choices = opts.map((t, i) => ({ t, ...TILES[i] }));
         const inner = h('div', { style: { fontSize: '120px', lineHeight: 1, transformOrigin: `${rnd(35, 65)}% ${rnd(35, 65)}%` } }, em);
-        const box = h('div', { style: { width: 'min(60vw,300px)', height: 'min(60vw,300px)', borderRadius: '30px', overflow: 'hidden', background: 'rgba(255,255,255,.9)', display: 'grid', placeItems: 'center' } }, inner);
+        const box = h('div.fete-pic', { style: { width: 'min(60vw,31vh,300px)', height: 'min(60vw,31vh,300px)', borderRadius: '30px', overflow: 'hidden', background: 'rgba(255,255,255,.9)', display: 'grid', placeItems: 'center' } }, inner);
         inner.animate([{ transform: 'scale(14)' }, { transform: 'scale(1)' }], { duration: ms, easing: 'cubic-bezier(.3,0,.2,1)', fill: 'forwards' });
         const got = await ask({ label: '🔎 Qu’est-ce que c’est ?', choices, ms, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🔎 Manche ${r + 1} sur ${ROUNDS} · plus tu réponds tôt, plus ça rapporte`), box, tilesGrid(choices), bar, info, loc) });
         if (!ctx.alive) return [];
@@ -940,7 +941,7 @@ export default {
       const score = new Map(), ROUNDS = 4;
       for (let r = 0; r < ROUNDS; r++) {
         const n = 6 + r, set = pickN(ZOOM, n), gone = set[rnd(0, n - 1)];
-        const show = (list) => h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '18px', justifyContent: 'center', maxWidth: '760px', fontSize: 'clamp(44px,8vw,80px)' } }, list.map(([e]) => h('span', e)));
+        const show = (list) => h('div.fete-pic', { style: { display: 'flex', flexWrap: 'wrap', gap: '18px', justifyContent: 'center', maxWidth: '760px', fontSize: 'clamp(44px,8vw,80px)' } }, list.map(([e]) => h('span', e)));
         pause('👀 Mémorise les objets !');
         scene.replaceChildren(h('p.faint', `👀 Manche ${r + 1} sur ${ROUNDS} · ${n} objets`), banner('Mémorisez !'), show(set), timerBar(4500));
         await ctx.wait(4500); if (!ctx.alive) return [];

@@ -58,7 +58,7 @@ export function standingsScene({ before, after, news, height, teams }) {
     const old = before.find((b) => b.p === e.p), from = before.indexOf(old), up = before.some((b) => b.v) ? old.place - e.place : 0;
     const pts = h('b', String(old.v));
     const row = h('div.fete-row', { class: e.place === 1 ? 'top' : '', style: { position: 'absolute', left: 0, right: 0, top: `${i * H}px`, height: `${H - 8}px`, minHeight: 0 } },
-      h('span.rk', medal(e.place)), avatar(e.p, H - 18), nm(e.p),
+      h('span.rk', e.v ? medal(e.place) : `${e.place}.`), avatar(e.p, H - 18), nm(e.p),
       h('span.mv', { style: { color: up > 0 ? '#3ddc97' : '#ff7a90' } }, up ? (up > 0 ? `▲ ${up}` : `▼ ${-up}`) : ''), pts, h('span.faint', 'pts'));
     row.animate([{ transform: `translateY(${(from - i) * H}px)` }, { transform: 'none' }], { duration: 800, delay: 700, easing: 'cubic-bezier(.3,1.3,.5,1)', fill: 'backwards' });
     const d = e.v - old.v;
