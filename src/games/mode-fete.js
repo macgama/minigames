@@ -17,7 +17,7 @@ import { confetti } from '../core/fx.js';
 import { icon } from '../icons.js';
 import { ONE, kbd } from '../core/keys.js';
 import { hostNet, padNet, newRoomCode } from '../core/party-net.js';
-import { pickFresh } from '../core/fresh.js';
+import { pickFresh, nextDeal } from '../core/fresh.js';
 import { QS } from './quiz-duel.js';
 import { FACTS } from './vrai-ou-fake.js';
 import { Q as POLLS } from './majorite.js';
@@ -37,6 +37,8 @@ const COUNT_EMOJI = ['🍓', '⭐', '🐟', '🎈', '🍩', '🐞', '⚽', '🌵
 
 const shuffle = (arr) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const pickN = (arr, n) => shuffle(arr).slice(0, n);
+// Tirage sans redite d'une soirée à l'autre (même mémoire que les jeux solo pour les clés partagées)
+const pickNew = (key, arr, n) => pickFresh(null, { shuffle }, key, arr, n);
 // Jeux solo joués en même temps sur chaque téléphone : on prend leur premier mode à un seul joueur.
 const MULTI = /joueur|duo|duel|soirée|archers|coopération|même écran/i;
 const soloMode = (g) => (g.modes || []).find((m) => m.id !== 'online' && !MULTI.test(m.label))?.id ?? g.modes?.[0]?.id;
@@ -312,12 +314,12 @@ export default {
 
     // 🧠 Quiz express
     async function quizGame() {
-      const items = pickFresh(null, { shuffle }, 'fete:quiz', QS, 5).map(([q, ...ans]) => { const order = shuffle([0, 1, 2, 3]); return { q, good: order.indexOf(0), choices: order.map((j, i) => ({ t: ans[j], ...TILES[i] })) }; });
+      const items = pickNew('quiz', QS, 5).map(([q, ...ans]) => { const order = shuffle([0, 1, 2, 3]); return { q, good: order.indexOf(0), choices: order.map((j, i) => ({ t: ans[j], ...TILES[i] })) }; });
       return quizRounds({ title: '🧠 Quiz', items, ms: 14000 });
     }
     // 🕵️ Vrai ou Fake
     async function fakeGame() {
-      const items = pickFresh(null, { shuffle }, 'fete:vrai', FACTS, 6).map(([q, truth, why]) => ({ q, why, good: truth ? 0 : 1, choices: [{ t: 'Vrai', s: '✅', c: '#2fb36a' }, { t: 'Fake', s: '❌', c: '#ff3d5a' }] }));
+      const items = pickNew('vrai-ou-fake', FACTS, 6).map(([q, truth, why]) => ({ q, why, good: truth ? 0 : 1, choices: [{ t: 'Vrai', s: '✅', c: '#2fb36a' }, { t: 'Fake', s: '❌', c: '#ff3d5a' }] }));
       return quizRounds({ title: '🕵️ Vrai ou Fake', items, ms: 10000, reveal: 2400 });
     }
     // ➕ Calcul mental
@@ -362,7 +364,7 @@ export default {
     // 🗳️ Majorité : on marque en votant comme le plus grand nombre
     async function pollGame() {
       const score = new Map(), ms = 12000;
-      const qs = pickFresh(null, { shuffle }, 'fete:sondage', POLLS, 4);
+      const qs = pickNew('majorite', POLLS, 4);
       for (let r = 0; r < qs.length; r++) {
         const [q, opts] = qs[r];
         const choices = opts.map((t, i) => ({ t, ...TILES[i] }));
@@ -505,7 +507,7 @@ export default {
       scene.replaceChildren(h('div.anim-pop', { style: { fontSize: '70px' } }, g.emoji), banner(g.title),
         h('p.muted', { style: { textAlign: 'center', maxWidth: '560px' } }, remote.length ? '📱 À vos téléphones ! Chacun joue la même partie. Le classement s’affiche quand tout le monde a fini.' : 'Ce jeu se joue sur les téléphones : aucun téléphone n’est connecté, on passe.'),
         timerBar(limit), list, h('button.btn', { onclick: () => finish() }, 'Voir les résultats maintenant'));
-      padState({ phase: 'solo', game: g.id, seed, mode, round, label: `${g.emoji} ${g.title}` });
+      padState({ phase: 'solo', game: g.id, seed, deal: nextDeal(g.id), mode, round, label: `${g.emoji} ${g.title}` });
       await new Promise((resolve) => {
         let over = false;
         finish = () => { if (over) return; over = true; onScore = null; resolve(); };
@@ -752,18 +754,18 @@ export default {
     }
     // 🏙️ Capitales
     async function capitalGame() {
-      const items = pickN(CAPITALS, 6).map(([country, cap]) => { const wrong = pickN(CAPITALS.filter((c) => c[1] !== cap), 3).map((c) => c[1]); const opts = shuffle([cap, ...wrong]); return { q: `Quelle est la capitale : ${country} ?`, good: opts.indexOf(cap), choices: opts.map((t, i) => ({ t, ...TILES[i] })) }; });
+      const items = pickNew('fete:capitales', CAPITALS, 6).map(([country, cap]) => { const wrong = pickN(CAPITALS.filter((c) => c[1] !== cap), 3).map((c) => c[1]); const opts = shuffle([cap, ...wrong]); return { q: `Quelle est la capitale : ${country} ?`, good: opts.indexOf(cap), choices: opts.map((t, i) => ({ t, ...TILES[i] })) }; });
       return quizRounds({ title: '🏙️ Capitales', items, ms: 10000, reveal: 1800 });
     }
     // 🎬 Film en emojis
     async function emojiFilmGame() {
       const pool = [...FILMS, ...EXPRESSIONS];
-      const items = pickN(pool, 6).map(([em, ans]) => { const same = FILMS.some((f) => f[1] === ans) ? FILMS : EXPRESSIONS; const opts = shuffle([ans, ...pickN(same.filter((f) => f[1] !== ans), 3).map((f) => f[1])]); return { q: em, big: 90, good: opts.indexOf(ans), choices: opts.map((t, i) => ({ t, ...TILES[i] })) }; });
+      const items = pickNew('fete:rebus', pool, 6).map(([em, ans]) => { const same = FILMS.some((f) => f[1] === ans) ? FILMS : EXPRESSIONS; const opts = shuffle([ans, ...pickN(same.filter((f) => f[1] !== ans), 3).map((f) => f[1])]); return { q: em, big: 90, good: opts.indexOf(ans), choices: opts.map((t, i) => ({ t, ...TILES[i] })) }; });
       return quizRounds({ title: '🎬 Emojis', items, ms: 12000, reveal: 2000 });
     }
     // ⚖️ Lequel est le plus… ?
     async function compareGame() {
-      const items = pickN(COMPARE, 6).map(([q, a, b, good, why]) => ({ q, why, good, choices: [{ t: a, s: '◀', c: '#3a8bff' }, { t: b, s: '▶', c: '#ff8a1f' }] }));
+      const items = pickNew('fete:compare', COMPARE, 6).map(([q, a, b, good, why]) => ({ q, why, good, choices: [{ t: a, s: '◀', c: '#3a8bff' }, { t: b, s: '▶', c: '#ff8a1f' }] }));
       return quizRounds({ title: '⚖️ Lequel ?', items, ms: 10000, reveal: 2000 });
     }
     // 🔍 L'intrus : dans quel coin ?
@@ -794,7 +796,7 @@ export default {
     async function zoomGame() {
       const score = new Map(), ROUNDS = 5, ms = 12000;
       for (let r = 0; r < ROUNDS; r++) {
-        const [em, name] = pickN(ZOOM, 1)[0];
+        const [em, name] = pickNew('fete:zoom', ZOOM, 1)[0];
         const opts = shuffle([name, ...pickN(ZOOM.filter((z) => z[1] !== name), 3).map((z) => z[1])]);
         const good = opts.indexOf(name), choices = opts.map((t, i) => ({ t, ...TILES[i] }));
         const inner = h('div', { style: { fontSize: '120px', lineHeight: 1, transformOrigin: `${rnd(35, 65)}% ${rnd(35, 65)}%` } }, em);
@@ -855,12 +857,12 @@ export default {
     }
     // 💰 Le juste prix (arrondi au franc)
     async function priceGame() {
-      const items = pickN(ITEMS.filter((i) => i[2] >= 3 && i[2] <= 9999), 3).map(([emoji, name, price]) => ({ emoji, q: `${name} : combien de francs ?`, label: '💰 Prix en CHF ?', answer: Math.round(price) }));
+      const items = pickNew('fete:prix', ITEMS.filter((i) => i[2] >= 3 && i[2] <= 9999), 3).map(([emoji, name, price]) => ({ emoji, q: `${name} : combien de francs ?`, label: '💰 Prix en CHF ?', answer: Math.round(price) }));
       return estimateRounds({ title: '💰 Le juste prix', items, unit: ' CHF' });
     }
     // 📅 En quelle année ?
     async function yearGame() {
-      const items = pickN(EVENTS.filter((e) => e.y >= 1000), 3).map((e) => ({ emoji: e.e, q: e.t, label: '📅 En quelle année ?', answer: e.y }));
+      const items = pickNew('fete:annee', EVENTS.filter((e) => e.y >= 1000), 3).map((e) => ({ emoji: e.e, q: e.t, label: '📅 En quelle année ?', answer: e.y }));
       return estimateRounds({ title: '📅 En quelle année ?', items });
     }
     // 🤫 Le nombre unique : le plus petit nombre choisi par une seule personne gagne
@@ -885,7 +887,7 @@ export default {
     }
     // 🗳️ Qui est le plus susceptible de… ? (on vote pour un joueur, voter comme la majorité rapporte)
     async function whoGame() {
-      const score = new Map(), qs = pickN(WHO, 4), list = [...players.values()];
+      const score = new Map(), qs = pickNew('fete:qui', WHO, 4), list = [...players.values()];
       for (let r = 0; r < qs.length; r++) {
         const choices = list.map((p, i) => ({ k: i, t: p.name, s: p.emoji, c: p.color }));
         const got = await ask({ label: `Qui est le plus susceptible ${qs[r]} ?`, choices, ms: 15000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🫵 Question ${r + 1} sur ${qs.length} · votez comme la majorité !`), qText(`Qui est le plus susceptible ${qs[r]} ?`, 40), h('div', { style: { display: 'flex', gap: '14px', flexWrap: 'wrap', justifyContent: 'center', fontSize: '40px' } }, list.map((p) => h('span', { title: p.name }, p.emoji))), bar, info, loc) });
@@ -1032,7 +1034,7 @@ export function controller(root, params) {
     gameRoot.style.display = '';
     const sendScore = (msg) => { if (g.sent) return; g.sent = { type: 'score', id, round: m.round, ...msg }; net.send(g.sent); };
     g.unmount = mountGame(gameRoot, meta, {
-      seed: m.seed, mode: m.mode,
+      seed: m.seed, deal: m.deal, mode: m.mode,
       onEnd: (res, lower) => sendScore({ score: res.score ?? null, display: String(res.display ?? res.score ?? '—'), lower }),
       onQuit: () => { sendScore({ quit: true }); stopGame(); wrap.replaceChildren(h('div', { style: { fontSize: '70px' } }, '🏳️'), h('div.big-msg', 'Tu as abandonné'), h('p.muted', 'Regarde le grand écran, la suite arrive.')); },
     });
