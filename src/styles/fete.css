@@ -116,3 +116,9 @@
 .fete-tiles.crowd .fete-tile { min-height: clamp(44px, 7vh, 64px); font-size: clamp(14px, 1.8vw, 22px); border-radius: 16px; }
 .fete-pad-tiles.crowd button { min-height: 9.5vh; font-size: 15px !important; border-radius: 16px; padding: 4px; }
 .fete-pad-tiles.crowd button .s { font-size: 24px; }
+
+/* Coup de pouce (sablier) : dans la liste des joueurs du salon et sur la manette */
+.fete-help { border: 1px solid transparent; background: none; border-radius: 10px; padding: 4px 6px; min-width: 36px; min-height: 36px; font-size: 17px; line-height: 1; cursor: pointer; filter: grayscale(1); opacity: 0.4; }
+.fete-help[aria-pressed='true'] { filter: none; opacity: 1; background: rgba(255, 210, 63, 0.18); border-color: #ffd23f; }
+.fete-dense .fete-help { min-width: 28px; min-height: 24px; padding: 2px 4px; font-size: 14px; }
+.fete-help-pad[aria-pressed='true'] { background: rgba(255, 210, 63, 0.18); border-color: #ffd23f; }
