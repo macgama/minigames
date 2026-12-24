@@ -51,6 +51,19 @@ export function endScene({ G, entries, note, double }) {
     h('div.side', { style: { width: '100%' } }, h('div.fete-rows', rows), h('p.faint', crowd ? (double ? 'Manche finale : points doublés ! De +10 pour le 1er à +2 pour le 5e' : 'De +5 pour le 1er à +1 pour le 5e') : double ? 'Manche finale : points doublés ! 1er +6 · 2e +4 · 3e +2' : '1er +3 · 2e +2 · 3e +1')));
 }
 
+/** Révélation des bonus : une ligne par carte jouée, avec les points qu'elle change. */
+export function bonusScene(lines) {
+  const two = (tpl, a, b) => t(tpl).replace(/\{([01])\}/g, (_, i) => (i === '0' ? a.name : b?.name ?? ''));
+  const step = Math.min(1100, 9000 / lines.length);
+  return h('div.fete-reveal', { class: lines.length > 7 ? 'wide' : '' }, h('div.big-msg', '🎁 Les bonus !'), h('div.list', lines.map((l, i) => {
+    const row = h('div.fete-row', h('span.ic', l.icon), avatar(l.by, 42), h('span.tx', { translate: 'no' }, two(l.text, l.by, l.to)),
+      l.d.map(([p, v]) => h('span.dl', { class: v > 0 ? 'up' : 'down' }, avatar(p, 28), `${v > 0 ? '+' : '−'}${Math.abs(v)}`)));
+    row.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1.06)', offset: 0.7 }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 350 + i * step, easing: 'ease-out', fill: 'backwards' });
+    setTimeout(() => { if (row.isConnected) (l.d.some(([p, v]) => p === l.by && v < 0) ? sfx.bad : sfx.pop)(); }, 350 + i * step);
+    return row;
+  })));
+}
+
 /** Classement de la soirée : chaque ligne glisse de son ancienne place vers la nouvelle. */
 export function standingsScene({ before, after, news, height, teams }) {
   const cols = after.length > 8 ? 2 : 1, n = Math.ceil(after.length / cols), H = Math.max(42, Math.min(66, Math.floor(height / n)));
@@ -63,6 +76,7 @@ export function standingsScene({ before, after, news, height, teams }) {
       h('span.mv', { style: { color: up > 0 ? '#3ddc97' : '#ff7a90' } }, up ? (up > 0 ? `▲ ${up}` : `▼ ${-up}`) : ''), pts, h('span.faint', 'pts'));
     row.animate([{ transform: `translate(${(Math.floor(from / n) - Math.floor(i / n)) * 102.4}%, ${((from % n) - (i % n)) * H}px)` }, { transform: 'none' }], { duration: 800, delay: 700, easing: 'cubic-bezier(.3,1.3,.5,1)', fill: 'backwards' });
     const d = e.v - old.v;
+    if (d < 0) setTimeout(() => { if (pts.isConnected) { pts.textContent = String(e.v); pts.style.color = '#ff7a90'; sfx.bad(); } }, 400); // points perdus à cause d'un bonus
     for (let k = 1; k <= d; k++) setTimeout(() => { if (pts.isConnected) { pts.textContent = String(old.v + k); sfx.tick(); } }, 250 + k * Math.min(120, 500 / d));
     box.append(row);
   });
@@ -97,6 +111,7 @@ export function awards(list, winners = []) {
   give('🧠', 'Le cerveau', best((p) => p.st.right, 3), (v) => `${v} bonnes réponses`);
   give('🥁', 'Doigts de feu', best((p) => p.st.taps, 40), (v) => `${v} taps au total`);
   give('💥', 'Tête brûlée', best((p) => p.st.outs, 2), (v) => `${v} explosions et éliminations`);
+  give('😈', 'Le saboteur', best((p) => p.st.hits, 2), (v) => `${v} coups bas réussis`);
   give('🧱', 'Toujours là', best((p) => p.st.places.filter((x) => x && x <= 3).length, 3), (v) => `Des points dans ${v} épreuves`);
   const fun = [['🎉', 'L’âme de la fête', 'Sans toi, c’était triste'], ['🍿', 'Le meilleur public', 'Toujours là pour applaudir'], ['😎', 'Toujours cool', 'Même pas stressé'], ['🎭', 'La star incomprise', 'Trop de talent d’un coup'],
     ['🐢', 'Lentement mais sûrement', 'Rien ne sert de courir'], ['🕶️', 'L’agent secret', 'A caché son jeu jusqu’au bout'], ['🍕', 'Venu pour la pizza', 'Et ça se respecte'], ['🦄', 'La licorne', 'Un style de jeu unique au monde'],

@@ -16,6 +16,8 @@
  * Rythme « Tranquille » (session.pace) : plus de temps partout, et la vitesse ne rapporte plus de points.
  * Coup de pouce (p.help) : avantage choisi par un joueur dans les épreuves de vitesse, visible de tous dans le salon.
  *
+ * Bonus (fete-bonus.js) : écran → manette hand {to, hand, …} et fx {fx} (farces) ; manette → écran bonus {id, b, to}.
+ *
  * Photos des joueurs : gardées en mémoire seulement, effacées à la fin de la partie.
  * Chaque épreuve renvoie fin(valeur, détail, note) : valeurs égales = même place, valeur null = aucun point.
  */
@@ -37,6 +39,7 @@ import { ITEMS } from './prix-juste.js';
 import { EVENTS } from './frise-chrono.js';
 import { CAPITALS, COMPARE, ODD_PAIRS, ZOOM, WHO } from './fete-data.js';
 import { NOT_FAMILY, FRIENDS_BOOST, QUIZ_LIKE, WHO_FRIENDS, POLLS_FRIENDS } from '../data/fete-ambiance.js';
+import { bonusOf, START_HAND, MAX_HAND, usable, drawBonus, defend, applyBonus } from './fete-bonus.js';
 import { INKS } from '../data/encres.js';
 import { AIRS, FAMILLES } from '../data/airs.js';
 import { BRUITS, pickDecoys } from '../data/bruits.js';
@@ -44,7 +47,7 @@ import { tuneSound, noiseSound, playSound, stopSound } from '../core/synth.js';
 import { blobSender, blobReceiver, isImageData } from '../core/blobs.js';
 import { t as tr } from '../core/i18n.js';
 import { canParty, trialLeft } from '../core/premium.js';
-import { TEAMS, avatar, chip, chips, names, withPlaces, endScene, standingsScene, newsOf, awards, podium, souvenir, shrink, souvenirCard, ptsTxt, say } from './fete-ui.js';
+import { TEAMS, avatar, chip, chips, names, withPlaces, endScene, standingsScene, newsOf, awards, podium, souvenir, shrink, souvenirCard, ptsTxt, say, bonusScene } from './fete-ui.js';
 
 const GOAL = 60;
 /** Joueurs au maximum. Le relais (FeteRoom, dépôt mmosports) doit accepter au moins autant de manettes, plus l'écran. */
@@ -128,7 +131,7 @@ function epreuve(id) {
 
 export default {
   start(ctx) {
-    session ||= { room: newRoomCode(), players: new Map(), net: null, status: 'connecting', picked: [], mins: 20, mood: 'family', pace: 'normal', vote: true, teams: false };
+    session ||= { room: newRoomCode(), players: new Map(), net: null, status: 'connecting', picked: [], mins: 20, mood: 'family', pace: 'normal', bonus: true, vote: true, teams: false };
     const openRoom = () => {
       session.net = hostNet(session.room, (st) => {
         if (st === 'taken') { session.net.close(); session.room = newRoomCode(); openRoom(); listen(); lobby(); return; }
@@ -153,11 +156,11 @@ export default {
     let phase = 'lobby';
     const scene = h('div.center-stage.fete'); ctx.stage.append(scene);
 
-    const newStats = () => ({ right: 0, time: 0, taps: 0, outs: 0, places: [], ranks: [], climb: 0 });
+    const newStats = () => ({ right: 0, time: 0, taps: 0, outs: 0, hits: 0, places: [], ranks: [], climb: 0 });
     const welcome = (p) => net.send({ type: 'welcome', id: p.id, color: p.color, emoji: p.emoji, help: !!p.help, room: session.room });
     const late = new Map(); // arrivés en pleine épreuve : ils entrent à la suivante
     const addPlayer = (id, name, local = false) => {
-      if (players.has(id)) { const p = players.get(id); p.gone = false; welcome(p); if (lastPad) net.send(lastPad); return; }
+      if (players.has(id)) { const p = players.get(id); p.gone = false; welcome(p); if (lastPad) net.send(lastPad); sendHand(p); return; }
       if (players.size + late.size >= MAX_PLAYERS) { net.send({ type: 'late', id, full: true }); return; }
       if (phase === 'play') { late.set(id, name); net.send({ type: 'late', id }); return; }
       const used = [...players.values()].map((p) => p.color);
@@ -166,6 +169,27 @@ export default {
       const p = { id, name: (name || `Joueur ${i + 1}`).slice(0, 14), color: COLORS[i], emoji: ANIMALS[i], pos: 0, local, pts: 0, st: newStats(), team: teamSize(1) < teamSize(0) ? 1 : 0 };
       players.set(id, p); welcome(p);
       sfx.pop(); lobby();
+    };
+    // ——— Bonus : une carte par épreuve et par joueur, jouée sur le téléphone pendant les règles ———
+    let plays = [], bonusFor = null, onBonus = null; // cartes jouées, épreuve dont les règles sont affichées, mise à jour de l'écran
+    const bonusOn = () => session.bonus && players.size > 1;
+    const deal = (p, n = 1) => { for (let i = 0; i < n && p.hand.length < MAX_HAND; i++) p.hand.push(p.fresh = drawBonus(p.hand, players.size)); };
+    const foe = (p, q) => q !== p && !(session.teams && players.size >= 4 && q.team === p.team);
+    /** Envoie sa main à un joueur, avec les cibles possibles tant que les règles sont affichées. */
+    const sendHand = (p) => {
+      if (p.local || !p.hand) return;
+      const mine = plays.find((x) => x.p === p);
+      net.send({ type: 'hand', to: p.id, hand: p.hand, fresh: p.fresh, open: !!bonusFor, played: mine ? [mine.id, mine.to?.name] : null, no: bonusFor ? p.hand.filter((b) => !usable(b, bonusFor)) : [],
+        who: bonusFor ? [...players.values()].filter((q) => q !== p && !q.gone).map((q) => [q.id, q.name, q.emoji, q.color, foe(p, q) ? 1 : 0, q.help ? 1 : 0]) : [] });
+    };
+    /** Un joueur joue une carte, en change, ou la reprend (b vide). */
+    const playBonus = (p, b, to) => {
+      if (!bonusFor || !p.hand) return;
+      const old = plays.find((x) => x.p === p), B = b && bonusOf(b), q = players.get(to);
+      if (b && (!(p.hand.includes(b) || old?.id === b) || !usable(b, bonusFor) || (B.target && (!q || q === p || q.gone || (B.target === 'foe' && !foe(p, q)) || (B.prank && q.help))))) return;
+      if (old) { p.hand.push(old.id); plays = plays.filter((x) => x !== old); }
+      if (b) { p.hand.splice(p.hand.indexOf(b), 1); plays.push({ p, id: b, to: B.target ? q : null }); sfx.pop(); }
+      sendHand(p); onBonus?.();
     };
     /** Coup de pouce : demandé sur le téléphone du joueur, ou réglé pour lui dans le salon. */
     const setHelp = (p, on) => { p.help = on; welcome(p); lobby(); };
@@ -187,6 +211,7 @@ export default {
         else if (players.has(m.id)) players.get(m.id).gone = true;
       }
       if (m.type === 'go' && onGo && players.has(m.id)) onGo(players.get(m.id));
+      if (m.type === 'bonus' && players.has(m.id)) playBonus(players.get(m.id), m.b, m.to);
       if (m.type === 'help' && players.has(m.id)) setHelp(players.get(m.id), !!m.on);
       if (m.type === 'part' && players.has(m.from)) photos.part(m);
       if (m.type === 'nophoto' && players.has(m.id)) { players.get(m.id).photo = null; lobby(); }
@@ -248,6 +273,7 @@ export default {
         list.length ? h('span.faint', { style: { fontSize: '13px' } }, '⏳ Coup de pouce : touche le sablier d’un joueur pour l’avantager dans les épreuves de vitesse.') : '',
         picked.length ? '' : seg('Durée', 'mins', DURATIONS.map((d) => [d, `${d} min`])),
         picked.length ? '' : seg('Épreuve suivante', 'vote', [[true, '🗳️ Vote'], [false, '🎲 Hasard']]),
+        list.length > 1 ? seg('Bonus', 'bonus', [[true, '🎁 Avec'], [false, 'Sans']]) : '',
         teamOk ? seg('Équipes', 'teams', [[false, 'Chacun pour soi'], [true, '🔴 🔵 2 équipes']]) : '',
         teamOk && session.teams ? h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } }, h('button.btn.btn-sm', { onclick: () => { shuffle(list).forEach((p, i) => { p.team = i % 2; }); sfx.pop(); lobby(); } }, '🔀 Mélanger les équipes'), h('span.faint', { style: { fontSize: '13px' } }, 'Touche un joueur pour le changer d’équipe.')) : '',
       ];
@@ -326,18 +352,31 @@ export default {
     /** Règles : elles restent affichées jusqu'à ce que le joueur 1 lance l'épreuve. */
     async function readRules(G, head, final) {
       const b = boss();
+      const phones = [...players.values()].filter((p) => !p.local && !p.gone), played = h('div.fete-bonus-line');
+      plays = []; bonusFor = bonusOn() && phones.length ? G : null;
+      if (bonusFor) phones.forEach((p) => { if (!p.hand) { p.hand = []; deal(p, START_HAND); } p.fresh = null; });
+      onBonus = () => played.replaceChildren(...(plays.length ? [h('span', plays.length > 1 ? `🤫 ${plays.length} bonus joués en secret` : '🤫 1 bonus joué en secret'), ...plays.map((x) => avatar(x.p, 34))] : [h('span', '🎁 Un bonus à jouer ? Choisis-le sur ton téléphone avant le départ.')]));
+      if (bonusFor) onBonus();
       const pad = (who) => padState({ phase: 'ready', boss: who, bossName: b?.name, icon: G.icon, name: G.name, how: G.how, final });
       const hint = h('div.fete-boss');
       const launch = h('button.btn.btn-primary.btn-lg', { onclick: () => onGo?.(null) }, '▶ Lancer l’épreuve');
       hint.replaceChildren(...(b && !b.local ? [avatar(b, 56), h('span', `📱 ${b.name}, lance l’épreuve quand tout le monde a lu !`)] : [h('span', 'Tout le monde a lu ? C’est parti !')]));
-      scene.replaceChildren(h('p.faint', head), final ? h('div.fete-final', '🔥 MANCHE FINALE · points doublés') : '', h('div.anim-pop', { style: { fontSize: '84px', lineHeight: 1.1 } }, G.icon), banner(G.name),
-        h('div.panel.fete-rules', h('div', G.how), G.solo ? h('ol', { style: { marginTop: '14px' } }, G.solo.rules.map((r) => h('li', r))) : ''), hint, launch);
-      sfx.go(); pad(b?.id);
+      scene.replaceChildren(h('p.faint', head), final ? h('div.fete-final', '🔥 MANCHE FINALE · points doublés') : '', h('div.anim-pop', { style: { fontSize: G.solo ? '60px' : '84px', lineHeight: 1.1 } }, G.icon), banner(G.name),
+        h('div.panel.fete-rules', h('div', G.how), G.solo ? h('ol', { style: { marginTop: '14px' } }, G.solo.rules.map((r) => h('li', r))) : ''), bonusFor ? played : '', hint, launch);
+      sfx.go(); pad(b?.id); if (bonusFor) phones.forEach(sendHand);
       let open = false, go;
       // le joueur 1 est parti chercher à boire : après 40 s, n'importe quel téléphone peut lancer
       ctx.timeout(() => { if (onGo !== go) return; open = true; hint.replaceChildren(h('span', '📱 Tout le monde peut lancer l’épreuve !')); pad('*'); }, 40000);
       await new Promise((res) => { go = onGo = (p) => { if (p && p !== b && !open) return; onGo = null; res(); }; });
+      bonusFor = onBonus = null;
+      const { hits, refund } = defend(plays);
+      refund.forEach((x) => { x.p.hand.push(x.id); });
+      plays = plays.filter((x) => !refund.includes(x));
+      // farces : seulement pendant cette épreuve, sur le téléphone visé
+      const fx = Object.fromEntries(hits.filter((x) => bonusOf(x.id).prank && x.how !== 'shield').map((x) => [x.to.id, [x.id, x.by.name]]));
+      if (Object.keys(fx).length) net.send({ type: 'fx', fx });
       if (ctx.alive) sfx.ok();
+      return hits;
     }
     const ranking = () => withPlaces([...players.values()].map((p) => ({ p, v: p.pts })));
     /** Score des équipes : total des membres, ramené à la même taille si une équipe a un joueur de moins. */
@@ -353,7 +392,7 @@ export default {
       phase = 'play';
       const teams = session.teams && players.size >= 4;
       session.sender.clear();
-      players.forEach((p) => { p.pts = 0; p.st = newStats(); });
+      players.forEach((p) => { p.pts = 0; p.st = newStats(); p.hand = p.fresh = null; });
       order = order.filter((id) => { const E = epreuve(id); return E && (!E.min || players.size >= E.min); });
       const manual = order.length > 0, done = [], t0 = Date.now();
       const left = () => Math.min(manual ? Infinity : session.mins * 60_000 - (Date.now() - t0), canParty() ? Infinity : trialLeft() - 45_000);
@@ -367,20 +406,32 @@ export default {
         const G = epreuve(id);
         const mins = Math.max(1, Math.round(left() / 60000));
         const head = manual ? (order.length > 1 ? `Épreuve ${done.length + 1} sur ${order.length}` : '') : double ? `Épreuve ${done.length + 1}` : `Épreuve ${done.length + 1} · encore ${mins} min environ`;
-        await readRules(G, head, double); if (!ctx.alive) return;
+        const hits = await readRules(G, head, double); if (!ctx.alive) return;
         const { entries, note } = await (G.solo ? soloGame(G.solo) : RUN[G.id]()); if (!ctx.alive) return;
         onTap = onPick = onNum = onScore = null;
         const before = ranking();
-        entries.forEach((e) => { e.gain = e.v == null ? 0 : Math.max(0, (entries.length >= CROWD ? 6 : 4) - e.place) * (double ? 2 : 1); e.p.pts += e.gain; e.p.st.places.push(e.v == null ? 0 : e.place); });
+        entries.forEach((e) => { e.gain = e.v == null ? 0 : Math.max(0, (entries.length >= CROWD ? 6 : 4) - e.place) * (double ? 2 : 1); });
         done.push(id);
-        const after = ranking();
-        after.forEach((e) => { const r = e.p.st.ranks; if (done.length > 1) e.p.st.climb = Math.max(...r) - e.place; r.push(e.place); });
         const won = entries.filter((e) => e.gain && e.place === 1).map((e) => e.p);
-        const rows = entries.map((e) => [e.p.id, e.v == null ? 0 : e.place, e.gain, e.p.pts, after.find((a) => a.p === e.p).place]);
-        padState({ phase: 'result', rows, tie: won.length > 1, boss: boss()?.id });
+        const bonus = plays.length ? applyBonus({ plays, hits, gains: new Map(entries.map((e) => [e.p, e.gain])), bank: (p) => p.pts, winners: won }) : null;
+        hits.forEach((x) => { if (x.how !== 'shield') x.by.st.hits++; });
+        entries.forEach((e) => { e.p.pts += e.gain; e.p.st.places.push(e.v == null ? 0 : e.place); });
+        // ceux qui n'ont pas marqué piochent un bonus ; si tout le monde a marqué, c'est le dernier
+        if (bonusOn() && !final) { const low = entries.filter((e) => !e.gain); (low.length ? low : entries.filter((e) => e.place === entries[entries.length - 1].place)).forEach((e) => { if (e.p.hand && !e.p.gone) deal(e.p); }); }
+        const sendResult = (list, b) => padState({ phase: 'result', rows: entries.map((e) => [e.p.id, e.v == null ? 0 : e.place, e.gain, e.p.pts, list.find((a) => a.p === e.p).place]), tie: won.length > 1, boss: boss()?.id, b });
+        players.forEach(sendHand); sendResult(ranking());
         scene.replaceChildren(endScene({ G, entries, note, double })); scene.scrollTop = 0;
         won.length ? (sfx.win(), confetti()) : sfx.lose();
         await waitGo(calm(5000 + Math.min(entries.length, 10) * 450)); if (!ctx.alive) return;
+        if (bonus) {
+          bonus.delta.forEach((d, p) => { p.pts = Math.max(0, p.pts + d); });
+          scene.replaceChildren(bonusScene(bonus.lines)); scene.scrollTop = 0; sfx.go();
+          sendResult(ranking(), Object.fromEntries([...bonus.delta].filter(([, d]) => d).map(([p, d]) => [p.id, d])));
+          await waitGo(calm(3600 + Math.min(bonus.lines.length * 1100, 9000))); if (!ctx.alive) return;
+        }
+        plays = [];
+        const after = ranking();
+        after.forEach((e) => { const r = e.p.st.ranks; if (done.length > 1) e.p.st.climb = Math.max(...r) - e.place; r.push(e.place); });
         if (!final) {
           scene.replaceChildren(...standingsScene({ before, after, news: newsOf(before, after), teams: teams ? byTeam(teamRanking()) : null, height: ctx.stage.clientHeight / (Number(getComputedStyle(scene).zoom) || 1) - (teams ? 330 : 190) }));
           await waitGo(calm(5200)); if (!ctx.alive) return;
@@ -440,13 +491,15 @@ export default {
      * Pose une question à choix. Résout avec Map joueur -> {k, t} (k : réponse, ou tableau si count > 1 ; t : ms).
      * draw(info) affiche la scène ; info est mis à jour à chaque réponse.
      */
-    function ask({ label, choices, ms, count = 1, cols = 2, fixed = false, draw }) {
+    /** Joker : numéros de mauvaises réponses à cacher sur le téléphone du joueur, { idJoueur: [k, k] }. */
+    const jokers = (n, good) => (good == null || n < 4 ? {} : Object.fromEntries(plays.filter((x) => x.id === 'joker').map((x) => [x.p.id, shuffle([...Array(n).keys()].filter((k) => k !== good)).slice(0, 2)])));
+    function ask({ label, choices, ms, count = 1, cols = 2, fixed = false, good = null, draw }) {
       ms = fixed ? calm(ms) : paced(ms);
       return new Promise((res) => {
         const got = new Map(), seqs = new Map(), t0 = performance.now();
         const info = answered(got);
         draw(info, timerBar(ms), localChoices(choices.map((c, i) => ({ ...c, s: c.s || c.t, k: c.k ?? i }))));
-        padState({ phase: 'choose', label, count, cols, slow: slow(), choices: choices.map((c, i) => ({ k: c.k ?? i, t: c.t, c: c.c, f: c.f, s: c.s })) });
+        padState({ phase: 'choose', label, count, cols, slow: slow(), cut: jokers(choices.length, good), choices: choices.map((c, i) => ({ k: c.k ?? i, t: c.t, c: c.c, f: c.f, s: c.s })) });
         let over = false;
         const finish = () => { if (over) return; over = true; onPick = null; res(got); };
         onPick = (p, k) => {
@@ -487,7 +540,7 @@ export default {
       const score = new Map(), hits = new Map();
       for (let r = 0; r < items.length; r++) {
         const it = items[r];
-        const got = await ask({ label: `${title} ${r + 1}/${items.length}`, choices: it.choices, ms, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `${title} · ${r + 1} sur ${items.length}`), qText(it.q, it.big || 34), tilesGrid(it.choices), bar, info, loc) });
+        const got = await ask({ label: `${title} ${r + 1}/${items.length}`, choices: it.choices, good: it.good, ms, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `${title} · ${r + 1} sur ${items.length}`), qText(it.q, it.big || 34), tilesGrid(it.choices), bar, info, loc) });
         if (!ctx.alive) return [];
         const right = [...got].filter(([, a]) => a.k === it.good).sort((a, b) => a[1].t - b[1].t);
         right.forEach(([p, a]) => { score.set(p, (score.get(p) || 0) + speedPts(a.t, ms)); hits.set(p, (hits.get(p) || 0) + 1); nailed(p, a.t); });
@@ -949,7 +1002,7 @@ export default {
         const grid = h('div', { style: { display: 'grid', gridTemplateColumns: `repeat(${COLS},1fr)`, gap: '2px', fontSize: 'clamp(22px,4.4vw,42px)', padding: '10px', borderRadius: '20px', background: 'rgba(255,255,255,.05)', position: 'relative' } },
           Array.from({ length: COLS * ROWS }, (_, i) => h('span', { style: { textAlign: 'center' } }, i === y * COLS + x ? b : a)),
           h('div', { style: { position: 'absolute', left: '50%', top: 0, bottom: 0, width: '2px', background: 'rgba(255,255,255,.25)' } }), h('div', { style: { position: 'absolute', top: '50%', left: 0, right: 0, height: '2px', background: 'rgba(255,255,255,.25)' } }));
-        const got = await ask({ label: '🔍 Où est l’intrus ?', choices: QUAD, ms: 15000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🔍 Manche ${r + 1} sur ${ROUNDS} · un emoji n’est pas comme les autres`), grid, bar, info, loc) });
+        const got = await ask({ label: '🔍 Où est l’intrus ?', choices: QUAD, good, ms: 15000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🔍 Manche ${r + 1} sur ${ROUNDS} · un emoji n’est pas comme les autres`), grid, bar, info, loc) });
         if (!ctx.alive) return [];
         const right = [...got].filter(([, v]) => v.k === good).sort((m, n) => m[1].t - n[1].t);
         right.forEach(([p, a], i) => { score.set(p, (score.get(p) || 0) + (i === 0 ? 3 : 2)); nailed(p, a.t); });
@@ -991,7 +1044,7 @@ export default {
         const opts = shuffle([name, ...pickN(ZOOM.filter((z) => z[1] !== name), 3).map((z) => z[1])]);
         const good = opts.indexOf(name), choices = opts.map((t, i) => ({ t, ...TILES[i] }));
         const { box, hint } = mysteryPic(em, looks[r % looks.length], slow() ? paced(ms) : ms);
-        const got = await ask({ label: '🔎 Qu’est-ce que c’est ?', choices, ms, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', slow() ? `🔎 Manche ${r + 1} sur ${ROUNDS}` : `🔎 Manche ${r + 1} sur ${ROUNDS} · plus tu réponds tôt, plus ça rapporte`), h('b', hint), box, tilesGrid(choices), bar, info, loc) });
+        const got = await ask({ label: '🔎 Qu’est-ce que c’est ?', choices, good, ms, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', slow() ? `🔎 Manche ${r + 1} sur ${ROUNDS}` : `🔎 Manche ${r + 1} sur ${ROUNDS} · plus tu réponds tôt, plus ça rapporte`), h('b', hint), box, tilesGrid(choices), bar, info, loc) });
         if (!ctx.alive) return [];
         const right = [...got].filter(([, v]) => v.k === good).sort((a, b) => a[1].t - b[1].t);
         right.forEach(([p, v]) => { score.set(p, (score.get(p) || 0) + speedPts(v.t, ms)); nailed(p, v.t); });
@@ -1019,7 +1072,7 @@ export default {
         disc.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.14)' }, { transform: 'scale(1)' }], { duration: 700, iterations: Infinity });
         let open = true;
         const again = () => { if (open) { play(); ctx.timeout(again, (dur + loop) * 1000); } };
-        const got = await ask({ label: `${title} ${r + 1}/${items.length}`, choices, ms, draw: (info, bar, loc) => { scene.replaceChildren(h('p.faint', `${title} · ${r + 1} sur ${items.length}`), it.hint ? h('b', it.hint) : '', disc, help, tilesGrid(choices), bar, info, loc); again(); } });
+        const got = await ask({ label: `${title} ${r + 1}/${items.length}`, choices, good, ms, draw: (info, bar, loc) => { scene.replaceChildren(h('p.faint', `${title} · ${r + 1} sur ${items.length}`), it.hint ? h('b', it.hint) : '', disc, help, tilesGrid(choices), bar, info, loc); again(); } });
         open = false; if (!ctx.alive) return [];
         const right = [...got].filter(([, a]) => a.k === good).sort((a, b) => a[1].t - b[1].t);
         right.forEach(([p, a]) => { score.set(p, (score.get(p) || 0) + speedPts(a.t, ms)); hits.set(p, (hits.get(p) || 0) + 1); nailed(p, a.t); });
@@ -1051,7 +1104,7 @@ export default {
         scene.replaceChildren(banner('🙈'), h('div', { style: { fontSize: '90px' } }, '🌫️')); await ctx.wait(900);
         const opts = shuffle([gone, ...pickN(set.filter((s) => s !== gone), 3)]);
         const good = opts.indexOf(gone), choices = opts.map(([e, t], i) => ({ t, s: e, c: TILES[i].c }));
-        const got = await ask({ label: '👀 Lequel a disparu ?', choices, ms: 10000, draw: (info, bar, loc) => scene.replaceChildren(banner('Lequel a disparu ?'), show(shuffle(set.filter((s) => s !== gone))), tilesGrid(choices), bar, info, loc) });
+        const got = await ask({ label: '👀 Lequel a disparu ?', choices, good, ms: 10000, draw: (info, bar, loc) => scene.replaceChildren(banner('Lequel a disparu ?'), show(shuffle(set.filter((s) => s !== gone))), tilesGrid(choices), bar, info, loc) });
         if (!ctx.alive) return [];
         const right = [...got].filter(([, v]) => v.k === good).sort((a, b) => a[1].t - b[1].t);
         right.forEach(([p, v]) => { score.set(p, (score.get(p) || 0) + speedPts(v.t, 10000)); nailed(p, v.t); });
@@ -1254,19 +1307,44 @@ export function controller(root, params) {
     setTimeout(() => { b.disabled = false; }, 1200);
     return b;
   };
+  // ——— Bonus ———
+  let hand = null, fxNote = null;
+  const bonusBox = h('div.fete-bonus');
+  const sendBonus = (b, to) => { net.send({ type: 'bonus', id, b, to }); vibrate(14); };
+  const paintBonus = () => {
+    if (!hand?.open || (!hand.hand.length && !hand.played)) { bonusBox.replaceChildren(); return; }
+    if (hand.played) {
+      const B = bonusOf(hand.played[0]);
+      bonusBox.replaceChildren(h('div.fete-bonus-card.on', h('span.ic', B.icon), h('div', h('b', B.name), hand.played[1] ? h('small', `Cible : ${hand.played[1]}`) : h('small', '🤫 Bonus prêt !'))), h('button.btn.btn-sm.btn-ghost', { onclick: () => sendBonus(null) }, 'Reprendre ce bonus'));
+      return;
+    }
+    bonusBox.replaceChildren(h('b', '🎁 Jouer un bonus ? (facultatif)'), ...hand.hand.map((k) => { const B = bonusOf(k), off = hand.no.includes(k);
+      return h('button.fete-bonus-card', { disabled: off, onclick: () => (B.target ? target(B) : sendBonus(k)) }, h('span.ic', B.icon), h('div', h('b', B.name), h('small', off ? 'Ne sert à rien dans cette épreuve' : B.desc))); }));
+  };
+  const target = (B) => {
+    const list = hand.who.filter((q) => B.target === 'any' || q[4]);
+    bonusBox.replaceChildren(h('b', B.target === 'any' ? `${B.icon} Qui va gagner ?` : `${B.icon} Contre qui ?`), h('div.fete-targets', list.map(([to, n, emoji, color, , help]) => h('button', { disabled: !!(B.prank && help), style: { '--pc': color }, onclick: () => sendBonus(B.id, to) }, h('span', emoji), h('b', { translate: 'no' }, n)))),
+      B.prank && list.some((q) => q[5]) ? h('small.faint', 'Pas de farce contre un joueur avec coup de pouce ⏳') : '', h('button.btn.btn-sm.btn-ghost', { onclick: paintBonus }, 'Annuler'));
+  };
+  /** Farce reçue : retourne ou brouille l'écran jusqu'à la fin de l'épreuve. */
+  const prank = (fx) => { wrap.classList.toggle('fx-flip', fx?.[0] === 'flip'); wrap.classList.toggle('fx-fog', fx?.[0] === 'fog'); fxNote?.remove(); fxNote = null;
+    if (fx) { root.append(fxNote = h('div.fete-fx', say(fx[0] === 'flip' ? '🙃 {0} a retourné ton écran !' : '🌫️ {0} t’envoie du brouillard !', fx[1]))); vibrate([40, 40, 40]); } };
   const ready = (m) => {
     const mineToGo = m.boss === id || m.boss === '*';
     wrap.replaceChildren(m.final ? h('div.fete-final', '🔥 POINTS DOUBLÉS') : '', h('div', { style: { fontSize: '60px', lineHeight: 1.1 } }, m.icon), h('div.big-msg', { style: { fontSize: '28px' } }, m.name),
       h('div.panel', { style: { padding: '16px 18px', fontSize: '18px', lineHeight: 1.4, maxWidth: '420px' } }, m.how),
       mineToGo ? goBtn('▶ Lancer l’épreuve') : h('p.muted', `Lis bien les règles ! ${m.bossName || '…'} lance l’épreuve.`),
-      mineToGo ? h('p.faint', { style: { margin: 0 } }, 'Attends que tout le monde ait lu les règles.') : '', helpButton());
+      mineToGo ? h('p.faint', { style: { margin: 0 } }, 'Attends que tout le monde ait lu les règles.') : '', bonusBox, helpButton());
+    paintBonus();
   };
   const result = (m) => {
     const r = (m.rows || []).find((x) => x[0] === id);
     if (!r) { wrap.replaceChildren(mine(110), h('div.big-msg', 'Regarde l’écran')); return; }
     const [, place, gain, pts, rank] = r, won = place === 1;
+    const extra = m.b?.[id], fresh = !m.b && hand?.fresh && bonusOf(hand.fresh);
     const line = won ? (m.tie ? 'Vainqueur ex æquo !' : 'Tu gagnes l’épreuve !') : gain ? `${place}e de l’épreuve` : 'Pas de point cette fois';
     wrap.replaceChildren(won ? h('div.fete-winner', mine(130)) : mine(110), h('div.big-msg', line), gain ? h('div.score-big.grad-text', `+${gain}`) : h('div', { style: { fontSize: '50px' } }, '💪'),
+      extra ? h('div.fete-extra', { class: extra > 0 ? 'up' : 'down' }, `🎁 Bonus : ${extra > 0 ? '+' : '−'}${Math.abs(extra)}`) : '', fresh ? h('div.fete-extra', '🎁 Nouveau bonus : ', h('b', `${fresh.icon} ${tr(fresh.name)}`)) : '',
       h('p.muted', { style: { margin: 0 } }, `Total : ${ptsTxt(pts)}`), h('p.muted', { style: { margin: 0 } }, rank === 1 ? 'Tu es en tête de la soirée 👑' : `Tu es ${rank}e de la soirée`), m.boss === id ? goBtn('Suite ▶') : '');
     if (won) vibrate([30, 50, 30]);
   };
@@ -1289,7 +1367,7 @@ export function controller(root, params) {
     const need = Math.max(1, m.count || 1); let n = 0;
     const prog = h('p.muted', need > 1 ? `0 / ${need}` : m.slow ? 'Prends ton temps' : 'Réponds vite !');
     // même disposition que sur le grand écran : 2 colonnes, même ordre, mêmes couleurs
-    const grid = h('div.fete-pad-tiles', { class: `${m.cols === 1 ? 'one' : ''} ${(m.choices || []).length > 8 ? 'many crowd' : (m.choices || []).length > 4 ? 'many' : ''}` }, (m.choices || []).map((c) => h('button', {
+    const grid = h('div.fete-pad-tiles', { class: `${m.cols === 1 ? 'one' : ''} ${(m.choices || []).length > 8 ? 'many crowd' : (m.choices || []).length > 4 ? 'many' : ''}` }, (m.choices || []).map((c) => h('button', { disabled: !!m.cut?.[id]?.includes(c.k),
       style: { background: c.c || '#555', color: c.f || '#fff', fontSize: String(c.t).length > 14 ? '18px' : '24px' },
       onpointerdown: (e) => {
         e.preventDefault(); if (n >= need) return;
@@ -1334,6 +1412,7 @@ export function controller(root, params) {
   /** Affiche l'état envoyé par le grand écran (null : accueil). */
   function show(m) {
     stopCam?.(); last = m;
+    if (['ready', 'result', 'lobby', 'end'].includes(m?.phase)) prank(null);
     if (m?.phase === 'solo') { playSolo(m); return; }
     stopGame();
     if (m && !['end', 'lobby'].includes(m.phase)) end = null;
@@ -1361,6 +1440,8 @@ export function controller(root, params) {
     if (!me) return;
     if (m.type === 'need' && m.to === id) sender.onNeed(m);
     if (m.type === 'part' && m.to === 'pads') pictures.part(m);
+    if (m.type === 'hand' && m.to === id) { hand = m; paintBonus(); }
+    if (m.type === 'fx') prank(m.fx?.[id]);
     if (m.type === 'state') show(m);
   });
   // Page fermée : on libère la place (et on revient si le navigateur la ressort de son cache)
