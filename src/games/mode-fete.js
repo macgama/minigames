@@ -16,6 +16,11 @@
  * Rythme « Tranquille » (session.pace) : plus de temps partout, et la vitesse ne rapporte plus de points.
  * Coup de pouce (p.help) : avantage choisi par un joueur dans les épreuves de vitesse, visible de tous dans le salon.
  *
+ * Présence : chaque manette envoie alive {id}, l'écran envoie beat {ids} (places occupées). Une manette absente garde sa place (p.gone) ;
+ * elle la reprend avec join {id, dev, auto}. hello {id, known} demande les places à reprendre, seats {to, list} y répond.
+ * dev désigne le téléphone : une place n'en a qu'un, le dernier qui la demande ; l'ancien reçoit freed {id, dev}.
+ * qr {id} : le joueur 1 affiche ou cache le QR code sur le grand écran.
+ *
  * Bonus (fete-bonus.js) : écran → manette hand {to, hand, …} et fx {fx} (farces) ; manette → écran bonus {id, b, to}.
  *
  * Photos des joueurs : gardées en mémoire seulement, effacées à la fin de la partie.
@@ -25,7 +30,7 @@ import qrcode from 'qrcode-generator';
 import { h, clear } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { PCOLORS, PEMOJI } from '../core/players.js';
-import { confetti } from '../core/fx.js';
+import { confetti, toast } from '../core/fx.js';
 import { icon } from '../icons.js';
 import { ONE, kbd } from '../core/keys.js';
 import { hostNet, padNet, newRoomCode } from '../core/party-net.js';
@@ -44,6 +49,7 @@ import { INKS } from '../data/encres.js';
 import { AIRS, FAMILLES } from '../data/airs.js';
 import { BRUITS, pickDecoys } from '../data/bruits.js';
 import { tuneSound, noiseSound, playSound, stopSound } from '../core/synth.js';
+import { tabSeat, knownSeats, saveSeat } from '../core/seat.js';
 import { blobSender, blobReceiver, isImageData } from '../core/blobs.js';
 import { t as tr } from '../core/i18n.js';
 import { canParty, trialLeft } from '../core/premium.js';
@@ -138,6 +144,8 @@ export default {
         session.status = st; session.onStatus?.();
       });
       // l'image souvenir peut être redemandée même après la fin de la partie
+      clearInterval(session.beat);
+      session.beat = setInterval(() => { if (session.net) session.net.send({ type: 'beat', ids: [...[...session.players.values()].filter((p) => !p.gone).map((p) => p.id), ...(session.late?.keys() || [])] }); }, 4000);
       session.net.on((m) => { if (m.type === 'need' && m.to === 'host') session.sender?.onNeed(m); });
     };
     const net = { send: (m) => session.net?.send(m) };
@@ -157,16 +165,28 @@ export default {
     const scene = h('div.center-stage.fete'); ctx.stage.append(scene);
 
     const newStats = () => ({ right: 0, time: 0, taps: 0, outs: 0, hits: 0, places: [], ranks: [], climb: 0 });
-    const welcome = (p) => net.send({ type: 'welcome', id: p.id, color: p.color, emoji: p.emoji, help: !!p.help, room: session.room });
-    const late = new Map(); // arrivés en pleine épreuve : ils entrent à la suivante
-    const addPlayer = (id, name, local = false) => {
-      if (players.has(id)) { const p = players.get(id); p.gone = false; welcome(p); if (lastPad) net.send(lastPad); sendHand(p); return; }
+    const welcome = (p) => net.send({ type: 'welcome', id: p.id, name: p.name, color: p.color, emoji: p.emoji, help: !!p.help, room: session.room });
+    const late = session.late = new Map(); // arrivés en pleine épreuve : ils entrent à la suivante
+    const addPlayer = (id, name, local = false, dev = null, auto = false) => {
+      if (players.has(id)) {
+        const q = players.get(id), other = q.dev && dev && q.dev !== dev;
+        // reconnexion automatique d'un téléphone remplacé, ou dont l'organisateur a libéré la place : refusée
+        if (auto && ((other && !q.gone) || (q.freed && !other))) { net.send({ type: 'freed', id, dev }); return; }
+        if (other) net.send({ type: 'freed', id, dev: q.dev });
+        q.freed = false; q.dev = dev || q.dev;
+        // il reprend sa place : même nom, points, bonus et équipe, et l'écran en cours sur son téléphone
+        const p = players.get(id), was = p.gone; p.gone = false; p.seen = Date.now(); welcome(p); if (lastPad) net.send(lastPad); sendHand(p);
+        if (was || other) { if (p.photo) session.sender.send('face-' + id + '-' + Date.now(), p.photo); if (!away().length) door = false; presence(); if (phase !== 'lobby') { sfx.ok(); toast(`👋 ${p.name} est de retour !`); } }
+        return;
+      }
+      // salon plein : au salon, une place abandonnée est donnée au nouveau
+      if (phase === 'lobby' && players.size >= MAX_PLAYERS) { const free = [...players.values()].find((p) => p.gone); if (free) players.delete(free.id); }
       if (players.size + late.size >= MAX_PLAYERS) { net.send({ type: 'late', id, full: true }); return; }
-      if (phase === 'play') { late.set(id, name); net.send({ type: 'late', id }); return; }
+      if (phase === 'play') { late.set(id, [name, dev]); net.send({ type: 'late', id }); return; }
       const used = [...players.values()].map((p) => p.color);
       const i = Math.max(0, COLORS.findIndex((c) => !used.includes(c)));
       const teamSize = (k) => [...players.values()].filter((p) => p.team === k).length;
-      const p = { id, name: (name || `Joueur ${i + 1}`).slice(0, 14), color: COLORS[i], emoji: ANIMALS[i], pos: 0, local, pts: 0, st: newStats(), team: teamSize(1) < teamSize(0) ? 1 : 0 };
+      const p = { id, name: (name || `Joueur ${i + 1}`).slice(0, 14), color: COLORS[i], emoji: ANIMALS[i], pos: 0, local, dev, seen: local ? 0 : Date.now(), pts: 0, st: newStats(), team: teamSize(1) < teamSize(0) ? 1 : 0 };
       players.set(id, p); welcome(p);
       sfx.pop(); lobby();
     };
@@ -193,7 +213,34 @@ export default {
     };
     /** Coup de pouce : demandé sur le téléphone du joueur, ou réglé pour lui dans le salon. */
     const setHelp = (p, on) => { p.help = on; welcome(p); lobby(); };
-    const letIn = () => { const list = [...late]; late.clear(); const keep = phase; phase = 'between'; list.forEach(([id, name]) => addPlayer(id, name)); phase = keep; };
+    // ——— Absents : leur place est gardée, et le QR code réapparaît dans un coin pour qu'ils reviennent ———
+    let hidden = '', onGone = null, door = false;
+    const card = h('div.fete-absent'); card.hidden = true;
+    const panel = h('div.fete-leave.fete-door', { onclick: (e) => { if (e.target === panel) toggleDoor(); } }); panel.hidden = true;
+    const doorBtn = h('button.btn.btn-sm.fete-door-btn', { onclick: () => toggleDoor() }, '📱 QR code'); doorBtn.hidden = true;
+    const away = () => [...players.values()].filter((p) => p.gone);
+    const qrBox = () => { const qr = qrcode(0, 'M'); qr.addData(roomUrl()); qr.make(); return h('div.qr', { html: qr.createSvgTag({ scalable: true, margin: 0 }) }); };
+    function presence() {
+      doorBtn.hidden = phase === 'lobby';
+      if (phase === 'lobby') { door = false; card.hidden = panel.hidden = true; lobby(); return; }
+      const list = away(), key = list.map((p) => p.id).join();
+      if (!list.length) hidden = '';
+      panel.hidden = !door; card.hidden = door || !list.length || hidden === key;
+      if (door) panel.replaceChildren(h('div.panel', qrBox(), h('div.side', h('h2', 'Revenir dans la partie'), h('p', 'Scanne le code, puis touche ton prénom : tu retrouves ta place et tes points.'),
+        h('div.fete-code', h('span.faint', 'Code du salon'), h('b.mono', { translate: 'no' }, session.room)),
+        h('div.players-list', [...players.values()].filter((p) => !p.local).sort((a, b) => !!b.gone - !!a.gone).map((p) => h('div.player-row', { class: p.gone ? 'gone' : '' }, avatar(p, 30), h('b', { translate: 'no', style: { color: p.color, flex: 1, textAlign: 'left' } }, p.name),
+          p.gone ? h('span.chip', '📵 Absent') : h('button.btn.btn-sm', { title: 'Pour reprendre cette place sur un autre téléphone', onclick: () => freeSeat(p) }, 'Changer de téléphone')))),
+        h('button.btn.btn-primary', { onclick: () => toggleDoor() }, 'Fermer'))));
+      if (!card.hidden) card.replaceChildren(qrBox(),
+        h('div', h('b', '📵 Parti par erreur ?'), h('div', { translate: 'no' }, names(list)), h('small', 'Rescanne le code pour retrouver ta place et tes points.')),
+        h('button.x', { 'aria-label': 'Fermer', onclick: () => { hidden = key; card.hidden = true; } }, '✕'));
+    }
+    const toggleDoor = () => { door = !door; sfx.click(); presence(); };
+    /** L'organisateur libère la place : elle se reprend en scannant le QR code avec n'importe quel téléphone. */
+    const freeSeat = (p) => { p.freed = true; net.send({ type: 'freed', id: p.id, dev: p.dev }); setGone(p); };
+    const setGone = (p) => { if (p.gone) return; p.gone = true; presence(); onGone?.(); };
+    ctx.interval(() => { players.forEach((p) => { if (p.seen && Date.now() - p.seen > 15000) setGone(p); }); }, 2000);
+    const letIn = () => { const list = [...late]; late.clear(); const keep = phase; phase = 'between'; list.forEach(([id, [name, dev]]) => addPlayer(id, name, false, dev)); phase = keep; };
     /** Joueurs encore là (une manette fermée en pleine partie ne bloque plus les autres). */
     const present = () => [...players.values()].filter((p) => !p.gone).length || 1;
     /** Joueur 1 : le premier téléphone encore là, sinon le premier joueur sur cet écran. */
@@ -204,12 +251,13 @@ export default {
     const pick = (id, k) => { const p = players.get(id); if (p && onPick) onPick(p, k); };
     const num = (id, v) => { const p = players.get(id); const n = Math.round(Number(v)); if (p && onNum && Number.isFinite(n)) onNum(p, Math.max(0, Math.min(99999, n))); };
     function onMessage(m) {
-      if (m.type === 'join' && typeof m.id === 'string') addPlayer(m.id, String(m.name || ''));
+      if (m.type === 'join' && typeof m.id === 'string') addPlayer(m.id, String(m.name || ''), false, m.dev, !!m.auto);
       if (m.type === 'leave') {
         late.delete(m.id);
-        if (phase === 'lobby' && players.delete(m.id)) lobby();
-        else if (players.has(m.id)) players.get(m.id).gone = true;
+        const p = players.get(m.id); if (p && (!m.dev || !p.dev || m.dev === p.dev)) setGone(p);
       }
+      if (m.type === 'alive' && players.has(m.id)) { const p = players.get(m.id); if (p.freed || (m.dev && m.dev !== p.dev)) net.send({ type: 'freed', id: m.id, dev: m.dev }); else { p.seen = Date.now(); if (p.gone) addPlayer(m.id, '', false, m.dev, true); } }
+      if (m.type === 'qr' && phase !== 'lobby' && players.has(m.id) && players.get(m.id) === boss()) toggleDoor();
       if (m.type === 'go' && onGo && players.has(m.id)) onGo(players.get(m.id));
       if (m.type === 'bonus' && players.has(m.id)) playBonus(players.get(m.id), m.b, m.to);
       if (m.type === 'help' && players.has(m.id)) setHelp(players.get(m.id), !!m.on);
@@ -219,8 +267,10 @@ export default {
       if (m.type === 'pick') pick(m.id, m.k);
       if (m.type === 'num') num(m.id, m.v);
       if (m.type === 'score' && onScore && players.has(m.id)) onScore(players.get(m.id), m);
-      if (m.type === 'hello' && phase !== 'lobby' && !players.has(m.id)) net.send({ type: 'state', phase: 'pause', text: 'Partie en cours, regarde l’écran' });
+      if (m.type === 'hello') { const known = Array.isArray(m.known) ? m.known : []; net.send({ type: 'seats', to: m.id, list: [...players.values()].filter((p) => !p.local && (p.gone || known.includes(p.id))).map((p) => [p.id, p.name, p.emoji, p.color, p.gone ? 1 : 0]) }); }
     }
+    ctx.stage.append(card, panel); ctx.stage.parentElement.querySelector('.game-header').lastElementChild.before(doorBtn);
+    ctx.onCleanup(() => doorBtn.remove());
     if (!session.net) openRoom();
     listen();
     // Nouvelle partie dans le même salon : on oublie les absents et les manettes reviennent à l'accueil
@@ -292,7 +342,7 @@ export default {
             h('button.btn.btn-sm', { onclick: () => window.open(url, '_blank'), html: icon('share', 16) + ' Ouvrir une manette (nouvel onglet)' })),
           h('div.panel', { style: { padding: '22px', display: 'grid', gap: '14px' } },
             h('h2', { style: { fontSize: '24px' } }, `Joueurs (${list.length}/${MAX_PLAYERS})`),
-            list.length ? h('div.players-list', { class: `${list.length > 4 ? 'fete-two' : ''} ${list.length >= CROWD ? 'fete-dense' : ''}` }, list.map((p) => h('div.player-row', { style: teamed ? { cursor: 'pointer' } : {}, onclick: () => { if (teamed) { p.team = 1 - p.team; sfx.tick(); lobby(); } } }, avatar(p, list.length >= CROWD ? 30 : 44), h('b', { style: { color: p.color, flex: 1, textAlign: 'left' } }, p.name), teamed ? h('span', { style: { fontSize: '20px' } }, TEAMS[p.team].e) : '', h('button.fete-help', { type: 'button', 'aria-pressed': String(!!p.help), 'aria-label': 'Coup de pouce', title: 'Coup de pouce : un avantage dans les épreuves de vitesse', onclick: (e) => { e.stopPropagation(); sfx.tick(); setHelp(p, !p.help); } }, '⏳'), h('span.chip', list.length > 4 ? (p.local ? '🖥️' : '📱') : p.local ? 'sur cet écran' : '📱 manette', p.local && keyOf(p) ? kbd(keyOf(p)[0]) : ''))))
+            list.length ? h('div.players-list', { class: `${list.length > 4 ? 'fete-two' : ''} ${list.length >= CROWD ? 'fete-dense' : ''}` }, list.map((p) => h('div.player-row', { class: p.gone ? 'gone' : '', style: teamed ? { cursor: 'pointer' } : {}, onclick: () => { if (teamed) { p.team = 1 - p.team; sfx.tick(); lobby(); } } }, avatar(p, list.length >= CROWD ? 30 : 44), h('b', { style: { color: p.color, flex: 1, textAlign: 'left' } }, p.name), teamed ? h('span', { style: { fontSize: '20px' } }, TEAMS[p.team].e) : '', h('button.fete-help', { type: 'button', 'aria-pressed': String(!!p.help), 'aria-label': 'Coup de pouce', title: 'Coup de pouce : un avantage dans les épreuves de vitesse', onclick: (e) => { e.stopPropagation(); sfx.tick(); setHelp(p, !p.help); } }, '⏳'), p.gone ? h('button.btn.btn-sm', { onclick: (e) => { e.stopPropagation(); players.delete(p.id); lobby(); } }, '📵 Retirer') : h('span.chip', list.length > 4 ? (p.local ? '🖥️' : '📱') : p.local ? 'sur cet écran' : '📱 manette', p.local && keyOf(p) ? kbd(keyOf(p)[0]) : ''))))
               : h('p.muted', 'En attente des manettes… Scanne le QR code avec un téléphone, ou ajoute des joueurs sur cet écran pour tester.'),
             h('button.btn', { onclick: () => addPlayer('local-' + players.size, null, true), disabled: players.size >= MAX_PLAYERS }, '+ Joueur sur cet écran'),
             settings,
@@ -368,7 +418,7 @@ export default {
     });
     /** Règles : elles restent affichées jusqu'à ce que le joueur 1 lance l'épreuve. */
     async function readRules(G, head, final) {
-      const b = boss();
+      let b = boss();
       const phones = [...players.values()].filter((p) => !p.local && !p.gone), played = h('div.fete-bonus-line');
       plays = []; bonusFor = bonusOn() && phones.length ? G : null;
       if (bonusFor) phones.forEach((p) => { if (!p.hand) { p.hand = []; deal(p, START_HAND); } p.fresh = null; });
@@ -377,7 +427,10 @@ export default {
       const pad = (who) => padState({ phase: 'ready', boss: who, bossName: b?.name, icon: G.icon, name: G.name, how: G.how, final });
       const hint = h('div.fete-boss');
       const launch = h('button.btn.btn-primary.btn-lg', { onclick: () => onGo?.(null) }, '▶ Lancer l’épreuve');
-      hint.replaceChildren(...(b && !b.local ? [avatar(b, 56), h('span', `📱 ${b.name}, lance l’épreuve quand tout le monde a lu !`)] : [h('span', 'Tout le monde a lu ? C’est parti !')]));
+      const showBoss = () => hint.replaceChildren(...(b && !b.local ? [avatar(b, 56), h('span', `📱 ${b.name}, lance l’épreuve quand tout le monde a lu !`)] : [h('span', 'Tout le monde a lu ? C’est parti !')]));
+      showBoss();
+      // le joueur 1 a perdu son téléphone : le suivant prend le relais
+      onGone = () => { if (b?.gone) { b = boss(); showBoss(); pad(b?.id); } };
       scene.replaceChildren(h('p.faint', head), final ? h('div.fete-final', '🔥 MANCHE FINALE · points doublés') : '', h('div.anim-pop', { style: { fontSize: G.solo ? '60px' : '84px', lineHeight: 1.1 } }, G.icon), banner(G.name),
         h('div.panel.fete-rules', h('div', G.how), G.solo ? h('ol', { style: { marginTop: '14px' } }, G.solo.rules.map((r) => h('li', r))) : ''), bonusFor ? played : '', hint, launch);
       sfx.go(); pad(b?.id); if (bonusFor) phones.forEach(sendHand);
@@ -385,7 +438,7 @@ export default {
       // le joueur 1 est parti chercher à boire : après 40 s, n'importe quel téléphone peut lancer
       ctx.timeout(() => { if (onGo !== go) return; open = true; hint.replaceChildren(h('span', '📱 Tout le monde peut lancer l’épreuve !')); pad('*'); }, 40000);
       await new Promise((res) => { go = onGo = (p) => { if (p && p !== b && !open) return; onGo = null; res(); }; });
-      bonusFor = onBonus = null;
+      bonusFor = onBonus = onGone = null;
       const { hits, refund } = defend(plays);
       refund.forEach((x) => { x.p.hand.push(x.id); });
       plays = plays.filter((x) => !refund.includes(x));
@@ -406,7 +459,9 @@ export default {
 
     /** order : épreuves choisies à la main, ou vide pour une soirée minutée (vote ou hasard). mix : piocher dans order au lieu de tout jouer à la suite. */
     async function soiree(order, mix) {
-      phase = 'play';
+      phase = 'play'; doorBtn.hidden = false;
+      players.forEach((p) => { if (p.gone) players.delete(p.id); });
+      if (!players.size) { phase = 'lobby'; presence(); return; }
       const teams = session.teams && players.size >= 4;
       session.sender.clear();
       players.forEach((p) => { p.pts = 0; p.st = newStats(); p.hand = p.fresh = null; });
@@ -1238,9 +1293,11 @@ export default {
 /** Écran manette (ouvert via le QR code). */
 export function controller(root, params) {
   const room = (params.get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
-  const id = 'c-' + Math.random().toString(36).slice(2, 8);
+  let id = 'c-' + Math.random().toString(36).slice(2, 8);
+  const dev = Math.random().toString(36).slice(2, 10); // ce téléphone, pour qu'une place n'en ait qu'un
+  let left = false, beatAt = 0, renewAt = 0, wait = 10000, seats = [], lock = null;
   let me = null, name = '', joined = false, photo = null, last = null, end = null, stopCam = null, waitTimer = null, status = 'signal';
-  const net = padNet(room, (st) => { status = st; showStatus(); if (st === 'online' && joined && me) net.send({ type: 'join', id, name }); });
+  const net = padNet(room, (st) => { status = st; showStatus(); if (st === 'online' && joined && !left) net.send({ type: 'join', id, name, dev, auto: !!me }); });
   document.title = 'Manette · Minigames';
   const wrap = h('div.fete-pad');
   const statusEl = h('p.faint', { style: { position: 'fixed', left: 0, right: 0, bottom: '12px', margin: 0, fontSize: '13px', textAlign: 'center', pointerEvents: 'none' } });
@@ -1250,17 +1307,21 @@ export function controller(root, params) {
   function showStatus() { statusEl.textContent = STATUS_TXT[status] || ''; }
   showStatus();
 
+  // places à reprendre : mises à jour sans toucher au prénom en cours de saisie
+  const seatBox = h('div.fete-seats');
+  const paintSeats = () => seatBox.replaceChildren(...(seats.length ? [h('b', '👋 Tu jouais déjà ? Reprends ta place'), h('div.fete-targets', seats.map(([to, n, emoji, color]) => h('button', { style: { '--pc': color }, onclick: () => { id = to; name = n; enter(); } }, h('span', emoji), h('b', { translate: 'no' }, n)))), h('small.faint', 'Sinon, entre dans la partie :')] : []));
+  const hello = () => net.send({ type: 'hello', id, known: [tabSeat(room)?.id, ...knownSeats(room).map((x) => x.id)].filter(Boolean) });
   const join = () => {
     const input = h('input.input', { placeholder: 'Ton prénom', maxLength: 14, value: name, style: { textAlign: 'center', fontSize: '20px', width: 'min(100%,340px)' } });
     const go = () => {
-      name = input.value.trim(); joined = true;
-      net.send({ type: 'join', id, name });
-      waiting();
+      name = input.value.trim(); enter();
     };
     input.onkeydown = (e) => { if (e.key === 'Enter') go(); };
-    wrap.replaceChildren(h('div.logo', h('span.logo-mark', { html: icon('logo') }), 'Minigames'), h('h2', `Salon ${room || '????'}`), input,
+    wrap.replaceChildren(h('div.logo', h('span.logo-mark', { html: icon('logo') }), 'Minigames'), h('h2', `Salon ${room || '????'}`),
+      seatBox, input,
       h('button.btn.btn-primary.btn-lg.btn-block', { style: { maxWidth: '340px' }, onclick: go }, 'Rejoindre'));
   };
+  const enter = () => { joined = true; left = false; newSender(); net.send({ type: 'join', id, name, dev }); guard(); stayAwake(); waiting(); };
   const waiting = () => {
     wrap.replaceChildren(h('div.spinner', { style: { fontSize: '48px' } }, '📡'), h('p.muted', 'Connexion à l’écran…'));
     clearTimeout(waitTimer);
@@ -1273,10 +1334,11 @@ export function controller(root, params) {
         : status === 'blocked' || status === 'connecting'
           ? 'Le salon est trouvé, mais le réseau (box Wi-Fi ou pare-feu) empêche ce téléphone de se relier directement à l’écran. Essaie avec ce téléphone en 4G/5G (Wi-Fi coupé), puis réessaie.'
           : 'Vérifie que ce téléphone et le grand écran ont Internet, puis réessaie.'),
-      h('button.btn.btn-primary.btn-lg', { onclick: () => { net.retry(); net.send({ type: 'join', id, name }); waiting(); } }, 'Réessayer'));
+      h('button.btn.btn-primary.btn-lg', { onclick: () => { net.retry(); net.send({ type: 'join', id, name, dev }); waiting(); } }, 'Réessayer'));
   };
   // ——— Photo de profil : prise dans la page (ou avec l'appareil photo du téléphone), gardée en mémoire seulement ———
-  const sender = blobSender((m) => net.send(m), { from: id });
+  let sender; const newSender = () => { sender?.clear(); sender = blobSender((m) => net.send(m), { from: id }); };
+  newSender();
   const mine = (size) => avatar({ ...me, photo }, size);
   /** Recadre au carré et réduit : quelques ko suffisent pour le grand écran. */
   const usePhoto = (src, w, hgt, mirror) => {
@@ -1326,6 +1388,8 @@ export function controller(root, params) {
     setTimeout(() => { b.disabled = false; }, 1200);
     return b;
   };
+  /** Joueur 1 : fait apparaître le QR code sur le grand écran pour un joueur qui a perdu la partie. */
+  const qrButton = () => h('button.btn.btn-sm.btn-ghost', { onclick: () => { net.send({ type: 'qr', id }); vibrate(10); } }, '📱 Un joueur est sorti ? QR code à l’écran');
   // ——— Bonus ———
   let hand = null, fxNote = null;
   const bonusBox = h('div.fete-bonus');
@@ -1353,7 +1417,7 @@ export function controller(root, params) {
     wrap.replaceChildren(m.final ? h('div.fete-final', '🔥 POINTS DOUBLÉS') : '', h('div', { style: { fontSize: '60px', lineHeight: 1.1 } }, m.icon), h('div.big-msg', { style: { fontSize: '28px' } }, m.name),
       h('div.panel', { style: { padding: '16px 18px', fontSize: '18px', lineHeight: 1.4, maxWidth: '420px' } }, m.how),
       mineToGo ? goBtn('▶ Lancer l’épreuve') : h('p.muted', `Lis bien les règles ! ${m.bossName || '…'} lance l’épreuve.`),
-      mineToGo ? h('p.faint', { style: { margin: 0 } }, 'Attends que tout le monde ait lu les règles.') : '', bonusBox, helpButton());
+      mineToGo ? h('p.faint', { style: { margin: 0 } }, 'Attends que tout le monde ait lu les règles.') : '', bonusBox, helpButton(), m.boss === id ? qrButton() : '');
     paintBonus();
   };
   const result = (m) => {
@@ -1364,7 +1428,7 @@ export function controller(root, params) {
     const line = won ? (m.tie ? 'Vainqueur ex æquo !' : 'Tu gagnes l’épreuve !') : gain ? `${place}e de l’épreuve` : 'Pas de point cette fois';
     wrap.replaceChildren(won ? h('div.fete-winner', mine(130)) : mine(110), h('div.big-msg', line), gain ? h('div.score-big.grad-text', `+${gain}`) : h('div', { style: { fontSize: '50px' } }, '💪'),
       extra ? h('div.fete-extra', { class: extra > 0 ? 'up' : 'down' }, `🎁 Bonus : ${extra > 0 ? '+' : '−'}${Math.abs(extra)}`) : '', fresh ? h('div.fete-extra', '🎁 Nouveau bonus : ', h('b', `${fresh.icon} ${tr(fresh.name)}`)) : '',
-      h('p.muted', { style: { margin: 0 } }, `Total : ${ptsTxt(pts)}`), h('p.muted', { style: { margin: 0 } }, rank === 1 ? 'Tu es en tête de la soirée 👑' : `Tu es ${rank}e de la soirée`), m.boss === id ? goBtn('Suite ▶') : '');
+      h('p.muted', { style: { margin: 0 } }, `Total : ${ptsTxt(pts)}`), h('p.muted', { style: { margin: 0 } }, rank === 1 ? 'Tu es en tête de la soirée 👑' : `Tu es ${rank}e de la soirée`), ...(m.boss === id ? [goBtn('Suite ▶'), qrButton()] : []));
     if (won) vibrate([30, 50, 30]);
   };
   const ending = () => {
@@ -1375,7 +1439,9 @@ export function controller(root, params) {
       end.pic ? souvenirCard(end.pic) : h('p.muted', '📸 L’image souvenir arrive…'),
       ...(end.lobby ? [h('p.muted', 'Une nouvelle partie se prépare !'), ...photoButtons()] : []));
   };
-  const pictures = blobReceiver((m, data) => { if (end && isImageData(data)) { end.pic = data; if (last?.phase === 'end' || last?.phase === 'lobby') { if (!stopCam) ending(); } } }, (need) => net.send({ type: 'need', to: 'host', ...need }));
+  const pictures = blobReceiver((m, data) => {
+    if (m.key.startsWith('face-')) { if (m.key.startsWith(`face-${id}-`) && isImageData(data) && !photo) { photo = data; if (!stopCam && (!last || last.phase === 'lobby')) show(last); } return; }
+    if (end && isImageData(data)) { end.pic = data; if (last?.phase === 'end' || last?.phase === 'lobby') { if (!stopCam) ending(); } } }, (need) => net.send({ type: 'need', to: 'host', ...need }));
   const pad = (msg) => {
     const b = h('button.fete-tap', { style: { '--pc': me.color }, 'aria-label': 'Tape ici',
       onpointerdown: (e) => { e.preventDefault(); net.send({ type: 'tap', id }); vibrate(8); b.animate([{ transform: 'scale(.94)' }, { transform: 'scale(1)' }], { duration: 120 }); } }, photo ? h('img', { src: photo, alt: '', draggable: false }) : me.emoji);
@@ -1447,27 +1513,68 @@ export function controller(root, params) {
     if (m.phase === 'pause') wrap.replaceChildren(mine(110), h('div.big-msg', m.text || 'Regarde l’écran'), h('p.muted', 'Garde ce téléphone en main.'));
   }
   net.on((m) => {
+    if (m.type === 'seats' && m.to === id && !joined) {
+      seats = m.list || [];
+      // même onglet rechargé, ou une seule place libre connue de ce téléphone : on la reprend sans rien demander
+      const tab = tabSeat(room), mine = knownSeats(room).map((x) => x.id), free = seats.filter((x) => x[4] && mine.includes(x[0]));
+      const typing = wrap.querySelector('input')?.value;
+      const back = typing ? null : seats.find((x) => x[0] === tab?.id) || (free.length === 1 ? free[0] : null);
+      if (back) { id = back[0]; name = back[1]; enter(); } else paintSeats();
+    }
+    if (m.type === 'beat' && !joined) hello();
+    if (m.type === 'freed' && m.id === id && m.dev === dev && joined && !left) gone('📱', 'Ta place est libre pour un autre téléphone', 'Reprendre ma place ici');
+    if (m.type === 'beat' && joined && !left) {
+      beatAt = Date.now(); wait = 10000;
+      if (!(m.ids || []).includes(id)) net.send({ type: 'join', id, name, dev, auto: !!me });
+    }
     if (m.type === 'late' && m.id === id && !me) {
       clearTimeout(waitTimer);
       wrap.replaceChildren(h('div', { style: { fontSize: '70px' } }, m.full ? '🙈' : '⏳'), h('div.big-msg', m.full ? `Le salon est complet (${MAX_PLAYERS} joueurs)` : 'Une épreuve est en cours'), h('p.muted', m.full ? 'Attends qu’une place se libère.' : 'Tu entres dans la partie dès la prochaine épreuve.'));
     }
     if (m.type === 'welcome' && m.id === id) {
+      if (left) return;
+      saveSeat(room, id, m.name || name);
       const first = !me, helped = !!me?.help !== !!m.help; me = m; clearTimeout(waitTimer);
       if (first) { show(null); vibrate(30); }
       else if (helped) document.querySelector('.fete-help-pad')?.replaceWith(helpButton());
     }
-    if (!me) return;
+    if (!me || left) return;
     if (m.type === 'need' && m.to === id) sender.onNeed(m);
     if (m.type === 'part' && m.to === 'pads') pictures.part(m);
     if (m.type === 'hand' && m.to === id) { hand = m; paintBonus(); }
     if (m.type === 'fx') prank(m.fx?.[id]);
     if (m.type === 'state') show(m);
   });
-  // Page fermée : on libère la place (et on revient si le navigateur la ressort de son cache)
-  const bye = () => { if (me) net.send({ type: 'leave', id }); };
-  const back = (e) => { if (e.persisted && joined) net.send({ type: 'join', id, name }); };
-  window.addEventListener('pagehide', bye); window.addEventListener('pageshow', back);
-  net.send({ type: 'hello', id });
+  // ——— Rester dans la partie : signe de vie, écran allumé, retour arrière sans sortie ———
+  const alive = () => { if (joined && !left && document.visibilityState === 'visible') net.send({ type: 'alive', id, dev }); };
+  /** Silence de l'écran alors qu'il donnait des nouvelles : la liaison est morte, on la refait (de moins en moins souvent). */
+  const check = (max) => { if (!joined || left || !beatAt || Date.now() - beatAt < max || Date.now() - renewAt < wait) return; renewAt = Date.now(); wait = Math.min(60000, wait * 1.6); net.renew(); };
+  const pulse = setInterval(() => { alive(); if (document.visibilityState === 'visible') check(11000); }, 4000);
+  async function stayAwake() { try { if (joined && !left && !lock && document.visibilityState === 'visible') { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch { lock = null; /* refusé ou absent : le téléphone peut se mettre en veille, la place est gardée */ } }
+  const visible = () => { if (document.visibilityState !== 'visible') return; wait = 10000; stayAwake(); check(5000); alive(); };
+  const online = () => { if (joined && !left) { renewAt = Date.now(); net.renew(); } };
+  /** Étape d'historique en plus : le bouton ou le geste « retour » demande confirmation au lieu de quitter. */
+  function guard() { if (joined && !left && !history.state?.fetePad) history.pushState({ fetePad: 1 }, ''); }
+  let ask = null;
+  const popped = () => {
+    if (!joined || left || history.state?.fetePad) return;
+    guard(); ask?.remove();
+    root.append(ask = h('div.fete-leave', h('div.panel', h('div.big-msg', { style: { fontSize: '26px' } }, 'Quitter la partie ?'), h('p.muted', 'Tes points sont gardés si tu reviens.'),
+      h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => { ask.remove(); } }, 'Continuer à jouer'), h('button.btn.btn-ghost', { onclick: () => { ask.remove(); quit(); } }, 'Quitter'))));
+  };
+  const gone = (ic, title, again) => {
+    left = true; stopCam?.(); stopGame(); prank(null); ask?.remove(); lock?.release();
+    wrap.replaceChildren(h('div', { style: { fontSize: '60px' } }, ic), h('div.big-msg', title), h('button.btn.btn-primary.btn-lg', { onclick: () => { me = null; enter(); } }, again));
+  };
+  const quit = () => { net.send({ type: 'leave', id, dev }); gone('👋', 'Tu as quitté la partie', 'Revenir dans la partie'); };
+  // Page fermée : l'écran garde la place (et on revient si le navigateur la ressort de son cache)
+  const bye = () => { if (me && !left) net.send({ type: 'leave', id, dev }); };
+  const back = (e) => { if (e.persisted) online(); };
+  const evs = [[window, 'pagehide', bye], [window, 'pageshow', back], [window, 'online', online], [window, 'popstate', popped], [document, 'visibilitychange', visible], [window, 'pointerdown', () => { guard(); if (!lock) stayAwake(); }]];
+  evs.forEach(([t, k, f]) => t.addEventListener(k, f));
+  // tirer vers le bas ne recharge pas la page en plein jeu
+  const page = document.documentElement, over = page.style.overscrollBehavior; page.style.overscrollBehavior = 'none';
+  hello();
   join();
-  return () => { window.removeEventListener('pagehide', bye); window.removeEventListener('pageshow', back); clearTimeout(waitTimer); stopCam?.(); pictures.clear(); sender.clear(); stopGame(); bye(); net.close(); };
+  return () => { evs.forEach(([t, k, f]) => t.removeEventListener(k, f)); clearInterval(pulse); lock?.release(); page.style.overscrollBehavior = over; clearTimeout(waitTimer); stopCam?.(); pictures.clear(); sender.clear(); stopGame(); bye(); net.close(); };
 }

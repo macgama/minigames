@@ -51,22 +51,25 @@ function base(room) {
  */
 function relay(code, role, deliver, onState) {
   const url = relayUrl();
-  let room = null, up = false, dead = false, timer = null;
-  if (!url) return { up: () => false, send() {}, close() {} };
+  let room = null, up = false, dead = false, timer = null, turn = 0;
+  if (!url) return { up: () => false, send() {}, renew() {}, close() {} };
   const client = new Client(url);
   const set = (v, err) => { up = v; onState(v, err); };
   async function open() {
     if (dead) return;
+    const mine = ++turn; // une ouverture plus récente annule celle-ci
+    clearTimeout(timer);
     try {
       const r = role === 'host' ? await client.create('fete', { code, role }) : await client.join('fete', { code, role });
-      if (dead) { r.leave(); return; }
+      if (dead || mine !== turn) { r.leave(); return; }
+      // le serveur ne garde pas la place d'une connexion coupée : on rouvre tout de suite au lieu de laisser le client insister
+      r.reconnection.enabled = false;
       room = r;
       r.onMessage('m', deliver);
-      r.onDrop(() => set(false));
-      r.onReconnect(() => set(true));
-      r.onLeave(() => { if (room !== r) return; room = null; set(false); if (!dead) timer = setTimeout(open, 2000); });
+      r.onLeave(() => { if (room !== r) return; room = null; set(false); if (!dead) timer = setTimeout(open, 700); });
       set(true);
     } catch (err) {
+      if (mine !== turn) return;
       set(false, err);
       if (!dead) timer = setTimeout(open, 3000);
     }
@@ -75,6 +78,8 @@ function relay(code, role, deliver, onState) {
   return {
     up: () => up,
     send(m) { if (up && room) try { room.send('m', m); } catch { /* coupé, la reconnexion suit */ } },
+    /** Connexion peut-être morte sans le savoir (téléphone endormi, réseau changé) : on en ouvre une neuve. */
+    renew() { if (dead) return; const old = room; room = null; if (up) set(false); try { old?.leave(); } catch { /* déjà coupée */ } open(); },
     close() { dead = true; clearTimeout(timer); room?.leave(); room = null; },
   };
 }
@@ -86,11 +91,13 @@ function relay(code, role, deliver, onState) {
 export function hostNet(code, onStatus = () => {}) {
   const b = base(code);
   const conns = new Set();
-  let dead = false, retry = null, peerUp = false, peerDown = false, relayUp = false, relayDown = false;
+  let dead = false, wasUp = false, retry = null, peerUp = false, peerDown = false, relayUp = false, relayDown = false;
   let last = '';
   const report = () => { const st = peerUp || relayUp ? 'online' : peerDown && relayDown ? 'offline' : 'connecting'; if (!dead && st !== last) onStatus((last = st)); };
   const rel = relay(code, 'host', b.deliver, (v, err) => {
-    if (err && /déjà pris/.test(String(err.message))) { onStatus('taken'); return; }
+    // code déjà pris : par un autre écran au départ ; ensuite c'est notre ancienne connexion pas encore fermée, et changer de code exclurait tous les joueurs
+    if (err && !wasUp && /déjà pris/.test(String(err.message))) { onStatus('taken'); return; }
+    if (v) wasUp = true;
     relayUp = v; relayDown = !v; report();
   });
   if (!relayUrl()) relayDown = true;
@@ -98,7 +105,7 @@ export function hostNet(code, onStatus = () => {}) {
   let peer = null;
   if (useP2P()) {
     peer = new Peer(PREFIX + code, peerOptions());
-    peer.on('open', () => { peerUp = true; peerDown = false; report(); });
+    peer.on('open', () => { peerUp = wasUp = true; peerDown = false; report(); });
     peer.on('connection', (c) => {
       c.on('open', () => conns.add(c));
       c.on('data', (m) => b.deliver(m));
@@ -109,7 +116,7 @@ export function hostNet(code, onStatus = () => {}) {
     peer.on('disconnected', () => { if (dead) return; peerUp = false; report(); clearTimeout(retry); retry = setTimeout(() => { if (!dead && peer.disconnected && !peer.destroyed) peer.reconnect(); }, 2000); });
     peer.on('error', (err) => {
       if (dead) return;
-      if (err.type === 'unavailable-id' && !relayUp) onStatus('taken');
+      if (err.type === 'unavailable-id' && !relayUp && !wasUp) onStatus('taken');
       else if (NET_ERRORS.includes(err.type)) { peerUp = false; peerDown = true; report(); }
     });
   } else peerDown = true;
@@ -190,6 +197,8 @@ export function padNet(code, onStatus = () => {}) {
       if (!any && m.type !== 'tap') { queue.push(s); if (queue.length > 50) queue.shift(); }
     },
     retry() { tries = 0; connect(); },
+    /** Plus de nouvelles de l'écran : on refait toutes les liaisons. */
+    renew() { rel.renew(); const c = conn; conn = null; c?.close(); tries = 0; if (peer) again(300); report(); },
     close() { dead = true; clearTimeout(timer); b.bc?.close(); b.subs.clear(); rel.close(); peer?.destroy(); },
   };
 }
