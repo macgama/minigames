@@ -10448,4 +10448,14 @@ export default {
   "Naissance de Dolly, la brebis clonée": "Dolly the cloned sheep is born",
   "Usain Bolt court le 100 m en 9,58 s": "Usain Bolt runs the 100 m in 9.58 s",
   "Accord de Paris sur le climat": "The Paris Agreement on climate",
+  // Mode Fête gratuit (provisoire)
+  "Le Mode Fête est gratuit en ce moment, pas besoin de Pass !": "Party Mode is free right now, no Pass needed!",
+  "✓ Gratuit pour tous en ce moment, sans limite de temps": "✓ Free for everyone right now, no time limit",
+  "🎉 Jouer au Mode Fête": "🎉 Play Party Mode",
+  "Gratuit": "Free",
+  " · en ce moment": " · right now",
+  "🎉 Offert": "🎉 On the house",
+  "Les {0} jeux restent gratuits en ligne, et le Mode Fête l’est aussi en ce moment. {1}": "All {0} games stay free online, and Party Mode is free right now too. {1}",
+  "Premium (achat unique) ajoute le jeu hors ligne, les salons privés et les statistiques.": "Premium (one-time purchase) adds offline play, private rooms and statistics.",
+  "Les offres arrivent bientôt.": "Offers are coming soon.",
 };

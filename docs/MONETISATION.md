@@ -14,6 +14,8 @@ CHF 9.99, une fois, à vie (décidé le 20.12.2026, comme les autres jeux de man
 
 ## Pass Soirée (achat unique)
 
+> Depuis le 24.12.2026, le Mode Fête est provisoirement gratuit et sans limite pour tous, et le Pass n'est plus vendu. Pour revenir en arrière : `PARTY_FREE = false` dans `src/core/premium.js`.
+
 CHF 2.99, valable 24 h (20.12.2026). Essai gratuit du Mode Fête : 10 minutes, une fois par appareil.
 
 - Débloque le Mode Fête multi-écrans (un écran hôte, jusqu’à 8 téléphones manettes)
