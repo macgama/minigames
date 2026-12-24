@@ -93,3 +93,5 @@
 .fete-pad .fete-winner { margin-top: 34px; }
 .fete-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .fete-two b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Télé ou grand moniteur : tout est agrandi pour être lu depuis le canapé */
+@media (min-width: 1700px) and (min-height: 850px) { .fete { zoom: 1.3; } }

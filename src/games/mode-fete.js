@@ -358,7 +358,7 @@ export default {
         won.length ? (sfx.win(), confetti()) : sfx.lose();
         await waitGo(5000 + entries.length * 450); if (!ctx.alive) return;
         if (!final) {
-          scene.replaceChildren(...standingsScene({ before, after, news: newsOf(before, after), teams: teams ? byTeam(teamRanking()) : null, height: ctx.stage.clientHeight - (teams ? 330 : 190) }));
+          scene.replaceChildren(...standingsScene({ before, after, news: newsOf(before, after), teams: teams ? byTeam(teamRanking()) : null, height: ctx.stage.clientHeight / (Number(getComputedStyle(scene).zoom) || 1) - (teams ? 330 : 190) }));
           await waitGo(5200); if (!ctx.alive) return;
         }
       }
