@@ -120,7 +120,7 @@ export const EXTRAS = {
     feats: { faucon: { icon: '🦅', name: 'Œil de faucon', desc: '30 intrus en 45 s' }, combo: { icon: '⚡', name: 'Réflexe éclair', desc: 'Combo de 10' }, zen: { icon: '🧘', name: 'Patience zen', desc: '40 intrus en mode Zen' }, precis: { icon: '🎯', name: 'Chirurgien', desc: '15 intrus sans aucune erreur' } },
   },
   'mode-fete': {
-    rules: ['Un écran affiche la partie (télé, ordi, tablette). Les joueurs scannent le QR code : leur téléphone devient une manette.', 'Compose ta soirée : 30 épreuves sur grand écran (quiz, majorité, patate chaude, nerfs d’acier, mine d’or, juste prix…) et les 90 jeux solo, joués en même temps sur chaque téléphone avec la même partie pour tous.', 'Le joueur 1 lance chaque épreuve depuis son téléphone. 1er +3, 2e +2, 3e +1, ex æquo compris, et la manche finale compte double.', 'Prenez-vous en photo, jouez en équipes, votez pour l’épreuve suivante et gardez l’image souvenir du podium.'],
+    rules: ['Un écran affiche la partie (télé, ordi, tablette). Les joueurs scannent le QR code : leur téléphone devient une manette.', 'Compose ta soirée : 30 épreuves sur grand écran (quiz, majorité, patate chaude, nerfs d’acier, mine d’or, juste prix…) et les 90 jeux solo, joués en même temps sur chaque téléphone avec la même partie pour tous.', 'Le joueur 1 lance chaque épreuve depuis son téléphone. 1er +3, 2e +2, 3e +1, ex æquo compris (dès 9 joueurs, les 5 premiers marquent), et la manche finale compte double.', 'Prenez-vous en photo, jouez en équipes, votez pour l’épreuve suivante et gardez l’image souvenir du podium.'],
   },
 };
 export const fmts = { cs, sec1 };

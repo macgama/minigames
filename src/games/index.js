@@ -92,7 +92,7 @@ export const GAMES = [
     tagline: 'Un emoji n’est pas comme les autres. Trouve-le, vite.',
     rules: ['Trouve l’emoji différent dans la grille.', 'La grille grandit à chaque niveau.', 'Une erreur coûte 3 secondes.'],
     load: () => import('./chasse-intrus.js') },
-  { id: 'mode-fete', num: 20, title: 'Mode Fête', emoji: '🎉', c1: '#7c5cff', c2: '#00d1b2', cat: ['fete'], players: '2–8', duration: '2 min', premium: 'pass',
+  { id: 'mode-fete', num: 20, title: 'Mode Fête', emoji: '🎉', c1: '#7c5cff', c2: '#00d1b2', cat: ['fete'], players: '2–16', duration: '2 min', premium: 'pass',
     tagline: 'Un écran pour la partie, les téléphones comme manettes. Sans compte.',
     rules: ['Un appareil affiche la course (télé, ordi, tablette).', 'Les joueurs scannent le QR code : leur téléphone devient une manette.', 'Tapez le plus vite possible pour faire avancer votre fusée.'],
     online: 'Les téléphones des invités scannent le QR code et deviennent des manettes (connexion directe, aucune appli).',

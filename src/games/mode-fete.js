@@ -40,6 +40,14 @@ import { canParty, trialLeft } from '../core/premium.js';
 import { TEAMS, avatar, chip, chips, names, withPlaces, endScene, standingsScene, newsOf, awards, podium, souvenir, shrink, souvenirCard, ptsTxt, say } from './fete-ui.js';
 
 const GOAL = 60;
+/** Joueurs au maximum. Le relais (FeteRoom, dépôt mmosports) doit accepter au moins autant de manettes, plus l'écran. */
+export const MAX_PLAYERS = 16;
+/** À partir de là, les listes passent sur deux colonnes et les 5 premiers marquent au lieu de 3. */
+const CROWD = 9;
+const COLORS = [...PCOLORS, '#ff7bd5', '#a3e635', '#7aa2ff', '#ff7a59', '#5eead4', '#d9a066', '#c084fc', '#facc15'];
+const ANIMALS = [...PEMOJI, '🐰', '🐻', '🐮', '🐷', '🦄', '🐲', '🦉', '🐧'];
+/** Couleur assombrie : un texte blanc reste lisible dessus. */
+const darker = (hex) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.66).toString(16).padStart(2, '0')).join('');
 const DURATIONS = [10, 20, 40]; // minutes
 const LAST_MS = 3 * 60_000; // il reste moins que ça : l'épreuve suivante est la manche finale
 // Couleurs + formes des réponses (lisibles même pour les daltoniens)
@@ -142,12 +150,12 @@ export default {
     const late = new Map(); // arrivés en pleine épreuve : ils entrent à la suivante
     const addPlayer = (id, name, local = false) => {
       if (players.has(id)) { const p = players.get(id); p.gone = false; welcome(p); if (lastPad) net.send(lastPad); return; }
-      if (players.size + late.size >= 8) { net.send({ type: 'late', id, full: true }); return; }
+      if (players.size + late.size >= MAX_PLAYERS) { net.send({ type: 'late', id, full: true }); return; }
       if (phase === 'play') { late.set(id, name); net.send({ type: 'late', id }); return; }
       const used = [...players.values()].map((p) => p.color);
-      const i = Math.max(0, PCOLORS.findIndex((c) => !used.includes(c)));
+      const i = Math.max(0, COLORS.findIndex((c) => !used.includes(c)));
       const teamSize = (k) => [...players.values()].filter((p) => p.team === k).length;
-      const p = { id, name: (name || `Joueur ${i + 1}`).slice(0, 14), color: PCOLORS[i], emoji: PEMOJI[i], pos: 0, local, pts: 0, st: newStats(), team: teamSize(1) < teamSize(0) ? 1 : 0 };
+      const p = { id, name: (name || `Joueur ${i + 1}`).slice(0, 14), color: COLORS[i], emoji: ANIMALS[i], pos: 0, local, pts: 0, st: newStats(), team: teamSize(1) < teamSize(0) ? 1 : 0 };
       players.set(id, p); welcome(p);
       sfx.pop(); lobby();
     };
@@ -238,10 +246,10 @@ export default {
             h('div', 'Code du salon'), h('div.mono', { style: { fontSize: '42px', fontWeight: 800, letterSpacing: '.2em' } }, room),
             h('button.btn.btn-sm', { onclick: () => window.open(url, '_blank'), html: icon('share', 16) + ' Ouvrir une manette (nouvel onglet)' })),
           h('div.panel', { style: { padding: '22px', display: 'grid', gap: '14px' } },
-            h('h2', { style: { fontSize: '24px' } }, `Joueurs (${list.length}/8)`),
-            list.length ? h('div.players-list', { class: list.length > 4 ? 'fete-two' : '' }, list.map((p) => h('div.player-row', { style: teamed ? { cursor: 'pointer' } : {}, onclick: () => { if (teamed) { p.team = 1 - p.team; sfx.tick(); lobby(); } } }, avatar(p, 44), h('b', { style: { color: p.color, flex: 1, textAlign: 'left' } }, p.name), teamed ? h('span', { style: { fontSize: '20px' } }, TEAMS[p.team].e) : '', h('span.chip', list.length > 4 ? (p.local ? '🖥️' : '📱') : p.local ? 'sur cet écran' : '📱 manette', p.local && keyOf(p) ? kbd(keyOf(p)[0]) : ''))))
+            h('h2', { style: { fontSize: '24px' } }, `Joueurs (${list.length}/${MAX_PLAYERS})`),
+            list.length ? h('div.players-list', { class: `${list.length > 4 ? 'fete-two' : ''} ${list.length >= CROWD ? 'fete-dense' : ''}` }, list.map((p) => h('div.player-row', { style: teamed ? { cursor: 'pointer' } : {}, onclick: () => { if (teamed) { p.team = 1 - p.team; sfx.tick(); lobby(); } } }, avatar(p, list.length >= CROWD ? 30 : 44), h('b', { style: { color: p.color, flex: 1, textAlign: 'left' } }, p.name), teamed ? h('span', { style: { fontSize: '20px' } }, TEAMS[p.team].e) : '', h('span.chip', list.length > 4 ? (p.local ? '🖥️' : '📱') : p.local ? 'sur cet écran' : '📱 manette', p.local && keyOf(p) ? kbd(keyOf(p)[0]) : ''))))
               : h('p.muted', 'En attente des manettes… Scanne le QR code avec un téléphone, ou ajoute des joueurs sur cet écran pour tester.'),
-            h('button.btn', { onclick: () => addPlayer('local-' + players.size, null, true), disabled: players.size >= 8 }, '+ Joueur sur cet écran'),
+            h('button.btn', { onclick: () => addPlayer('local-' + players.size, null, true), disabled: players.size >= MAX_PLAYERS }, '+ Joueur sur cet écran'),
             settings,
             h('button.btn.btn-primary.btn-lg', { disabled: players.size < 1, onclick: () => soiree([...picked]) }, launchTxt),
             h('p.note', { 'data-net': session.status }, `${dot} ${stText}`))),
@@ -349,7 +357,7 @@ export default {
         const { entries, note } = await (G.solo ? soloGame(G.solo) : RUN[G.id]()); if (!ctx.alive) return;
         onTap = onPick = onNum = onScore = null;
         const before = ranking();
-        entries.forEach((e) => { e.gain = e.v == null ? 0 : Math.max(0, 4 - e.place) * (double ? 2 : 1); e.p.pts += e.gain; e.p.st.places.push(e.v == null ? 0 : e.place); });
+        entries.forEach((e) => { e.gain = e.v == null ? 0 : Math.max(0, (entries.length >= CROWD ? 6 : 4) - e.place) * (double ? 2 : 1); e.p.pts += e.gain; e.p.st.places.push(e.v == null ? 0 : e.place); });
         done.push(id);
         const after = ranking();
         after.forEach((e) => { const r = e.p.st.ranks; if (done.length > 1) e.p.st.climb = Math.max(...r) - e.place; r.push(e.place); });
@@ -358,7 +366,7 @@ export default {
         padState({ phase: 'result', rows, tie: won.length > 1, boss: boss()?.id });
         scene.replaceChildren(endScene({ G, entries, note, double })); scene.scrollTop = 0;
         won.length ? (sfx.win(), confetti()) : sfx.lose();
-        await waitGo(5000 + entries.length * 450); if (!ctx.alive) return;
+        await waitGo(5000 + Math.min(entries.length, 10) * 450); if (!ctx.alive) return;
         if (!final) {
           scene.replaceChildren(...standingsScene({ before, after, news: newsOf(before, after), teams: teams ? byTeam(teamRanking()) : null, height: ctx.stage.clientHeight / (Number(getComputedStyle(scene).zoom) || 1) - (teams ? 330 : 190) }));
           await waitGo(5200); if (!ctx.alive) return;
@@ -392,7 +400,7 @@ export default {
       }).catch((e) => console.error(e));
       const rows = solo.map((e) => [e.p.id, e.place, titles.get(e.p).icon, titles.get(e.p).title, e.v]);
       padState({ phase: 'end', rows, phrase, who, won: winners.map((p) => p.id) });
-      for (const [p, a] of titles) { list.append(h('div.fete-award', avatar(p, 50), h('div', h('b', a.title), h('small', { translate: 'no', style: { color: p.color, fontWeight: 800 } }, p.name), h('small', ' · '), h('small', a.desc)), h('span.ic', a.icon))); sfx.pop(); await ctx.wait(700); if (!ctx.alive) return; }
+      for (const [p, a] of titles) { list.append(h('div.fete-award', avatar(p, 50), h('div', h('b', a.title), h('small', { translate: 'no', style: { color: p.color, fontWeight: 800 } }, p.name), h('small', ' · '), h('small', a.desc)), h('span.ic', a.icon))); sfx.pop(); await ctx.wait(Math.min(700, 5600 / titles.size)); if (!ctx.alive) return; }
       await pic; if (!ctx.alive) return;
       const finish = () => ctx.end({ emoji: teams && top.length === 1 ? (top[0].label === TEAMS[0].name ? '🔴' : '🔵') : winners[0].emoji, title: headline, display: '🏆', label: `${players.size} joueur${players.size > 1 ? 's' : ''} · ${done.length} épreuve${done.length > 1 ? 's' : ''}`, win: true, multi: true, extra: url ? souvenirCard(url) : null });
       bar.append(h('button.btn.btn-primary.btn-lg', { onclick: finish }, '📸 Image souvenir et suite'));
@@ -407,7 +415,7 @@ export default {
     const found = (list, gain) => (list.length ? chips(list.map(([p, a], i) => chip(p, `${i === 0 && list.length > 1 ? '⚡ ' : ''}${gain ? gain(p, a, i) : ''}`))) : h('p', 'Personne n’a trouvé 😅'));
     /** Temps de réponse : un peu plus long en famille. */
     const paced = (ms) => (session.mood === 'family' ? Math.round(ms * 1.35) : ms);
-    const rows = (list, val) => h('div', { style: { display: 'grid', gap: '6px', width: '100%', maxWidth: '520px' } }, list.map((p) => h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '10px', padding: '8px 12px', borderRadius: '12px', background: 'rgba(255,255,255,.05)' } }, h('span', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, avatar(p, 32), h('span', p.name)), h('b', val(p)))));
+    const rows = (list, val) => h('div.fete-list', { class: list.length >= CROWD ? 'wide' : '' }, list.map((p) => h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '10px', padding: '8px 12px', borderRadius: '12px', background: 'rgba(255,255,255,.05)' } }, h('span', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, avatar(p, 32), h('span', p.name)), h('b', val(p)))));
     const timerBar = (ms) => { const bar = h('div', { style: { height: '100%', width: '100%', background: 'linear-gradient(90deg,#7c5cff,#00d1b2)', borderRadius: '8px' } }); bar.animate([{ width: '100%' }, { width: '0%' }], { duration: ms, easing: 'linear', fill: 'forwards' }); return h('div', { style: { width: 'min(90vw,640px)', height: '10px', borderRadius: '8px', background: 'rgba(255,255,255,.08)', overflow: 'hidden' } }, bar); };
     const answered = (got) => h('p.faint', { style: { textAlign: 'center' } }, `Réponses : ${got.size}/${present()}`);
 
@@ -452,7 +460,7 @@ export default {
     const speedPts = (t, ms) => 500 + Math.round(500 * Math.max(0, 1 - t / paced(ms)));
     const qText = (txt, size = 34) => h('div', { style: { fontSize: `clamp(22px,4.5vw,${size}px)`, fontWeight: 800, textAlign: 'center', maxWidth: '900px', lineHeight: 1.2 } }, txt);
     /** Réponses en 2 colonnes, dans le même ordre et les mêmes couleurs que sur les téléphones. by[i] : joueurs qui ont choisi i. */
-    const tilesGrid = (choices, good = null, by = null) => h('div.fete-tiles', { class: choices.length > 4 ? 'many' : '' },
+    const tilesGrid = (choices, good = null, by = null) => h('div.fete-tiles', { class: choices.length > 8 ? 'many crowd' : choices.length > 4 ? 'many' : '' },
       choices.map((c, i) => h('div.fete-tile', { class: good == null ? '' : good === i ? 'good' : 'off', style: { background: c.c } }, c.s && c.s !== c.t ? h('span.s', c.s) : '', h('span', c.t),
         by?.[i]?.length ? h('span', { style: { display: 'flex', gap: '4px', flexWrap: 'wrap', justifyContent: 'center' } }, by[i].map((p) => avatar(p, 34))) : '')));
     /** Qui a choisi quoi, pour l'affichage de la réponse. */
@@ -605,7 +613,8 @@ export default {
         const paint = () => { who.textContent = `${holder.emoji} ${holder.name} a la bombe !`; who.style.color = holder.color; face.animate([{ transform: 'scale(1.2) rotate(-10deg)' }, { transform: 'scale(1)' }], { duration: 200 }); };
         scene.replaceChildren(h('p.faint', `💣 Encore ${alive.length} en jeu${out.length ? ' · éliminés : ' + out.map((p) => p.emoji).join(' ') : ''}`), face, who, localPads());
         paint(); sendPad();
-        const fuse = 6000 + Math.random() * 7000;
+        // à beaucoup de joueurs, les mèches sont plus courtes pour que l'épreuve ne traîne pas
+        const fuse = (6000 + Math.random() * 7000) * Math.min(1, 7 / (players.size - 1));
         await new Promise((res) => {
           onTap = (p) => {
             if (p !== holder) return;
@@ -618,7 +627,7 @@ export default {
         out.push(holder); alive = alive.filter((q) => q !== holder);
         sfx.bad(); vibrate(200); pause(`💥 ${holder.name} a explosé !`);
         holder.st.outs++; face.textContent = '💥'; who.textContent = `${holder.emoji} ${holder.name} a explosé !`;
-        await ctx.wait(2400); if (!ctx.alive) return [];
+        await ctx.wait(alive.length >= 6 ? 1500 : 2400); if (!ctx.alive) return [];
       }
       return fin((p) => (alive.includes(p) ? 100 : out.indexOf(p) + 1), (p) => (alive.includes(p) ? '🛡️ survivant' : `💥 explosion n° ${out.indexOf(p) + 1}`));
     }
@@ -650,7 +659,7 @@ export default {
       const res = new Map();
       const remote = [...players.values()].filter((p) => !p.local);
       const limit = Math.min(8 * 60000, durMs(g) * 2 + 60000);
-      const list = h('div', { style: { display: 'grid', gap: '6px', width: '100%', maxWidth: '520px' } });
+      const list = h('div.fete-list', { class: players.size >= CROWD ? 'wide' : '' });
       const status = (p) => { const r = res.get(p); return r ? (r.quit || r.score == null ? '🏳️ abandon' : `✅ ${r.display}`) : p.local ? 'sur cet écran : ne joue pas' : '🎮 en jeu…'; };
       const paint = () => list.replaceChildren(...[...players.values()].map((p) => h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '10px', padding: '8px 12px', borderRadius: '12px', background: 'rgba(255,255,255,.05)' } }, h('span', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, avatar(p, 32), h('span', p.name)), h('b', status(p)))));
       let finish = () => {};
@@ -680,7 +689,7 @@ export default {
       const ms = 15000;
       const lanes = h('div', { style: { display: 'flex', gap: '14px', justifyContent: 'center', alignItems: 'flex-end', flexWrap: 'wrap', minHeight: '260px', width: '100%', maxWidth: '1000px' } });
       const paint = () => lanes.replaceChildren(...[...st].map(([p, s]) => h('div', { style: { display: 'grid', justifyItems: 'center', gap: '4px', width: '96px' } },
-        h('div', { style: { fontSize: s.pop ? '60px' : `${36 + s.n * 3.4}px`, lineHeight: 1, filter: s.pop ? 'grayscale(1)' : 'none', transition: 'font-size .08s' } }, s.pop ? '💥' : '🎈'),
+        h('div', { style: { fontSize: s.pop ? '60px' : `${(36 + s.n * 3.4) * (st.size >= CROWD ? 0.5 : 1)}px`, lineHeight: 1, filter: s.pop ? 'grayscale(1)' : 'none', transition: 'font-size .08s' } }, s.pop ? '💥' : '🎈'),
         h('b', { style: { color: p.color, fontSize: '14px' } }, `${p.emoji} ${p.name}`), h('span.faint', s.pop ? 'éclaté' : String(s.n)))));
       scene.replaceChildren(banner('🎈 Gonflez… mais pas trop !'), lanes, timerBar(ms + 3000), localPads());
       paint(); padState({ phase: 'countdown' });
@@ -709,12 +718,14 @@ export default {
     }
     function paintRace() {
       if (!raceEl) return;
+      const thin = players.size >= CROWD;
+      raceEl.style.gap = thin ? '4px' : '10px';
       raceEl.replaceChildren(...[...players.values()].map((p) => h('div', { style: { display: 'grid', gridTemplateColumns: 'clamp(110px,18vw,190px) 1fr', gap: '10px', alignItems: 'center' } },
-        h('b', { style: { color: p.color, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '8px' } }, avatar(p, 38), h('span', p.name)),
-        h('div', { style: { position: 'relative', height: '54px', borderRadius: '16px', background: 'rgba(255,255,255,.06)', overflow: 'hidden' } },
+        h('b', { style: { color: p.color, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '8px' } }, avatar(p, thin ? 24 : 38), h('span', p.name)),
+        h('div', { style: { position: 'relative', height: thin ? '27px' : '54px', borderRadius: thin ? '9px' : '16px', background: 'rgba(255,255,255,.06)', overflow: 'hidden' } },
           h('div', { style: { position: 'absolute', inset: '0 auto 0 0', width: `${(p.pos / GOAL) * 100}%`, background: `linear-gradient(90deg,transparent,${p.color}66)`, transition: 'width .08s' } }),
-          h('span', { style: { position: 'absolute', top: '50%', left: `calc(${(p.pos / GOAL) * 100}% - ${(p.pos / GOAL) * 40}px)`, transform: 'translateY(-50%) rotate(45deg)', fontSize: '34px', transition: 'left .08s' } }, '🚀'),
-          h('span', { style: { position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', fontSize: '24px' } }, '🏁')))));
+          h('span', { style: { position: 'absolute', top: '50%', left: `calc(${(p.pos / GOAL) * 100}% - ${(p.pos / GOAL) * 40}px)`, transform: 'translateY(-50%) rotate(45deg)', fontSize: thin ? '20px' : '34px', transition: 'left .08s' } }, '🚀'),
+          h('span', { style: { position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', fontSize: thin ? '16px' : '24px' } }, '🏁')))));
     }
 
     // ⚡ Réflexe : 3 manches, le premier à taper après le vert gagne la manche
@@ -1028,7 +1039,7 @@ export default {
       const score = new Map(), list = [...players.values()];
       const qs = session.mood === 'friends' ? shuffle([...pickNew('fete:qui-amis', WHO_FRIENDS, 3), ...pickNew('fete:qui', WHO, 1)]) : pickNew('fete:qui', WHO, 4);
       for (let r = 0; r < qs.length; r++) {
-        const choices = list.map((p, i) => ({ k: i, t: p.name, s: p.emoji, c: p.color }));
+        const choices = list.map((p, i) => ({ k: i, t: p.name, s: p.emoji, c: darker(p.color) }));
         const got = await ask({ label: `Qui est le plus susceptible ${qs[r]} ?`, choices, ms: 15000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🫵 Question ${r + 1} sur ${qs.length} · votez comme la majorité !`), qText(`Qui est le plus susceptible ${qs[r]} ?`, 40), tilesGrid(choices.map((c, i) => (list[i].photo ? { ...c, s: '' } : c)), null, list.map((p) => (p.photo ? [p] : []))), bar, info, loc) });
         if (!ctx.alive) return [];
         const votes = list.map((_, i) => [...got.values()].filter((a) => a.k === i).length), top = Math.max(0, ...votes);
@@ -1206,7 +1217,7 @@ export function controller(root, params) {
     const need = Math.max(1, m.count || 1); let n = 0;
     const prog = h('p.muted', need > 1 ? `0 / ${need}` : 'Réponds vite !');
     // même disposition que sur le grand écran : 2 colonnes, même ordre, mêmes couleurs
-    const grid = h('div.fete-pad-tiles', { class: `${m.cols === 1 ? 'one' : ''} ${(m.choices || []).length > 4 ? 'many' : ''}` }, (m.choices || []).map((c) => h('button', {
+    const grid = h('div.fete-pad-tiles', { class: `${m.cols === 1 ? 'one' : ''} ${(m.choices || []).length > 8 ? 'many crowd' : (m.choices || []).length > 4 ? 'many' : ''}` }, (m.choices || []).map((c) => h('button', {
       style: { background: c.c || '#555', fontSize: String(c.t).length > 14 ? '18px' : '24px' },
       onpointerdown: (e) => {
         e.preventDefault(); if (n >= need) return;
@@ -1268,7 +1279,7 @@ export function controller(root, params) {
   net.on((m) => {
     if (m.type === 'late' && m.id === id && !me) {
       clearTimeout(waitTimer);
-      wrap.replaceChildren(h('div', { style: { fontSize: '70px' } }, m.full ? '🙈' : '⏳'), h('div.big-msg', m.full ? 'Le salon est complet (8 joueurs)' : 'Une épreuve est en cours'), h('p.muted', m.full ? 'Attends qu’une place se libère.' : 'Tu entres dans la partie dès la prochaine épreuve.'));
+      wrap.replaceChildren(h('div', { style: { fontSize: '70px' } }, m.full ? '🙈' : '⏳'), h('div.big-msg', m.full ? `Le salon est complet (${MAX_PLAYERS} joueurs)` : 'Une épreuve est en cours'), h('p.muted', m.full ? 'Attends qu’une place se libère.' : 'Tu entres dans la partie dès la prochaine épreuve.'));
     }
     if (m.type === 'welcome' && m.id === id) {
       const first = !me; me = m; clearTimeout(waitTimer);
