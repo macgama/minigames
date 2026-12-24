@@ -50,7 +50,7 @@ export default {
       head.textContent = `RÉBUS ${i + 1}/${QN}`; kind.textContent = k === 'f' ? '🎬 Film' : '💬 Expression';
       rebus.textContent = emo; rebus.animate([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.3,1.5,.5,1)' });
       msg.textContent = '';
-      cur.btns = opts.map((o) => h('button.btn', { style: { minHeight: '52px', fontWeight: 700, fontSize: '16px' }, onclick: () => pick(o) }, o));
+      cur.btns = opts.map((o) => h('button.btn', { style: { minHeight: '52px', fontWeight: 700, fontSize: '16px', whiteSpace: 'normal', lineHeight: 1.2, padding: '6px 18px' }, onclick: () => pick(o) }, o));
       answers.replaceChildren(...cur.btns); paintJoker(); hud();
       t0 = performance.now();
     };

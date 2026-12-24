@@ -4,12 +4,16 @@
  * le stock a été vu, un nouveau cycle commence (sans reprendre tout de suite
  * ce qui vient d'être joué).
  *
- * Les parties « rejouables à l'identique » (défi du jour, défi d'un ami,
- * manette du Mode Fête) gardent le tirage fixé par la graine : on ne passe
- * alors pas par ici, ou `ctx.fresh` vaut false et on tire simplement au hasard.
+ * Les parties « rejouables à l'identique » (défi du jour, défi d'un ami, en ligne)
+ * gardent le tirage fixé par la graine : `ctx.fresh` vaut false, on tire simplement
+ * au hasard, mais on note quand même ce qui a été montré pour les parties libres.
+ *
+ * Mode Fête, jeu solo sur les téléphones : tout le monde doit avoir les mêmes questions.
+ * Le grand écran envoie une « donne » { base, n } (voir nextDeal) : le stock est mélangé
+ * une fois avec `base`, et la n-ième partie prend la tranche suivante, sans redite.
  */
 import { store } from './store.js';
-import { hashStr } from './rng.js';
+import { hashStr, makeRng } from './rng.js';
 
 const KEY = (k) => 'seen:' + k;
 /** Identifiant court et stable d'un élément (texte ou tableau). */
@@ -24,12 +28,31 @@ function save(key, set) { store.set(KEY(key), [...set]); }
 
 const usable = (ctx, R) => !!(ctx && ctx.fresh && (!R || R === ctx.rng));
 
+/** Donne suivante d'un jeu (grand écran du Mode Fête) : même `base`, `n` avance à chaque partie. */
+export function nextDeal(id) {
+  const d = store.get('deal:' + id) || { base: (Math.random() * 2 ** 31) | 0, n: 0 };
+  store.set('deal:' + id, { base: d.base, n: d.n + 1 });
+  return d;
+}
+/** Stock mélangé pour la donne, à partir de la carte `start` (en boucle). */
+function dealt(deal, key, pool, start) {
+  const order = makeRng(`${deal.base}:${key}`).shuffle(pool), s = start % pool.length;
+  return [...order.slice(s), ...order.slice(0, s)];
+}
+const DEAL_DECK = 64; // cartes réservées par partie quand le jeu pioche au fil de l'eau
+
 /**
  * Tire `n` éléments de `pool`, en privilégiant ceux jamais vus.
  * `ctx` : contexte du jeu (ou null pour forcer l'anti-répétition, ex. grand écran du Mode Fête).
  */
 export function pickFresh(ctx, R, key, pool, n) {
-  if (ctx !== null && !usable(ctx, R)) return R.shuffle(pool).slice(0, n);
+  if (ctx !== null && !usable(ctx, R)) {
+    const out = R.shuffle(ctx?.deal ? dealt(ctx.deal, key, pool, ctx.deal.n * n).slice(0, n) : pool).slice(0, n);
+    const seen = load(key, pool.map(idOf));
+    out.forEach((it) => seen.add(idOf(it)));
+    save(key, seen);
+    return out;
+  }
   const ids = pool.map(idOf);
   const seen = load(key, ids);
   const fresh = [], old = [];
@@ -51,6 +74,7 @@ export function pickFresh(ctx, R, key, pool, n) {
  * les cartes jamais vues d'abord, puis les autres. `mark(carte)` la note comme vue.
  */
 export function freshDeck(ctx, R, key, pool) {
+  if (ctx?.deal) return { deck: dealt(ctx.deal, key, pool, ctx.deal.n * DEAL_DECK), unseen: Math.min(DEAL_DECK, pool.length), mark() {} };
   if (ctx !== null && !usable(ctx, R)) return { deck: R.shuffle(pool), unseen: pool.length, mark() {} };
   const ids = pool.map(idOf);
   const seen = load(key, ids);

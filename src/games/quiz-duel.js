@@ -70,9 +70,9 @@ export default {
       if (remote(k)) { S[slot(k)].replaceChildren(h('div', { style: { fontSize: '44px' } }, net ? '🧑' : '🤖'), net ? h('div', { style: { fontWeight: 800 } }, net.opp) : '', h('div', { style: { fontWeight: 800 } }, c.done ? '' : frozen ? '❄️ Gelé !' : st.wrong ? '❌ Raté' : 'réfléchit…'), h('div.faint', `${pts[k]} pts`)); return; }
       S[slot(k)].replaceChildren(
         h('div', { style: { fontWeight: 800, fontSize: 'clamp(15px,4.2vw,19px)', textAlign: 'center', maxWidth: '440px' } }, c.q),
-        h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', width: wide ? 'min(100%,440px)' : 'min(94vw,440px)' } }, c.opts.map((o, oi) => {
+        h('div', { style: { display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: '6px', width: wide ? 'min(100%,440px)' : 'min(94vw,440px)' } }, c.opts.map((o, oi) => {
           const hidden = st.cut.includes(o), right = c.done && o === c.a, mine = st.pick === o;
-          return h('button.btn', { style: { minHeight: '46px', fontSize: '14px', fontWeight: 700, padding: '4px 6px', visibility: hidden ? 'hidden' : 'visible', pointerEvents: locked || frozen ? 'none' : '', opacity: frozen ? 0.4 : 1, background: right ? 'var(--ok)' : mine && o !== c.a ? 'var(--bad)' : '' }, onpointerdown: (e) => { e.preventDefault(); answer(k, o); } }, kbd(KEYS[net ? 0 : k].ans[oi]), ' ', o);
+          return h('button.btn', { style: { minHeight: '46px', fontSize: '14px', fontWeight: 700, padding: '4px 10px', whiteSpace: 'normal', lineHeight: 1.15, overflowWrap: 'anywhere', visibility: hidden ? 'hidden' : 'visible', pointerEvents: locked || frozen ? 'none' : '', opacity: frozen ? 0.4 : 1, background: right ? 'var(--ok)' : mine && o !== c.a ? 'var(--bad)' : '' }, onpointerdown: (e) => { e.preventDefault(); answer(k, o); } }, kbd(KEYS[net ? 0 : k].ans[oi]), ' ', o);
         })),
         h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center' } },
           h('span', { style: { fontWeight: 900, minWidth: '52px', color: k === 0 ? '#4cc9f0' : '#ff5c7a' } }, `${pts[k]} pts`),

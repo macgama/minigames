@@ -299,7 +299,47 @@ export const BLUFF_PLUS = [
 ];
 
 /** Frise Chrono : « année|événement|emoji ». */
-export const FRISE_PLUS = `-1200|Guerre de Troie (selon la tradition)|🐎
+export const FRISE_PLUS = `-490|Bataille de Marathon|🏃
+-331|Fondation d’Alexandrie en Égypte|🏺
+80|Inauguration du Colisée de Rome|🏟️
+732|Bataille de Poitiers (Charles Martel)|⚔️
+987|Hugues Capet devient roi des Francs|👑
+1206|Gengis Khan fonde l’Empire mongol|🏇
+1337|Début de la guerre de Cent Ans|🏹
+1498|Vasco de Gama atteint l’Inde par la mer|⛵
+1534|Jacques Cartier explore le golfe du Saint-Laurent|🍁
+1582|Adoption du calendrier grégorien|📅
+1703|Pierre le Grand fonde Saint-Pétersbourg|🏛️
+1755|Tremblement de terre de Lisbonne|🌊
+1778|Mort de Voltaire et de Rousseau|✒️
+1796|Jenner teste le premier vaccin (variole)|💉
+1799|Découverte de la pierre de Rosette|🪨
+1822|Champollion déchiffre les hiéroglyphes|📜
+1830|Indépendance de la Belgique|🍟
+1837|Victoria devient reine du Royaume-Uni|👸
+1872|Premier parc national du monde, Yellowstone|🦬
+1886|Inauguration de la statue de la Liberté|🗽
+1903|Premier Tour de France cycliste|🚴
+1911|Vol de la Joconde|🖼️
+1924|Premiers Jeux olympiques d’hiver à Chamonix|⛷️
+1929|Tintin apparaît pour la première fois|📰
+1931|Inauguration de l’Empire State Building|🏙️
+1943|Publication du Petit Prince|🌹
+1947|Indépendance de l’Inde|🪷
+1948|Déclaration universelle des droits de l’homme|🕊️
+1953|Première ascension de l’Everest|🏔️
+1960|Indépendance du Sénégal|🌍
+1961|Construction du mur de Berlin|🧱
+1981|La France abolit la peine de mort|⚖️
+1985|On retrouve l’épave du Titanic|🚢
+1990|Libération de Nelson Mandela|✊
+1996|Naissance de Dolly, la brebis clonée|🐑
+1998|Création de Google|🔎
+2004|Création de Facebook|👍
+2009|Usain Bolt court le 100 m en 9,58 s|🏃
+2015|Accord de Paris sur le climat|🌱
+2019|Incendie de Notre-Dame de Paris|🔥
+-1200|Guerre de Troie (selon la tradition)|🐎
 -480|Bataille des Thermopyles|🛡️
 -447|Début de la construction du Parthénon à Athènes|🏛️
 -58|Jules César commence la guerre des Gaules|⚔️
