@@ -62,6 +62,9 @@
 .fete-step .one { position: relative; display: grid; justify-items: center; gap: 4px; font-weight: 800; max-width: 100%; }
 .fete-step .one > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .fete-step.p1 .one::before { content: '👑'; position: absolute; top: -32px; font-size: 36px; z-index: 1; animation: fete-crown 1.4s ease-in-out infinite alternate; }
+.fete-step.many .who { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; gap: 18px 6px; justify-items: center; }
+.fete-step.many .one { font-size: 13px; gap: 2px; }
+.fete-step.many.p1 .one::before { top: -17px; font-size: 20px; }
 .fete-step .block { width: 100%; border-radius: 18px 18px 0 0; display: grid; align-content: start; justify-items: center; padding-top: 10px; font-size: 38px; font-weight: 900; color: #14172e; transform-origin: bottom; }
 .fete-step .block small { font-size: 18px; }
 .fete-step.p1 .block { height: clamp(120px, 24vh, 210px); background: linear-gradient(#ffe27a, #e0a800); }
@@ -98,3 +101,18 @@
 .fete-two b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Télé ou grand moniteur : tout est agrandi pour être lu depuis le canapé */
 @media (min-width: 1700px) and (min-height: 850px) { .fete { zoom: 1.3; } }
+
+/* Beaucoup de joueurs (9 à 16) : listes sur deux colonnes, tout reste visible sans défiler */
+.fete-list { display: grid; gap: 6px; width: 100%; max-width: 520px; }
+.fete-dense { gap: 3px 10px; }
+@media (min-width: 700px) {
+  .fete-list.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 1000px; }
+  .fete-end.crowd .fete-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: column; grid-template-rows: repeat(8, auto); max-width: 1180px; gap: 6px 12px; }
+}
+.fete-end.crowd { gap: 12px; }
+.fete-end.crowd .side { gap: 8px; }
+.fete-end.crowd .fete-row { min-height: 40px; padding: 3px 12px 3px 6px; }
+.fete-tiles.crowd, .fete-pad-tiles.crowd { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.fete-tiles.crowd .fete-tile { min-height: clamp(44px, 7vh, 64px); font-size: clamp(14px, 1.8vw, 22px); border-radius: 16px; }
+.fete-pad-tiles.crowd button { min-height: 9.5vh; font-size: 15px !important; border-radius: 16px; padding: 4px; }
+.fete-pad-tiles.crowd button .s { font-size: 24px; }
