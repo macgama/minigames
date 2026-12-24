@@ -25,6 +25,7 @@
 
 /* Règles avant chaque épreuve */
 .fete-rules { max-width: 900px; padding: 22px 30px; font-size: clamp(20px, 2.6vw, 34px); font-weight: 600; line-height: 1.35; text-align: center; }
+.fete-rules:has(ol) { padding: 14px 26px; font-size: clamp(17px, 1.75vw, 28px); }
 .fete-rules ol { text-align: left; margin: 0; padding-left: 1.3em; display: grid; gap: 8px; font-size: 0.8em; }
 .fete-final { padding: 8px 22px; border-radius: 999px; font-weight: 900; font-size: clamp(16px, 2.2vw, 24px); background: linear-gradient(90deg, #ff3d5a, #ff8a1f); color: #fff; animation: pulse 1s infinite; }
 .fete-boss { display: flex; align-items: center; gap: 14px; font-size: clamp(18px, 2.2vw, 26px); font-weight: 800; flex-wrap: wrap; justify-content: center; }
@@ -122,3 +123,36 @@
 .fete-help[aria-pressed='true'] { filter: none; opacity: 1; background: rgba(255, 210, 63, 0.18); border-color: #ffd23f; }
 .fete-dense .fete-help { min-width: 28px; min-height: 24px; padding: 2px 4px; font-size: 14px; }
 .fete-help-pad[aria-pressed='true'] { background: rgba(255, 210, 63, 0.18); border-color: #ffd23f; }
+
+/* Bonus : cartes et cibles sur la manette, révélation sur le grand écran */
+.fete-bonus { display: grid; gap: 8px; width: min(100%, 420px); justify-items: center; }
+.fete-bonus:empty { display: none; }
+.fete-bonus-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; border-radius: 18px; border: 2px solid rgba(255, 210, 63, 0.45); background: rgba(255, 210, 63, 0.1); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.fete-bonus-card .ic { font-size: 32px; line-height: 1; }
+.fete-bonus-card b { display: block; font-size: 17px; }
+.fete-bonus-card small { display: block; color: var(--text-2); font-size: 14px; line-height: 1.3; }
+.fete-bonus-card:disabled { opacity: 0.4; border-color: transparent; }
+.fete-bonus-card.on { border-color: #ffd23f; background: rgba(255, 210, 63, 0.2); cursor: default; }
+.fete-targets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.fete-targets button { display: flex; align-items: center; gap: 8px; min-height: 54px; padding: 8px 12px; border-radius: 16px; border: 2px solid var(--pc); background: color-mix(in srgb, var(--pc) 18%, transparent); color: inherit; font: inherit; font-size: 16px; min-width: 0; cursor: pointer; }
+.fete-targets button span { font-size: 24px; }
+.fete-targets button b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fete-targets button:disabled { opacity: 0.35; }
+.fete-extra { padding: 8px 16px; border-radius: 999px; font-weight: 800; background: rgba(255, 210, 63, 0.18); }
+.fete-extra.up { background: rgba(61, 220, 151, 0.2); }
+.fete-extra.down { background: rgba(255, 92, 122, 0.25); }
+.fete-pad-tiles button:disabled { opacity: 0.12; }
+.fete-pad.fx-flip { transform: rotate(180deg); }
+.fete-pad.fx-fog { animation: fete-fog 4s ease-in-out infinite; }
+@keyframes fete-fog { 0%, 25%, 100% { filter: none; } 45%, 80% { filter: blur(9px); } }
+.fete-fx { position: fixed; top: 12px; left: 0; right: 0; margin: 0 auto; width: fit-content; z-index: 5; padding: 8px 16px; border-radius: 999px; background: #ffd23f; color: #1a1700; font-weight: 800; font-size: 14px; white-space: nowrap; pointer-events: none; animation: pop 0.5s var(--spring) both; }
+.fete-bonus-line { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; font-weight: 700; padding: 8px 18px; border-radius: 999px; background: rgba(255, 210, 63, 0.12); }
+.fete-reveal { display: grid; gap: 18px; justify-items: center; width: 100%; }
+.fete-reveal .list { display: grid; gap: 8px; width: 100%; max-width: 900px; }
+.fete-reveal.wide .list { max-width: 1240px; grid-template-columns: 1fr 1fr; }
+.fete-reveal .ic { font-size: 30px; }
+.fete-reveal .tx { flex: 1; text-align: left; font-weight: 700; font-size: clamp(16px, 1.7vw, 22px); line-height: 1.2; }
+.fete-reveal.wide .tx { font-size: clamp(14px, 1.2vw, 18px); }
+.fete-reveal .dl { display: inline-flex; align-items: center; gap: 6px; font-weight: 900; font-size: 22px; }
+.fete-reveal .dl.up { color: #3ddc97; }
+.fete-reveal .dl.down { color: #ff7a90; }
