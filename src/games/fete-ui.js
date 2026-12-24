@@ -15,7 +15,7 @@ const nm = (p) => h('span.nm', { translate: 'no', style: { color: p.color } }, p
 export const chip = (p, extra) => h('span.fete-chip.anim-pop', avatar(p, 34), h('span', { translate: 'no' }, p.name), extra ? h('small', extra) : '');
 export const chips = (list) => h('div.fete-chips', list);
 /** « Léa », « Léa & Tom », « Léa, Tom & Zoé ». */
-export const names = (list) => list.map((p) => p.name).reduce((s, n, i, a) => (i ? s + (i === a.length - 1 ? ' & ' : ', ') + n : n), '');
+export const names = (all) => (all.length > 7 ? [...all.slice(0, 6), { name: `+${all.length - 6}` }] : all).map((p) => p.name).reduce((s, n, i, a) => (i ? s + (i === a.length - 1 ? ' & ' : ', ') + n : n), '');
 /** Phrase à trou avec des prénoms : say('{0} gagnent !', 'Léa, Tom & Zoé'). La phrase est traduite avant d'y mettre les prénoms. */
 export const say = (tpl, who) => t(tpl).replace('{0}', () => who);
 export const ptsTxt = (n) => `${n} pt${n > 1 ? 's' : ''}`;
@@ -31,36 +31,37 @@ export function withPlaces(items) {
 export function endScene({ G, entries, note, double }) {
   const won = entries.filter((e) => e.gain && e.place === 1).map((e) => e.p);
   const max = Math.max(1, ...entries.map((e) => e.gain));
+  const crowd = entries.length > 8;
   const step = Math.min(350, 2000 / entries.length);
   const rows = entries.map((e, i) => {
     const at = 500 + (entries.length - 1 - i) * step;
     const fill = h('div.fill', { style: { width: '0%', background: e.p.color } });
     fill.animate([{ width: '0%' }, { width: `${(e.gain / max) * 100}%` }], { duration: 700, delay: at + 150, easing: 'ease-out', fill: 'forwards' });
-    const row = h('div.fete-row', { class: won.includes(e.p) ? 'top' : '' }, fill, h('span.rk', e.v == null ? '–' : medal(e.place)), avatar(e.p, 42), nm(e.p), h('span.dt', e.detail || ''), h('span.gain', e.gain ? `+${e.gain}` : ''));
+    const row = h('div.fete-row', { class: won.includes(e.p) ? 'top' : '' }, fill, h('span.rk', e.v == null ? '–' : medal(e.place)), avatar(e.p, crowd ? 32 : 42), nm(e.p), h('span.dt', e.detail || ''), h('span.gain', e.gain ? `+${e.gain}` : ''));
     row.animate([{ opacity: 0, transform: 'translateX(60px)' }, { opacity: 1, transform: 'none' }], { duration: 350, delay: at, easing: 'ease-out', fill: 'backwards' });
     return row;
   });
   const title = !won.length ? 'Personne ne marque cette fois 😅' : won.length === 1 ? `${won[0].name} gagne l’épreuve !` : say('Ex æquo ! {0} gagnent l’épreuve !', names(won));
-  const size = won.length > 4 ? 72 : won.length > 1 ? 104 : 150;
-  return h('div.fete-end.two',
+  const size = crowd ? (won.length > 4 ? 56 : 96) : won.length > 4 ? 72 : won.length > 1 ? 104 : 150;
+  return h('div.fete-end', { class: crowd ? 'crowd' : 'two' },
     h('div.side', h('p.faint', `${G.icon} ${G.name}`),
       won.length ? h('div.fete-winners', { style: { paddingTop: '34px' } }, won.map((p, i) => h('div.fete-winner', { style: { animationDelay: `${i * 0.15}s` } }, avatar(p, size)))) : h('div', { style: { fontSize: '90px' } }, '🫥'),
       h('div.big-msg', { style: { fontSize: 'clamp(26px,4vw,46px)' } }, title),
       note ? h('p.muted', { style: { fontSize: '20px' } }, note) : ''),
-    h('div.side', { style: { width: '100%' } }, h('div.fete-rows', rows), h('p.faint', double ? 'Manche finale : points doublés ! 1er +6 · 2e +4 · 3e +2' : '1er +3 · 2e +2 · 3e +1')));
+    h('div.side', { style: { width: '100%' } }, h('div.fete-rows', rows), h('p.faint', crowd ? (double ? 'Manche finale : points doublés ! De +10 pour le 1er à +2 pour le 5e' : 'De +5 pour le 1er à +1 pour le 5e') : double ? 'Manche finale : points doublés ! 1er +6 · 2e +4 · 3e +2' : '1er +3 · 2e +2 · 3e +1')));
 }
 
 /** Classement de la soirée : chaque ligne glisse de son ancienne place vers la nouvelle. */
 export function standingsScene({ before, after, news, height, teams }) {
-  const n = after.length, H = Math.max(46, Math.min(66, Math.floor(height / n)));
-  const box = h('div', { style: { position: 'relative', width: '100%', maxWidth: '680px', height: `${n * H}px` } });
+  const cols = after.length > 8 ? 2 : 1, n = Math.ceil(after.length / cols), H = Math.max(42, Math.min(66, Math.floor(height / n)));
+  const box = h('div', { style: { position: 'relative', width: '100%', maxWidth: cols > 1 ? '1080px' : '680px', height: `${n * H}px` } });
   after.forEach((e, i) => {
     const old = before.find((b) => b.p === e.p), from = before.indexOf(old), up = before.some((b) => b.v) ? old.place - e.place : 0;
     const pts = h('b', String(old.v));
-    const row = h('div.fete-row', { class: e.place === 1 ? 'top' : '', style: { position: 'absolute', left: 0, right: 0, top: `${i * H}px`, height: `${H - 8}px`, minHeight: 0 } },
+    const row = h('div.fete-row', { class: e.place === 1 ? 'top' : '', style: { position: 'absolute', left: cols > 1 && i >= n ? '50.6%' : 0, width: cols > 1 ? '49.4%' : '100%', top: `${(i % n) * H}px`, height: `${H - 8}px`, minHeight: 0 } },
       h('span.rk', e.v ? medal(e.place) : `${e.place}.`), avatar(e.p, H - 18), nm(e.p),
       h('span.mv', { style: { color: up > 0 ? '#3ddc97' : '#ff7a90' } }, up ? (up > 0 ? `▲ ${up}` : `▼ ${-up}`) : ''), pts, h('span.faint', 'pts'));
-    row.animate([{ transform: `translateY(${(from - i) * H}px)` }, { transform: 'none' }], { duration: 800, delay: 700, easing: 'cubic-bezier(.3,1.3,.5,1)', fill: 'backwards' });
+    row.animate([{ transform: `translate(${(Math.floor(from / n) - Math.floor(i / n)) * 102.4}%, ${((from % n) - (i % n)) * H}px)` }, { transform: 'none' }], { duration: 800, delay: 700, easing: 'cubic-bezier(.3,1.3,.5,1)', fill: 'backwards' });
     const d = e.v - old.v;
     for (let k = 1; k <= d; k++) setTimeout(() => { if (pts.isConnected) { pts.textContent = String(old.v + k); sfx.tick(); } }, 250 + k * Math.min(120, 500 / d));
     box.append(row);
@@ -98,7 +99,9 @@ export function awards(list, winners = []) {
   give('💥', 'Tête brûlée', best((p) => p.st.outs, 2), (v) => `${v} explosions et éliminations`);
   give('🧱', 'Toujours là', best((p) => p.st.places.filter((x) => x && x <= 3).length, 3), (v) => `Des points dans ${v} épreuves`);
   const fun = [['🎉', 'L’âme de la fête', 'Sans toi, c’était triste'], ['🍿', 'Le meilleur public', 'Toujours là pour applaudir'], ['😎', 'Toujours cool', 'Même pas stressé'], ['🎭', 'La star incomprise', 'Trop de talent d’un coup'],
-    ['🐢', 'Lentement mais sûrement', 'Rien ne sert de courir'], ['🕶️', 'L’agent secret', 'A caché son jeu jusqu’au bout'], ['🍕', 'Venu pour la pizza', 'Et ça se respecte'], ['🦄', 'La licorne', 'Un style de jeu unique au monde']].sort(() => Math.random() - 0.5);
+    ['🐢', 'Lentement mais sûrement', 'Rien ne sert de courir'], ['🕶️', 'L’agent secret', 'A caché son jeu jusqu’au bout'], ['🍕', 'Venu pour la pizza', 'Et ça se respecte'], ['🦄', 'La licorne', 'Un style de jeu unique au monde'],
+    ['🧘', 'Zen absolu', 'Le score, quel score ?'], ['🎩', 'La classe', 'Même en perdant, quel panache'], ['📱', 'Pouce d’or', 'Le téléphone chauffe encore'], ['🐿️', 'Pile électrique', 'Impossible à arrêter'], ['🌈', 'Rayon de soleil', 'Le sourire de la soirée'],
+    ['🎲', 'Tout au hasard', 'Et parfois, ça marche'], ['🥷', 'Le ninja', 'Personne ne l’a vu venir'], ['🛋️', 'Champion du canapé', 'La meilleure place, toujours'], ['🤔', 'Le philosophe', 'Réfléchit encore à la question 1']].sort(() => Math.random() - 0.5);
   const star = winners.find((p) => !out.has(p));
   if (star) out.set(star, { icon: '👑', title: 'Le boss final', desc: 'Personne n’a pu l’arrêter' });
   list.forEach((p) => { if (!out.has(p)) { const [icon, title, desc] = fun.pop(); out.set(p, { icon, title, desc }); } });
@@ -110,9 +113,10 @@ export function podium(groups, wait) {
   const steps = [1, 2, 3].map((k) => groups.filter((g) => g.place === k)).map((gs, i) => (gs.length ? { k: i + 1, gs } : null)).filter(Boolean);
   const el = {};
   steps.forEach(({ k, gs }) => {
-    const members = gs.flatMap((g) => g.members), size = members.length > 4 ? 54 : members.length > 2 ? 66 : k === 1 ? 120 : 92;
+    const members = gs.flatMap((g) => g.members), size = members.length > 6 ? 42 : members.length > 4 ? 54 : members.length > 2 ? 66 : k === 1 ? 120 : 92;
     el[k] = h('div.fete-step.hide', { class: 'p' + k }, h('div.who', members.map((p) => h('div.one', avatar(p, size), h('span', { translate: 'no', style: { color: p.color } }, p.name)))),
       h('div.block', medal(k), h('small', ptsTxt(gs[0].v)), gs[0].label && gs.length === 1 ? h('small', gs[0].label) : ''));
+    el[k].classList.toggle('many', members.length > 4);
   });
   const order = [2, 1, 3].filter((k) => el[k]);
   const box = h('div.fete-podium', { class: ['', 'uno', 'duo', ''][order.length] }, order.map((k) => el[k]));
@@ -139,7 +143,7 @@ export async function souvenir({ groups, titles, headline }) {
   const text = (s, x, y, size, { color = '#fff', weight = 800, align = 'center', max = W - 100, raw = false } = {}) => {
     g.textAlign = align; g.textBaseline = 'middle'; g.fillStyle = color;
     let z = size; const str = raw ? s : t(s);
-    do { g.font = `${weight} ${z}px ${F}`; } while (g.measureText(str).width > max && (z -= 2) > 12);
+    do { g.font = `${weight} ${z}px ${F}`; } while (g.measureText(str).width > max && (z -= 2) >= 8);
     g.fillText(str, x, y);
   };
   const face = async (p, x, y, r) => {
@@ -164,24 +168,23 @@ export async function souvenir({ groups, titles, headline }) {
     g.beginPath(); g.roundRect(S.x - colW / 2, top, colW, S.h, [26, 26, 0, 0]); g.fill();
     text(medal(k), S.x, top + 44, 56, { raw: true }); text(ptsTxt(gs[0].v), S.x, top + 88, 28, { color: '#14172e' });
     if (gs[0].label && gs.length === 1) text(gs[0].label, S.x, top + 124, 28, { color: '#14172e', max: colW - 30 });
-    const n = members.length, per = n > 4 ? 4 : n > 1 ? 2 : 1, rowsN = Math.ceil(n / per), r = n === 1 ? (k === 1 ? 95 : 80) : n <= 2 ? 66 : n <= 4 ? 52 : 34;
-    const cell = 2 * r + 40;
+    const n = members.length, per = n > 8 ? 5 : n > 4 ? 4 : n > 1 ? 2 : 1, rowsN = Math.ceil(n / per), r = n === 1 ? (k === 1 ? 95 : 80) : n <= 2 ? 66 : n <= 4 ? 52 : n <= 8 ? 34 : 24;
+    const cell = 2 * r + (n > 8 ? 30 : 40);
     for (let i = 0; i < n; i++) {
       const row = Math.floor(i / per), inRow = Math.min(per, n - row * per);
       const x = S.x + ((i % per) - (inRow - 1) / 2) * (colW / per), y = top - 40 - r - (rowsN - 1 - row) * cell;
-      await face(members[i], x, y, r); text(members[i].name, x, y + r + 20, n === 1 ? 32 : 22, { raw: true, max: colW / per - 6 });
+      await face(members[i], x, y, r); text(members[i].name, x, y + r + 20, n === 1 ? 32 : n > 8 ? 15 : 22, { raw: true, max: colW / per - 6 });
       if (k === 1 && n <= 2) text('👑', x, y - r - 16, 54, { raw: true });
     }
   }
   // titres
-  const list = [...titles], two = list.length > 4, cw = two ? 500 : 760, lh = 88;
+  const list = [...titles], nc = list.length > 8 ? 3 : list.length > 4 ? 2 : 1, cw = [760, 500, 336][nc - 1], lh = nc === 3 ? 61 : 88, k = nc === 3 ? 0.72 : 1;
   for (let i = 0; i < list.length; i++) {
-    const [p, a] = list[i], col = two ? i % 2 : 0, row = two ? Math.floor(i / 2) : i;
-    const x = two ? 30 + col * 520 : (W - cw) / 2, y = 860 + row * lh;
-    g.fillStyle = 'rgba(255,255,255,.1)'; g.beginPath(); g.roundRect(x, y, cw, lh - 12, 22); g.fill();
-    await face(p, x + 44, y + 38, 28);
-    text(p.name, x + 86, y + 25, 24, { align: 'left', color: p.color, raw: true, max: cw - 160 }); text(a.title, x + 86, y + 53, 25, { align: 'left', max: cw - 160 });
-    text(a.icon, x + cw - 40, y + 38, 36, { raw: true });
+    const [p, a] = list[i], x = (W - (nc * cw + (nc - 1) * 16)) / 2 + (i % nc) * (cw + 16), y = 856 + Math.floor(i / nc) * lh, max = cw - 160 * k;
+    g.fillStyle = 'rgba(255,255,255,.1)'; g.beginPath(); g.roundRect(x, y, cw, lh - 12 * k, 22 * k); g.fill();
+    await face(p, x + 44 * k, y + 38 * k, 28 * k);
+    text(p.name, x + 86 * k, y + 25 * k, 24 * k, { align: 'left', color: p.color, raw: true, max }); text(a.title, x + 86 * k, y + 53 * k, 25 * k, { align: 'left', max });
+    text(a.icon, x + cw - 40 * k, y + 38 * k, 36 * k, { raw: true });
   }
   g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, H - 118, W, 118);
   text('minigames.manigames.online', W / 2, H - 76, 40, { raw: true }); text('100 mini-jeux gratuits, vos téléphones comme manettes', W / 2, H - 34, 25, { color: '#c9c4ee', weight: 600 });

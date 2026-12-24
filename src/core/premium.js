@@ -21,7 +21,7 @@ export const OFFERS = {
   premium: { name: 'Minigames Premium', price: 'CHF 9.99',
     perks: ['Tous les jeux téléchargés pour jouer hors ligne, les nouveaux aussi', 'Salons privés pour défier tes amis', 'Statistiques détaillées et historique', 'Défis exclusifs et archives du Défi du jour', 'Mode Fête inclus, sans limite'] },
   pass: { name: 'Pass Soirée', price: 'CHF 2.99', duration: '24 h',
-    perks: ['Essai gratuit de 10 minutes avant d’acheter', 'Mode Fête multi-écrans débloqué 24 h', 'Jusqu’à 8 manettes (les téléphones des invités)', 'Invités : rien à payer, rien à installer', 'Paiement unique, sans abonnement'] },
+    perks: ['Essai gratuit de 10 minutes avant d’acheter', 'Mode Fête multi-écrans débloqué 24 h', 'Jusqu’à 16 manettes (les téléphones des invités)', 'Invités : rien à payer, rien à installer', 'Paiement unique, sans abonnement'] },
 };
 export const PRODUCT = { premium: 'mg_premium', pass: 'mg_pass_soiree' };
 
