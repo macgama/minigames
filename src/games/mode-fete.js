@@ -38,6 +38,9 @@ import { EVENTS } from './frise-chrono.js';
 import { CAPITALS, COMPARE, ODD_PAIRS, ZOOM, WHO } from './fete-data.js';
 import { NOT_FAMILY, FRIENDS_BOOST, QUIZ_LIKE, WHO_FRIENDS, POLLS_FRIENDS } from '../data/fete-ambiance.js';
 import { INKS } from '../data/encres.js';
+import { AIRS, FAMILLES } from '../data/airs.js';
+import { BRUITS, pickDecoys } from '../data/bruits.js';
+import { tuneSound, noiseSound, playSound, stopSound } from '../core/synth.js';
 import { blobSender, blobReceiver, isImageData } from '../core/blobs.js';
 import { t as tr } from '../core/i18n.js';
 import { canParty, trialLeft } from '../core/premium.js';
@@ -67,7 +70,7 @@ const pickNew = (key, arr, n) => pickFresh(null, { shuffle }, key, arr, n);
 const MULTI = /joueur|duo|duel|soirée|archers|coopération|même écran/i;
 const soloMode = (g) => (g.modes || []).find((m) => m.id !== 'online' && !MULTI.test(m.label))?.id ?? g.modes?.[0]?.id;
 const durMs = (g) => { const m = /(\d+)\s*(s|min)/.exec(g.duration || ''); return m ? +m[1] * (m[2] === 'min' ? 60000 : 1000) : 120000; };
-export const soloGames = () => GAMES.filter((g) => g.cat.includes('solo') && g.id !== 'mode-fete');
+export const soloGames = () => GAMES.filter((g) => g.cat.includes('solo') && g.id !== 'mode-fete' && !g.loud); // loud : trop bruyant si chaque téléphone joue son propre son
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 
 // Le salon survit aux revanches : les manettes restent connectées.
@@ -104,6 +107,8 @@ export const EPREUVES = [
   { id: 'compare', icon: '⚖️', name: 'Lequel est le plus… ?', how: 'Le plus lourd, le plus haut, le plus peuplé… entre deux choses. 6 duels.' },
   { id: 'odd', icon: '🔍', name: 'L’intrus', how: 'Un emoji n’est pas comme les autres. Dans quel coin de l’écran se cache-t-il ?' },
   { id: 'zoom', icon: '🔎', name: 'Zoom mystère', how: 'Une image cachée se dévoile petit à petit : zoom, flou, ombre, tuiles… Répondez le plus tôt possible.' },
+  { id: 'airs', icon: '🎵', name: 'Blind test', how: 'Montez le son ! Un air connu se joue sur le grand écran : trouvez son titre le plus vite possible. 5 airs.', sound: true },
+  { id: 'bruit', icon: '👂', name: 'Quel est ce bruit ?', how: 'Montez le son ! Animal, machine, objet… Écoutez bien et trouvez d’où vient le bruit. 6 bruits.', sound: true },
   { id: 'missing', icon: '👀', name: 'Qu’est-ce qui a disparu ?', how: 'Mémorisez les objets : l’un d’eux va disparaître. Lequel ?' },
   { id: 'price', icon: '💰', name: 'Le juste prix', how: 'Le prix d’un objet en francs suisses. Le plus proche gagne. 3 manches.' },
   { id: 'year', icon: '📅', name: 'En quelle année ?', how: 'Un événement historique : tapez l’année. Le plus proche gagne. 3 manches.' },
@@ -277,7 +282,7 @@ export default {
     function proposals(n, done) {
       const remote = [...players.values()].some((p) => !p.local && !p.gone);
       const friends = session.mood === 'friends';
-      let ids = EPREUVES.filter((E) => (!E.min || present() >= E.min) && (friends || !NOT_FAMILY.includes(E.id))).map((E) => E.id);
+      let ids = EPREUVES.filter((E) => (!E.sound || !sfx.muted) && (!E.min || present() >= E.min) && (friends || !NOT_FAMILY.includes(E.id))).map((E) => E.id);
       const left = ids.filter((id) => !done.includes(id));
       if (left.length >= n) ids = left;
       if (friends) ids = [...ids, ...ids.filter((id) => FRIENDS_BOOST.includes(id))];
@@ -310,7 +315,7 @@ export default {
     }
 
     const RUN = { race: raceGame, reflex: reflexGame, count: countGame, quiz: quizGame, fake: fakeGame, stroop: stroopGame, calc: calcGame, poll: pollGame, guess: guessGame, memo: memoGame, bomb: bombGame, chrono: chronoGame, balloon: balloonGame,
-      gauge: gaugeGame, simon: simonGame, rhythm: rhythmGame, blind: blindCountGame, nerves: nervesGame, higher: higherGame, capital: capitalGame, film: emojiFilmGame, compare: compareGame, odd: oddGame, zoom: zoomGame, missing: missingGame, price: priceGame, year: yearGame, unique: uniqueGame, who: whoGame, mine: mineGame };
+      gauge: gaugeGame, simon: simonGame, rhythm: rhythmGame, blind: blindCountGame, nerves: nervesGame, higher: higherGame, capital: capitalGame, film: emojiFilmGame, compare: compareGame, odd: oddGame, zoom: zoomGame, airs: airsGame, bruit: bruitGame, missing: missingGame, price: priceGame, year: yearGame, unique: uniqueGame, who: whoGame, mine: mineGame };
     const banner = (txt) => h('div.big-msg', { style: { textAlign: 'center' } }, txt);
 
     /** Attend ms, ou que le joueur 1 (ou le bouton de l'écran) passe à la suite. */
@@ -995,6 +1000,44 @@ export default {
         await ctx.wait(calm(2000)); if (!ctx.alive) return [];
       }
       return finScore(score);
+    }
+    /** Épreuve d'écoute : le grand écran joue le son. items : { name, wrong, make, look, hint, shown, sub } ; le son suivant est calculé d'avance. */
+    async function soundRounds({ title, items, ms, loop }) {
+      const score = new Map(), hits = new Map();
+      ctx.onCleanup(stopSound);
+      let ready = items[0].make();
+      for (let r = 0; r < items.length; r++) {
+        const it = items[r], sound = ready, { dur } = await sound; if (!ctx.alive) return [];
+        ready = items[r + 1]?.make();
+        const opts = shuffle([it.name, ...it.wrong]), good = opts.indexOf(it.name), choices = opts.map((t, i) => ({ t, ...TILES[i] }));
+        const help = h('div', { style: { minHeight: '44px' } });
+        const play = async () => {
+          const ok = await playSound(sound);
+          help.replaceChildren(sfx.muted || !ok ? h('button.btn.btn-primary', { onclick: () => { if (sfx.muted) sfx.setMuted(false); play(); } }, '🔊 Activer le son') : '');
+        };
+        const disc = h('div.fete-pic', { style: { fontSize: '96px', lineHeight: 1.2 } }, it.look);
+        disc.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.14)' }, { transform: 'scale(1)' }], { duration: 700, iterations: Infinity });
+        let open = true;
+        const again = () => { if (open) { play(); ctx.timeout(again, (dur + loop) * 1000); } };
+        const got = await ask({ label: `${title} ${r + 1}/${items.length}`, choices, ms, draw: (info, bar, loc) => { scene.replaceChildren(h('p.faint', `${title} · ${r + 1} sur ${items.length}`), it.hint ? h('b', it.hint) : '', disc, help, tilesGrid(choices), bar, info, loc); again(); } });
+        open = false; if (!ctx.alive) return [];
+        const right = [...got].filter(([, a]) => a.k === good).sort((a, b) => a[1].t - b[1].t);
+        right.forEach(([p, a]) => { score.set(p, (score.get(p) || 0) + speedPts(a.t, ms)); hits.set(p, (hits.get(p) || 0) + 1); nailed(p, a.t); });
+        pause('Regarde l’écran'); right.length ? sfx.ok() : sfx.bad();
+        scene.replaceChildren(h('div', { style: { fontSize: '96px', lineHeight: 1.2 } }, it.shown || it.look), banner(it.name), it.sub ? h('p.muted', it.sub) : '', found(right, (p, a) => `+${speedPts(a.t, ms)}`));
+        await ctx.wait(calm(3000)); stopSound(); if (!ctx.alive) return [];
+      }
+      return finScore(score, (p, n) => `${hits.get(p) || 0}/${items.length} justes · ${ptsTxt(n)}`);
+    }
+    // 🎵 Blind test
+    async function airsGame() {
+      const items = pickNew('airs', AIRS, 5).map((a) => ({ name: a[0], sub: a[1], look: '🎵', hint: FAMILLES[a[2]], wrong: pickN(AIRS.filter((x) => x[2] === a[2] && x !== a), 3).map((x) => x[0]), make: () => tuneSound(a, 13) }));
+      return soundRounds({ title: '🎵 Blind test', items, ms: 15000, loop: 1 });
+    }
+    // 👂 Quel est ce bruit ?
+    async function bruitGame() {
+      const items = pickNew('bruits', BRUITS, 6).map((b) => ({ name: b[0], look: '👂', shown: b[1], wrong: pickDecoys(b, shuffle).map((x) => x[0]), make: () => noiseSound(b) }));
+      return soundRounds({ title: '👂 Bruit', items, ms: 11000, loop: 1.2 });
     }
     // 👀 Qu'est-ce qui a disparu ?
     async function missingGame() {

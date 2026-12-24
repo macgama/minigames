@@ -1,5 +1,5 @@
 /**
- * Les jeux 81 à 100 : réflexion, jeux de plateau, soirée et quiz.
+ * Les jeux 81 à 101 : réflexion, jeux de plateau, soirée et quiz.
  * Chacun a ses modes, ses seuils de médailles, son format de score et ses succès propres.
  */
 const pts = (v) => `${v} pts`;
@@ -145,5 +145,12 @@ export const GAMES_81_100 = [
     medals: { default: [1500, 3000, 4500, 6000], final: [2000, 4000, 6000, 8000], jour: [1500, 3000, 4500, 6000] }, fmt: pts,
     feats: { combo: F('🎇', 'Grand bouquet', 'Combo de 20'), parfait: F('✨', 'Artificier', '30 explosions parfaites'), zero: F('🧯', 'Aucune perdue', 'Aucune fusée ne retombe') },
     load: () => import('./feu-artifice.js') },
+  { id: 'oreille-dor', num: 101, title: 'Oreille d’Or', emoji: '👂', c1: '#ffd23f', c2: '#7c5cff', cat: ['solo', 'fete'], players: '1+', duration: '2 min', loud: true,
+    tagline: 'Blind test et bruits mystère : écoute bien et trouve d’où vient le son.',
+    rules: ['Monte le son ! Un air connu ou un bruit se joue, 4 réponses possibles.', 'Réponds vite : moins de 4 s = éclair. Série de bonnes réponses = combo.', 'Tu peux réécouter autant que tu veux, mais le temps tourne. 10 sons, 3 vies.'],
+    modes: [{ id: 'mix', label: 'Mélange', desc: 'Airs connus et bruits mystère.' }, { id: 'airs', label: 'Blind test', desc: 'Classique, hymnes, comptines et Noël.' }, { id: 'bruits', label: 'Bruits mystère', desc: 'Animaux, véhicules, objets, instruments…' }],
+    medals: [400, 800, 1200, 1700], fmt: pts,
+    feats: { parfait: F('🎼', 'Oreille absolue', '10 sons sur 10'), eclair: F('⚡', 'Réflexe auditif', '5 réponses en moins de 4 s'), uneFois: F('👂', 'Une seule écoute', '1000 pts sans réécouter') },
+    load: () => import('./oreille-dor.js') },
 ];
 GAMES_81_100.forEach((g) => (g.isNew = true));
