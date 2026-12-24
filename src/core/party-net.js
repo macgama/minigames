@@ -87,11 +87,12 @@ function relay(code, role, deliver, onState) {
 /**
  * Grand écran. onStatus('connecting' | 'online' | 'offline' | 'taken').
  * 'taken' : ce code de salon est déjà utilisé ailleurs, il faut en tirer un autre.
+ * keep : on rouvre notre propre salon après un rechargement ; l'ancien peut rester pris quelques secondes, on insiste.
  */
-export function hostNet(code, onStatus = () => {}) {
+export function hostNet(code, onStatus = () => {}, keep = false) {
   const b = base(code);
   const conns = new Set();
-  let dead = false, wasUp = false, retry = null, peerUp = false, peerDown = false, relayUp = false, relayDown = false;
+  let dead = false, wasUp = keep, retry = null, peerUp = false, peerDown = false, relayUp = false, relayDown = false;
   let last = '';
   const report = () => { const st = peerUp || relayUp ? 'online' : peerDown && relayDown ? 'offline' : 'connecting'; if (!dead && st !== last) onStatus((last = st)); };
   const rel = relay(code, 'host', b.deliver, (v, err) => {
@@ -103,7 +104,7 @@ export function hostNet(code, onStatus = () => {}) {
   if (!relayUrl()) relayDown = true;
 
   let peer = null;
-  if (useP2P()) {
+  function openPeer() {
     peer = new Peer(PREFIX + code, peerOptions());
     peer.on('open', () => { peerUp = wasUp = true; peerDown = false; report(); });
     peer.on('connection', (c) => {
@@ -116,10 +117,12 @@ export function hostNet(code, onStatus = () => {}) {
     peer.on('disconnected', () => { if (dead) return; peerUp = false; report(); clearTimeout(retry); retry = setTimeout(() => { if (!dead && peer.disconnected && !peer.destroyed) peer.reconnect(); }, 2000); });
     peer.on('error', (err) => {
       if (dead) return;
-      if (err.type === 'unavailable-id' && !relayUp && !wasUp) onStatus('taken');
+      if (err.type === 'unavailable-id' && wasUp) { peer.destroy(); clearTimeout(retry); retry = setTimeout(() => { if (!dead) openPeer(); }, 4000); }
+      else if (err.type === 'unavailable-id' && !relayUp) onStatus('taken');
       else if (NET_ERRORS.includes(err.type)) { peerUp = false; peerDown = true; report(); }
     });
-  } else peerDown = true;
+  }
+  if (useP2P()) openPeer(); else peerDown = true;
 
   return {
     on: b.on,
