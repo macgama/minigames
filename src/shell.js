@@ -1,4 +1,5 @@
 /** Coquille commune d'un jeu : en-tête, intro, compte à rebours, résultats, progression, défis. */
+import { savedParty, stopParty } from './core/party-save.js';
 import { h, clear, sleep } from './core/dom.js';
 import { sfx, vibrate } from './core/sfx.js';
 import { confetti, toast } from './core/fx.js';
@@ -71,6 +72,8 @@ export function mountGame(root, meta, party = null) {
       if (t === 'over') return locked(true);
       watchTrial();
     }
+    const saved = isParty && !party && savedParty();
+    if (saved && saved.stage !== 'lobby') return resumeOffer(saved);
     // lien d'invitation à un duel en ligne (#/jeu/<id>?duel=ABCD) : mode « En ligne » d'office
     let mode = party ? party.mode : challenge?.mode || (params.has('duel') && meta.modes?.some((m) => m.id === 'online') ? 'online' : meta.modes?.[0]?.id);
     const seg = meta.modes && !challenge && !party && h('div.seg', { role: 'group', 'aria-label': 'Mode de jeu' }, meta.modes.map((m) => h('button', {
@@ -93,6 +96,21 @@ export function mountGame(root, meta, party = null) {
     stage.append(h('div.overlay', card));
   }
 
+  /** Mode Fête : la page a été rechargée ou quittée en pleine partie. */
+  function resumeOffer(saved) {
+    const n = saved.game?.done.length || 0;
+    const card = h('div.card.intro-card'); stage.append(h('div.overlay', card));
+    const offer = () => card.replaceChildren(h('div.tile', meta.emoji), h('h2', 'Une partie est en cours'),
+      h('p', { translate: 'no' }, saved.players.map((p) => `${p.emoji} ${p.name}`).join(' · ')),
+      h('p.muted', saved.stage === 'over' ? 'Il ne reste que le podium !' : n ? `${n} épreuve${n > 1 ? 's' : ''} déjà jouée${n > 1 ? 's' : ''}. Les points et les bonus sont gardés.` : 'La partie venait de commencer.'),
+      h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => { sfx.unlock(); sfx.go(); start(null, null, saved); } }, '▶ Reprendre la partie'),
+      h('button.btn.btn-ghost', { onclick: sure }, 'Arrêter la partie'));
+    const sure = () => card.replaceChildren(h('div.tile', '⚠️'), h('h2', 'Arrêter la partie ?'), h('p.muted', 'Les points et les bonus de cette partie seront perdus. Les joueurs restent dans le salon.'),
+      h('button.btn.btn-primary.btn-lg.btn-block', { onclick: offer }, 'Annuler'),
+      h('button.btn.btn-danger', { onclick: () => { stopParty(saved); sfx.unlock(); start(null); } }, 'Oui, arrêter la partie'));
+    offer();
+  }
+
   function trialOffer() {
     stage.append(h('div.overlay', h('div.card.intro-card',
       h('div.tile', meta.emoji), h('h2', meta.title), h('p.muted', meta.tagline),
@@ -112,10 +130,11 @@ export function mountGame(root, meta, party = null) {
       h('a.btn.btn-block', { href: '#/' }, 'Retour aux jeux'))));
   }
 
-  function start(mode, seed) {
+  function start(mode, seed, resume = null) {
     stop();
     const fixed = seed ?? challenge?.seed;
     const ctx = makeCtx(mode, fixed ?? ((Math.random() * 2 ** 31) | 0));
+    ctx.resume = resume; // Mode Fête : partie à reprendre
     ctx.fresh = fixed == null; // tirage libre : l'anti-répétition peut jouer
     ctx.deal = party?.deal || null; // Mode Fête : mêmes questions pour tous, sans redite d'une partie à l'autre
     meta.load().then((mod) => { if (!destroyed && ctx.alive) mod.default.start(ctx); }).catch((e) => { console.error(e); toast('Impossible de charger le jeu'); });
@@ -168,7 +187,7 @@ export function mountGame(root, meta, party = null) {
         stop();
         results(res, rec, mode, seed, prog, beat, board, key, lower);
       },
-      restart: () => start(mode, party?.seed),
+      restart: (resume = null) => start(mode, party?.seed, resume),
     };
     cleanups.push(() => { ctx.alive = false; });
     return ctx;

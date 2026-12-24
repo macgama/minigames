@@ -19,6 +19,7 @@
  * Présence : chaque manette envoie alive {id}, l'écran envoie beat {ids} (places occupées). Une manette absente garde sa place (p.gone) ;
  * elle la reprend avec join {id, dev, auto}. hello {id, known} demande les places à reprendre, seats {to, list} y répond.
  * dev désigne le téléphone : une place n'en a qu'un, le dernier qui la demande ; l'ancien reçoit freed {id, dev}.
+ * roll : l'écran reprend une partie et demande à chaque manette de se présenter.
  * qr {id} : le joueur 1 affiche ou cache le QR code sur le grand écran.
  *
  * Bonus (fete-bonus.js) : écran → manette hand {to, hand, …} et fx {fx} (farces) ; manette → écran bonus {id, b, to}.
@@ -49,6 +50,7 @@ import { INKS } from '../data/encres.js';
 import { AIRS, FAMILLES } from '../data/airs.js';
 import { BRUITS, pickDecoys } from '../data/bruits.js';
 import { tuneSound, noiseSound, playSound, stopSound } from '../core/synth.js';
+import { savedParty, saveParty, stopParty } from '../core/party-save.js';
 import { tabSeat, knownSeats, saveSeat } from '../core/seat.js';
 import { blobSender, blobReceiver, isImageData } from '../core/blobs.js';
 import { t as tr } from '../core/i18n.js';
@@ -137,12 +139,21 @@ function epreuve(id) {
 
 export default {
   start(ctx) {
-    session ||= { room: newRoomCode(), players: new Map(), net: null, status: 'connecting', picked: [], flow: null, mins: 20, mood: 'family', pace: 'normal', bonus: true, vote: true, teams: false };
+    // Partie ou salon retrouvés après un rechargement de la page (party-save.js)
+    const saved = ctx.resume || (session ? null : savedParty());
+    if (saved && session?.room !== saved.room) { session?.net?.close(); session = null; }
+    const keep = !session && !!saved;
+    session ||= { room: saved?.room || newRoomCode(), players: new Map(), net: null, status: 'connecting', picked: [], flow: null, mins: 20, mood: 'family', pace: 'normal', bonus: true, vote: true, teams: false };
+    if (saved) {
+      Object.assign(session, saved.set); session.players.clear();
+      // dev vide : la première manette qui se manifeste reprend la place ; la photo est redemandée au téléphone
+      saved.players.forEach(({ pic, ...p }) => session.players.set(p.id, { ...p, photo: null, wantPhoto: pic, dev: null, gone: false, freed: false, seen: p.local ? 0 : Date.now() }));
+    }
     const openRoom = () => {
       session.net = hostNet(session.room, (st) => {
         if (st === 'taken') { session.net.close(); session.room = newRoomCode(); openRoom(); listen(); lobby(); return; }
         session.status = st; session.onStatus?.();
-      });
+      }, keep && session.room === saved.room);
       // l'image souvenir peut être redemandée même après la fin de la partie
       clearInterval(session.beat);
       session.beat = setInterval(() => { if (session.net) session.net.send({ type: 'beat', ids: [...[...session.players.values()].filter((p) => !p.gone).map((p) => p.id), ...(session.late?.keys() || [])] }); }, 4000);
@@ -152,7 +163,7 @@ export default {
     session.sender ||= blobSender((m) => session.net?.send(m), { to: 'pads' });
     const photos = blobReceiver((m, data) => {
       const p = players.get(m.from);
-      if (p && !p.local && data.length < 60000 && isImageData(data)) { p.photo = data; sfx.pop(); lobby(); }
+      if (p && !p.local && data.length < 60000 && isImageData(data)) { p.photo = data; p.wantPhoto = false; sfx.pop(); lobby(); }
     }, (need, m) => net.send({ type: 'need', to: m.from, ...need }));
     // Dernier écran envoyé aux manettes : renvoyé à un téléphone qui se reconnecte en pleine partie.
     let lastPad = null;
@@ -165,7 +176,7 @@ export default {
     const scene = h('div.center-stage.fete'); ctx.stage.append(scene);
 
     const newStats = () => ({ right: 0, time: 0, taps: 0, outs: 0, hits: 0, places: [], ranks: [], climb: 0 });
-    const welcome = (p) => net.send({ type: 'welcome', id: p.id, name: p.name, color: p.color, emoji: p.emoji, help: !!p.help, room: session.room });
+    const welcome = (p) => net.send({ type: 'welcome', id: p.id, name: p.name, color: p.color, emoji: p.emoji, help: !!p.help, photo: p.wantPhoto ? 1 : 0, room: session.room });
     const late = session.late = new Map(); // arrivés en pleine épreuve : ils entrent à la suivante
     const addPlayer = (id, name, local = false, dev = null, auto = false) => {
       if (players.has(id)) {
@@ -221,7 +232,7 @@ export default {
     const away = () => [...players.values()].filter((p) => p.gone);
     const qrBox = () => { const qr = qrcode(0, 'M'); qr.addData(roomUrl()); qr.make(); return h('div.qr', { html: qr.createSvgTag({ scalable: true, margin: 0 }) }); };
     function presence() {
-      doorBtn.hidden = phase === 'lobby';
+      doorBtn.hidden = phase === 'lobby'; stopBtn.hidden = phase === 'lobby' || phase === 'over';
       if (phase === 'lobby') { door = false; card.hidden = panel.hidden = true; lobby(); return; }
       const list = away(), key = list.map((p) => p.id).join();
       if (!list.length) hidden = '';
@@ -240,6 +251,30 @@ export default {
     const freeSeat = (p) => { p.freed = true; net.send({ type: 'freed', id: p.id, dev: p.dev }); setGone(p); };
     const setGone = (p) => { if (p.gone) return; p.gone = true; presence(); onGone?.(); };
     ctx.interval(() => { players.forEach((p) => { if (p.seen && Date.now() - p.seen > 15000) setGone(p); }); }, 2000);
+    // ——— Partie gardée sur cet appareil : reprise après un rechargement, arrêt volontaire ———
+    let snap = null, clock = null; // dernière sauvegarde ; clock() : temps de jeu écoulé
+    /** Garde l'état actuel. Les cartes bonus jouées mais pas encore comptées sont rendues ; gain : points sur le point d'être ajoutés. */
+    const keepGame = (stage, game = null, gain = null) => {
+      const { picked, flow, mins, mood, pace, bonus, vote, teams } = session;
+      snap = { room: session.room, stage, game, set: { picked, flow, mins, mood, pace, bonus, vote, teams },
+        players: [...players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, emoji: p.emoji, local: p.local, team: p.team, help: !!p.help, pos: 0, pic: !!p.photo || !!p.wantPhoto,
+          pts: Math.max(0, p.pts + (gain?.get(p) || 0)), st: p.st, hand: p.hand && [...p.hand, ...(gain ? [] : plays.filter((x) => x.p === p).map((x) => x.id))], fresh: p.fresh || null })) };
+      snap = JSON.parse(JSON.stringify(snap)); // copie : la suite de l'épreuve ne doit pas la modifier
+      saveParty(snap);
+    };
+    const refresh = (live) => { if (!snap) return; if (snap.game && clock) snap.game.spent = clock(); saveParty(snap, live); };
+    ctx.interval(() => refresh(true), 4000);
+    ctx.on(window, 'pagehide', () => refresh(false));
+    const stopBox = h('div.fete-leave', { onclick: (e) => { if (e.target === stopBox) stopBox.hidden = true; } }); stopBox.hidden = true;
+    const stopBtn = h('button.btn.btn-sm.fete-door-btn', { 'aria-label': 'Arrêter la partie', onclick: () => askStop() }, '⏹', h('span', 'Arrêter')); stopBtn.hidden = true;
+    function askStop() {
+      sfx.click(); stopBox.hidden = false;
+      stopBox.replaceChildren(h('div.panel', h('div', { style: { fontSize: '48px' } }, '⚠️'), h('div.big-msg', { style: { fontSize: '26px' } }, 'Arrêter la partie ?'),
+        h('p.muted', snap?.game?.done.length ? 'Tu peux finir tout de suite avec le podium, ou tout arrêter : les points et les bonus seront alors perdus.' : 'Les points et les bonus de cette partie seront perdus. Les joueurs restent dans le salon.'),
+        h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => { stopBox.hidden = true; } }, 'Continuer à jouer'),
+        snap?.game?.done.length ? h('button.btn.btn-block', { onclick: () => { snap.stage = 'over'; const s = snap; refresh(true); ctx.restart(s); } }, '🏆 Finir avec le podium') : '',
+        h('button.btn.btn-danger.btn-block', { onclick: () => { stopParty(snap); ctx.restart(savedParty()); } }, 'Oui, arrêter la partie')));
+    }
     const letIn = () => { const list = [...late]; late.clear(); const keep = phase; phase = 'between'; list.forEach(([id, [name, dev]]) => addPlayer(id, name, false, dev)); phase = keep; };
     /** Joueurs encore là (une manette fermée en pleine partie ne bloque plus les autres). */
     const present = () => [...players.values()].filter((p) => !p.gone).length || 1;
@@ -256,7 +291,7 @@ export default {
         late.delete(m.id);
         const p = players.get(m.id); if (p && (!m.dev || !p.dev || m.dev === p.dev)) setGone(p);
       }
-      if (m.type === 'alive' && players.has(m.id)) { const p = players.get(m.id); if (p.freed || (m.dev && m.dev !== p.dev)) net.send({ type: 'freed', id: m.id, dev: m.dev }); else { p.seen = Date.now(); if (p.gone) addPlayer(m.id, '', false, m.dev, true); } }
+      if (m.type === 'alive' && players.has(m.id)) { const p = players.get(m.id); if (p.freed || (p.dev && m.dev && m.dev !== p.dev)) net.send({ type: 'freed', id: m.id, dev: m.dev }); else { p.seen = Date.now(); if (p.gone || !p.dev) addPlayer(m.id, '', false, m.dev, true); } }
       if (m.type === 'qr' && phase !== 'lobby' && players.has(m.id) && players.get(m.id) === boss()) toggleDoor();
       if (m.type === 'go' && onGo && players.has(m.id)) onGo(players.get(m.id));
       if (m.type === 'bonus' && players.has(m.id)) playBonus(players.get(m.id), m.b, m.to);
@@ -269,13 +304,14 @@ export default {
       if (m.type === 'score' && onScore && players.has(m.id)) onScore(players.get(m.id), m);
       if (m.type === 'hello') { const known = Array.isArray(m.known) ? m.known : []; net.send({ type: 'seats', to: m.id, list: [...players.values()].filter((p) => !p.local && (p.gone || known.includes(p.id))).map((p) => [p.id, p.name, p.emoji, p.color, p.gone ? 1 : 0]) }); }
     }
-    ctx.stage.append(card, panel); ctx.stage.parentElement.querySelector('.game-header').lastElementChild.before(doorBtn);
-    ctx.onCleanup(() => doorBtn.remove());
+    ctx.stage.append(card, panel, stopBox); ctx.stage.parentElement.querySelector('.game-header').lastElementChild.before(doorBtn, stopBtn);
+    ctx.onCleanup(() => { doorBtn.remove(); stopBtn.remove(); });
     if (!session.net) openRoom();
     listen();
     // Nouvelle partie dans le même salon : on oublie les absents et les manettes reviennent à l'accueil
-    players.forEach((p) => { if (p.gone) players.delete(p.id); });
-    if (players.size) padState({ phase: 'lobby' });
+    const back = saved && saved.stage !== 'lobby' ? saved : null;
+    if (!back) players.forEach((p) => { if (p.gone) players.delete(p.id); });
+    if (!back && players.size) padState({ phase: 'lobby' });
     session.onStatus = () => lobby();
     ctx.onCleanup(() => { unsub?.(); photos.clear(); session.onStatus = null; players.forEach((p) => { p.photo = null; }); });
     const locals = () => [...players.values()].filter((p) => p.local);
@@ -296,6 +332,7 @@ export default {
 
     function lobby() {
       if (phase !== 'lobby') return;
+      if (players.size) keepGame('lobby');
       const room = session.room, url = roomUrl();
       const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
       const [dot, stText] = STATUS[session.status] || STATUS.connecting;
@@ -421,7 +458,7 @@ export default {
       let b = boss();
       const phones = [...players.values()].filter((p) => !p.local && !p.gone), played = h('div.fete-bonus-line');
       plays = []; bonusFor = bonusOn() && phones.length ? G : null;
-      if (bonusFor) phones.forEach((p) => { if (!p.hand) { p.hand = []; deal(p, START_HAND); } p.fresh = null; });
+      if (bonusFor) phones.forEach((p) => { p.fresh = null; });
       onBonus = () => played.replaceChildren(...(plays.length ? [h('span', plays.length > 1 ? `🤫 ${plays.length} bonus joués en secret` : '🤫 1 bonus joué en secret'), ...plays.map((x) => avatar(x.p, 34))] : [h('span', '🎁 Un bonus à jouer ? Choisis-le sur ton téléphone avant le départ.')]));
       if (bonusFor) onBonus();
       const pad = (who) => padState({ phase: 'ready', boss: who, bossName: b?.name, icon: G.icon, name: G.name, how: G.how, final });
@@ -458,25 +495,49 @@ export default {
     const byTeam = (list) => TEAMS.map((T) => list.find((g) => g.label === T.name)).filter(Boolean);
 
     /** order : épreuves choisies à la main, ou vide pour une soirée minutée (vote ou hasard). mix : piocher dans order au lieu de tout jouer à la suite. */
-    async function soiree(order, mix) {
-      phase = 'play'; doorBtn.hidden = false;
-      players.forEach((p) => { if (p.gone) players.delete(p.id); });
+    /** Après un rechargement : on laisse aux téléphones le temps de se reconnecter. */
+    async function regroup() {
+      const phones = [...players.values()].filter((p) => !p.local);
+      if (!phones.length) return;
+      padState({ phase: 'pause', text: '▶ La partie reprend !' }); net.send({ type: 'roll' });
+      const list = h('div.players-list'), t0 = Date.now(); let go = false;
+      scene.replaceChildren(banner('▶ La partie reprend !'), h('p.muted', 'Les téléphones se reconnectent tout seuls.'), h('div.panel', { style: { padding: '18px 22px', width: 'min(100%, 420px)' } }, list), h('button.btn.btn-primary.btn-lg', { onclick: () => { go = true; } }, 'Continuer sans attendre'));
+      while (ctx.alive && !go && Date.now() - t0 < 20000 && phones.some((p) => !p.dev)) {
+        list.replaceChildren(...phones.map((p) => h('div.player-row', { class: p.dev ? '' : 'gone' }, avatar(p, 34), h('b', { translate: 'no', style: { color: p.color, flex: 1, textAlign: 'left' } }, p.name), h('span', p.dev ? '🟢' : '⏳'))));
+        await ctx.wait(300);
+      }
+      phones.forEach((p) => { if (!p.dev) setGone(p); });
+      if (ctx.alive) await ctx.wait(600);
+    }
+    async function soiree(order, mix, from = null) {
+      phase = 'play'; presence();
+      if (from) { await regroup(); if (!ctx.alive) return; } else players.forEach((p) => { if (p.gone) players.delete(p.id); });
       if (!players.size) { phase = 'lobby'; presence(); return; }
-      const teams = session.teams && players.size >= 4;
+      const teams = from ? from.teams : session.teams && players.size >= 4;
       session.sender.clear();
-      players.forEach((p) => { p.pts = 0; p.st = newStats(); p.hand = p.fresh = null; });
-      order = order.filter((id) => { const E = epreuve(id); return E && (!E.min || players.size >= E.min); });
-      pool = mix && order.length ? order : null;
-      if (mix) order = [];
-      const manual = order.length > 0, done = [], t0 = Date.now();
+      if (from) { order = from.order; pool = from.pool; }
+      else {
+        players.forEach((p) => { p.pts = 0; p.st = newStats(); p.hand = p.fresh = null; });
+        order = order.filter((id) => { const E = epreuve(id); return E && (!E.min || players.size >= E.min); });
+        pool = mix && order.length ? order : null;
+        if (mix) order = [];
+      }
+      const manual = order.length > 0, done = from ? [...from.done] : [], t0 = Date.now() - (from?.spent || 0);
+      let next = from?.next || null; // épreuve interrompue : elle recommence aux règles
+      clock = () => Date.now() - t0;
+      const state = (id = null) => ({ order, pool, done, teams, next: id, spent: clock() });
+      if (back?.stage === 'over' && from) { await finale(teams, done); return; }
       const left = () => Math.min(manual ? Infinity : session.mins * 60_000 - (Date.now() - t0), canParty() ? Infinity : trialLeft() - 45_000);
       let final = false;
       while (!final) {
         letIn();
         final = manual ? done.length === order.length - 1 || left() < LAST_MS : left() < LAST_MS;
         const double = final && done.length > 0;
-        const id = manual ? order[done.length] : session.vote ? await voteNext(done, double) : proposals(1, done)[0];
+        keepGame('play', state(next));
+        const id = next || (manual ? order[done.length] : session.vote ? await voteNext(done, double) : proposals(1, done)[0]);
         if (!ctx.alive) return;
+        if (bonusOn()) players.forEach((p) => { if (!p.local && !p.gone && !p.hand) { p.hand = []; deal(p, START_HAND); } });
+        next = null; keepGame('play', state(id));
         const G = epreuve(id);
         const mins = Math.max(1, Math.round(left() / 60000));
         const head = manual ? (order.length > 1 ? `Épreuve ${done.length + 1} sur ${order.length}` : '') : double ? `Épreuve ${done.length + 1}` : `Épreuve ${done.length + 1} · encore ${mins} min environ`;
@@ -492,6 +553,7 @@ export default {
         entries.forEach((e) => { e.p.pts += e.gain; e.p.st.places.push(e.v == null ? 0 : e.place); });
         // ceux qui n'ont pas marqué piochent un bonus ; si tout le monde a marqué, c'est le dernier
         if (bonusOn() && !final) { const low = entries.filter((e) => !e.gain); (low.length ? low : entries.filter((e) => e.place === entries[entries.length - 1].place)).forEach((e) => { if (e.p.hand && !e.p.gone) deal(e.p); }); }
+        keepGame(final ? 'over' : 'play', state(), bonus?.delta || new Map());
         const sendResult = (list, b) => padState({ phase: 'result', rows: entries.map((e) => [e.p.id, e.v == null ? 0 : e.place, e.gain, e.p.pts, list.find((a) => a.p === e.p).place]), tie: won.length > 1, boss: boss()?.id, b });
         players.forEach(sendHand); sendResult(ranking());
         scene.replaceChildren(endScene({ G, entries, note, double })); scene.scrollTop = 0;
@@ -505,7 +567,7 @@ export default {
         }
         plays = [];
         const after = ranking();
-        after.forEach((e) => { const r = e.p.st.ranks; if (done.length > 1) e.p.st.climb = Math.max(...r) - e.place; r.push(e.place); });
+        after.forEach((e) => { const r = e.p.st.ranks; if (r.length) e.p.st.climb = Math.max(...r) - e.place; r.push(e.place); });
         if (!final) {
           scene.replaceChildren(...standingsScene({ before, after, news: newsOf(before, after), teams: teams ? byTeam(teamRanking()) : null, height: ctx.stage.clientHeight / (Number(getComputedStyle(scene).zoom) || 1) - (teams ? 330 : 190) }));
           await waitGo(calm(5200)); if (!ctx.alive) return;
@@ -515,7 +577,7 @@ export default {
     }
     /** Podium, titres drôles et image souvenir. */
     async function finale(teams, done) {
-      phase = 'over'; onTap = onPick = onNum = onScore = null;
+      phase = 'over'; presence(); keepGame('over', { order: [], pool: null, done, teams, next: null, spent: 0 }); onTap = onPick = onNum = onScore = null;
       const solo = ranking().map((e) => ({ ...e, members: [e.p] }));
       const all = teams ? teamRanking() : solo;
       const groups = all.some((g) => g.v) ? all.filter((g) => g.v || teams) : all; // pas de podium à zéro point
@@ -541,7 +603,7 @@ export default {
       padState({ phase: 'end', rows, phrase, who, won: winners.map((p) => p.id) });
       for (const [p, a] of titles) { list.append(h('div.fete-award', avatar(p, 50), h('div', h('b', a.title), h('small', { translate: 'no', style: { color: p.color, fontWeight: 800 } }, p.name), h('small', ' · '), h('small', a.desc)), h('span.ic', a.icon))); sfx.pop(); await ctx.wait(Math.min(700, 5600 / titles.size)); if (!ctx.alive) return; }
       await pic; if (!ctx.alive) return;
-      const finish = () => ctx.end({ emoji: teams && top.length === 1 ? (top[0].label === TEAMS[0].name ? '🔴' : '🔵') : winners[0].emoji, title: headline, display: '🏆', label: `${players.size} joueur${players.size > 1 ? 's' : ''} · ${done.length} épreuve${done.length > 1 ? 's' : ''}`, win: true, multi: true, extra: url ? souvenirCard(url) : null });
+      const finish = () => { stopParty(snap); snap = null; ctx.end({ emoji: teams && top.length === 1 ? (top[0].label === TEAMS[0].name ? '🔴' : '🔵') : winners[0].emoji, title: headline, display: '🏆', label: `${players.size} joueur${players.size > 1 ? 's' : ''} · ${done.length} épreuve${done.length > 1 ? 's' : ''}`, win: true, multi: true, extra: url ? souvenirCard(url) : null }); };
       bar.append(h('button.btn.btn-primary.btn-lg', { onclick: finish }, '📸 Image souvenir et suite'));
     }
     /** Résultat d'une épreuve. val(p) : plus grand = mieux, égal = ex æquo, null = aucun point ; detail(p) : texte affiché. */
@@ -1286,7 +1348,7 @@ export default {
       }
       return finScore(bank, (p, n) => `${n} 🪙`);
     }
-    lobby();
+    if (back) soiree(null, false, back.game); else lobby();
   },
 };
 
@@ -1522,6 +1584,7 @@ export function controller(root, params) {
       if (back) { id = back[0]; name = back[1]; enter(); } else paintSeats();
     }
     if (m.type === 'beat' && !joined) hello();
+    if (m.type === 'roll' && joined && !left) net.send({ type: 'join', id, name, dev, auto: !!me });
     if (m.type === 'freed' && m.id === id && m.dev === dev && joined && !left) gone('📱', 'Ta place est libre pour un autre téléphone', 'Reprendre ma place ici');
     if (m.type === 'beat' && joined && !left) {
       beatAt = Date.now(); wait = 10000;
@@ -1534,6 +1597,7 @@ export function controller(root, params) {
     if (m.type === 'welcome' && m.id === id) {
       if (left) return;
       saveSeat(room, id, m.name || name);
+      if (m.photo) { photo ||= end?.photo; if (photo) { sender.clear(); sender.send('photo-' + Math.random().toString(36).slice(2, 8), photo); } }
       const first = !me, helped = !!me?.help !== !!m.help; me = m; clearTimeout(waitTimer);
       if (first) { show(null); vibrate(30); }
       else if (helped) document.querySelector('.fete-help-pad')?.replaceWith(helpButton());

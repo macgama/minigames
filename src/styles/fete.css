@@ -185,7 +185,7 @@
 .fete-seats { display: grid; gap: 10px; justify-items: center; width: min(100%, 380px); }
 .fete-leave { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 20px; background: rgba(5, 6, 14, 0.75); }
 .fete-leave .panel { display: grid; gap: 14px; justify-items: center; width: min(100%, 360px); padding: 24px; text-align: center; background: #1d2036; }
-.fete-seats:empty, .fete-door[hidden], .fete-door-btn[hidden] { display: none; }
+.fete-seats:empty, .fete-leave[hidden], .fete-door-btn[hidden] { display: none; }
 .fete-door .panel { grid-template-columns: auto minmax(0, 1fr); gap: 26px; align-items: center; width: min(100%, 860px); max-height: 100%; overflow: auto; text-align: left; }
 .fete-door .qr { width: min(36vw, 52vh, 340px); padding: 14px; border-radius: 18px; background: #fff; line-height: 0; }
 .fete-door .side { display: grid; gap: 12px; min-width: 0; }
@@ -195,3 +195,6 @@
 .fete-door .players-list { max-height: 34vh; overflow: auto; }
 @media (max-width: 640px) { .fete-door { padding-top: 64px; } .fete-door .panel { grid-template-columns: 1fr; justify-items: center; } .fete-door .qr { width: min(60vw, 260px); } .fete-door .side { width: 100%; } }
 .fete-seats .fete-targets:has(> :only-child) { grid-template-columns: minmax(0, 220px); justify-content: center; }
+.fete-door-btn { white-space: nowrap; }
+.fete-leave .btn-danger { background: #c62845; color: #fff; }
+@media (max-width: 560px) { .fete-door-btn > span { display: none; } }
