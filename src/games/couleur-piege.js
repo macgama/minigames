@@ -1,8 +1,8 @@
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { makeRng, todayKey } from '../core/rng.js';
+import { INKS as COLS } from '../data/encres.js';
 
-const COLS = [['ROUGE', '#ff3d5a'], ['BLEU', '#3a8bff'], ['VERT', '#2fd27a'], ['JAUNE', '#ffd23f'], ['VIOLET', '#a45cff'], ['ORANGE', '#ff8a1f']];
 
 export default {
   start(ctx) {
