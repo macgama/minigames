@@ -38,7 +38,7 @@ import { FILMS, EXPRESSIONS } from './emoji-rebus.js';
 import { ITEMS } from './prix-juste.js';
 import { EVENTS } from './frise-chrono.js';
 import { CAPITALS, COMPARE, ODD_PAIRS, ZOOM, WHO } from './fete-data.js';
-import { NOT_FAMILY, FRIENDS_BOOST, QUIZ_LIKE, WHO_FRIENDS, POLLS_FRIENDS } from '../data/fete-ambiance.js';
+import { FAMILIES, NOT_FAMILY, FRIENDS_BOOST, QUIZ_LIKE, WHO_FRIENDS, POLLS_FRIENDS } from '../data/fete-ambiance.js';
 import { bonusOf, START_HAND, MAX_HAND, usable, drawBonus, defend, applyBonus } from './fete-bonus.js';
 import { INKS } from '../data/encres.js';
 import { AIRS, FAMILLES } from '../data/airs.js';
@@ -131,7 +131,7 @@ function epreuve(id) {
 
 export default {
   start(ctx) {
-    session ||= { room: newRoomCode(), players: new Map(), net: null, status: 'connecting', picked: [], mins: 20, mood: 'family', pace: 'normal', bonus: true, vote: true, teams: false };
+    session ||= { room: newRoomCode(), players: new Map(), net: null, status: 'connecting', picked: [], flow: null, mins: 20, mood: 'family', pace: 'normal', bonus: true, vote: true, teams: false };
     const openRoom = () => {
       session.net = hostNet(session.room, (st) => {
         if (st === 'taken') { session.net.close(); session.room = newRoomCode(); openRoom(); listen(); lobby(); return; }
@@ -251,19 +251,22 @@ export default {
       const [dot, stText] = STATUS[session.status] || STATUS.connecting;
       const list = [...players.values()];
       const picked = session.picked;
-      const chips = h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(150px,1fr))', gap: '8px' } }, EPREUVES.map((E) => {
-        const n = picked.indexOf(E.id) + 1;
-        return h('button.btn.btn-sm', { title: E.how, style: { justifyContent: 'flex-start', textAlign: 'left', ...(n ? { borderColor: '#7c5cff', background: 'rgba(124,92,255,.22)' } : {}) },
-          onclick: () => toggle(E.id) },
-        n ? h('b', { style: { color: '#b9a8ff' } }, `${n}. `) : '', `${E.icon} ${E.name}`);
-      }));
-      const solos = soloGames();
-      const soloChips = h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(170px,1fr))', gap: '8px' } }, solos.map((g) => {
-        const sid = 'solo:' + g.id, n = picked.indexOf(sid) + 1;
-        return h('button.btn.btn-sm', { title: g.tagline, style: { justifyContent: 'flex-start', textAlign: 'left', gap: '6px', ...(n ? { borderColor: '#7c5cff', background: 'rgba(124,92,255,.22)' } : {}) }, onclick: () => toggle(sid) },
-          n ? h('b', { style: { color: '#b9a8ff' } }, `${n}.`) : '', `${g.emoji} ${g.title}`, h('span.faint', { style: { marginLeft: 'auto', fontSize: '11px', whiteSpace: 'nowrap' } }, g.duration));
-      }));
-      const launchTxt = picked.length ? `🎉 Lancer ${picked.length} épreuve${picked.length > 1 ? 's' : ''}` : `🎉 Lancer la soirée (${session.mins} min)`;
+      const solos = soloGames(), mix = picked.length > 0 && isMix();
+      /** Bouton d'une épreuve ou d'un jeu : numéro d'ordre, ou coche quand la soirée pioche au hasard. */
+      const pickBtn = (id, title, txt, extra = '') => {
+        const n = picked.indexOf(id) + 1;
+        return h('button.btn.btn-sm.fete-pick', { title, 'aria-pressed': String(n > 0), onclick: () => toggle(id) }, n ? h('b', mix ? '✓' : `${n}.`) : '', h('span', txt), extra);
+      };
+      /** Une famille : son titre, combien sont choisies, et un bouton pour tout prendre ou tout enlever. */
+      const family = (name, ids, buttons) => {
+        const n = ids.filter((id) => picked.includes(id)).length, all = n === ids.length;
+        return h('div.fete-fam', h('div.head', h('h3', name), h('span.faint', `${n}/${ids.length}`), h('button.btn.btn-sm', { onclick: () => pickAll(ids, !all) }, all ? 'Tout enlever' : 'Tout choisir')), h('div.grid', buttons));
+      };
+      const epIds = EPREUVES.map((E) => E.id), soloIds = solos.map((g) => 'solo:' + g.id);
+      const epFams = FAMILIES.map(([name, ids]) => family(name, ids, ids.map(epreuve).map((E) => pickBtn(E.id, E.how, `${E.icon} ${E.name}`))));
+      const soloFams = [['⏱️ Rapides : 1 minute ou moins', (g) => durMs(g) <= 60000], ['🎮 Plus longs', (g) => durMs(g) > 60000]].map(([name, ok]) => { const gs = solos.filter(ok); return family(name, gs.map((g) => 'solo:' + g.id), gs.map((g) => pickBtn('solo:' + g.id, g.tagline, `${g.emoji} ${g.title}`, h('span.faint', g.duration)))); });
+      const has = (ids) => ids.every((id) => picked.includes(id));
+      const launchTxt = picked.length && !mix ? `🎉 Lancer ${picked.length} épreuve${picked.length > 1 ? 's' : ''}` : `🎉 Lancer la soirée (${session.mins} min)`;
       const seg = (label, key, opts) => h('div.fete-set', h('b', label), h('div.seg', { role: 'group', 'aria-label': label }, opts.map(([v, txt]) => h('button', { 'aria-pressed': String(session[key] === v), onclick: () => { session[key] = v; sfx.click(); lobby(); } }, txt))));
       const teamOk = list.length >= 4;
       const settings = [
@@ -271,8 +274,10 @@ export default {
         seg('Rythme', 'pace', [['normal', '⚡ Normal'], ['slow', '🐢 Tranquille']]),
         session.pace === 'slow' ? h('span.faint', { style: { fontSize: '13px' } }, 'Beaucoup plus de temps pour lire, répondre et réagir. Aux questions, répondre juste suffit : pas besoin d’être le plus rapide.') : '',
         list.length ? h('span.faint', { style: { fontSize: '13px' } }, '⏳ Coup de pouce : touche le sablier d’un joueur pour l’avantager dans les épreuves de vitesse.') : '',
-        picked.length ? '' : seg('Durée', 'mins', DURATIONS.map((d) => [d, `${d} min`])),
-        picked.length ? '' : seg('Épreuve suivante', 'vote', [[true, '🗳️ Vote'], [false, '🎲 Hasard']]),
+        picked.length > 1 ? h('div.fete-set', h('b', 'Déroulé'), h('div.seg', { role: 'group', 'aria-label': 'Déroulé' }, [[true, '🎲 Au hasard'], [false, '➡️ Tout, dans l’ordre']].map(([v, txt]) => h('button', { 'aria-pressed': String(mix === v), onclick: () => { session.flow = v; sfx.click(); lobby(); } }, txt)))) : '',
+        mix ? h('span.faint', { style: { fontSize: '13px' } }, `La soirée pioche parmi tes ${picked.length} jeux choisis, jusqu’à la fin du temps.`) : '',
+        picked.length && !mix ? '' : seg('Durée', 'mins', DURATIONS.map((d) => [d, `${d} min`])),
+        picked.length && !mix ? '' : seg('Épreuve suivante', 'vote', [[true, '🗳️ Vote'], [false, '🎲 Hasard']]),
         list.length > 1 ? seg('Bonus', 'bonus', [[true, '🎁 Avec'], [false, 'Sans']]) : '',
         teamOk ? seg('Équipes', 'teams', [[false, 'Chacun pour soi'], [true, '🔴 🔵 2 équipes']]) : '',
         teamOk && session.teams ? h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } }, h('button.btn.btn-sm', { onclick: () => { shuffle(list).forEach((p, i) => { p.team = i % 2; }); sfx.pop(); lobby(); } }, '🔀 Mélanger les équipes'), h('span.faint', { style: { fontSize: '13px' } }, 'Touche un joueur pour le changer d’équipe.')) : '',
@@ -291,43 +296,55 @@ export default {
               : h('p.muted', 'En attente des manettes… Scanne le QR code avec un téléphone, ou ajoute des joueurs sur cet écran pour tester.'),
             h('button.btn', { onclick: () => addPlayer('local-' + players.size, null, true), disabled: players.size >= MAX_PLAYERS }, '+ Joueur sur cet écran'),
             settings,
-            h('button.btn.btn-primary.btn-lg', { disabled: players.size < 1, onclick: () => soiree([...picked]) }, launchTxt),
+            h('button.btn.btn-primary.btn-lg', { disabled: players.size < 1, onclick: () => soiree([...picked], mix) }, launchTxt),
             h('p.note', { 'data-net': session.status }, `${dot} ${stText}`))),
         h('div.panel', { style: { padding: '18px 22px', display: 'grid', gap: '12px', width: '100%', maxWidth: '900px' } },
-          h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '10px', flexWrap: 'wrap' } },
-            h('h2', { style: { fontSize: '20px' } }, `${EPREUVES.length} épreuves`),
-            picked.length ? h('button.btn.btn-sm', { onclick: () => { picked.length = 0; lobby(); } }, 'Tout désélectionner') : h('span.faint', 'Touche des épreuves pour composer ta soirée')),
-          chips),
+          h('div.fete-choose', h('h2', 'Choisis tes jeux'), h('span.faint', picked.length ? `${picked.length} choisi${picked.length > 1 ? 's' : ''}` : 'Sans choix, la soirée pioche parmi toutes les épreuves')),
+          h('div.fete-all',
+            h('button.btn', { 'aria-pressed': String(has(epIds)), onclick: () => pickAll(epIds, !has(epIds)) }, `✅ Toutes les épreuves (${epIds.length})`),
+            h('button.btn', { 'aria-pressed': String(has(soloIds)), onclick: () => pickAll(soloIds, !has(soloIds)) }, `📱 Tous les jeux solo (${soloIds.length})`),
+            h('button.btn.btn-ghost', { disabled: !picked.length, onclick: () => pickAll([...picked], false) }, '✖ Tout enlever')),
+          epFams),
         h('details.panel', { open: !!session.soloOpen, ontoggle: (e) => { session.soloOpen = e.currentTarget.open; }, style: { padding: '18px 22px', width: '100%', maxWidth: '900px' } },
           h('summary', { style: { cursor: 'pointer', fontWeight: 800, fontSize: '20px' } }, `📱 + ${solos.length} jeux solo, chacun sur son téléphone`),
           h('p.muted', { style: { margin: '10px 0' } }, 'Tout le monde joue la même partie en même temps sur son téléphone, puis le grand écran affiche le classement. Ajoute-les à ta soirée comme les épreuves.'),
-          soloChips));
+          soloFams));
     }
+    /** Déroulé : au hasard dans la sélection (par défaut dès qu'elle est longue), ou toute la sélection dans l'ordre. */
+    function isMix() { return session.picked.length > 1 && (session.flow ?? session.picked.length > 8); }
+    function pickAll(ids, on) { session.picked = on ? [...session.picked, ...ids.filter((id) => !session.picked.includes(id))] : session.picked.filter((id) => !ids.includes(id)); if (!session.picked.length) session.flow = null; sfx.pop(); lobby(); }
     function toggle(id) { const picked = session.picked; const i = picked.indexOf(id); if (i >= 0) picked.splice(i, 1); else picked.push(id); sfx.tick(); lobby(); }
+    let pool = null; // jeux parmi lesquels la soirée pioche, ou null pour toutes les épreuves
     /** Épreuves possibles pour la suite, tirées selon l'ambiance, sans reprendre celles déjà jouées. */
     function proposals(n, done) {
       const remote = [...players.values()].some((p) => !p.local && !p.gone);
-      const friends = session.mood === 'friends';
-      let ids = EPREUVES.filter((E) => (!E.sound || !sfx.muted) && (!E.min || present() >= E.min) && (friends || !NOT_FAMILY.includes(E.id))).map((E) => E.id);
-      const left = ids.filter((id) => !done.includes(id));
-      if (left.length >= n) ids = left;
+      const friends = session.mood === 'friends', can = (E) => (!E.sound || !sfx.muted) && (!E.min || present() >= E.min);
+      const fresh = (list) => list.filter((id) => !done.includes(id));
+      let ids = EPREUVES.filter((E) => can(E) && (pool ? pool.includes(E.id) : friends || !NOT_FAMILY.includes(E.id))).map((E) => E.id);
+      let solos = !remote ? [] : pool ? pool.filter((id) => id.startsWith('solo:')) : soloGames().filter((g) => durMs(g) <= 60000).map((g) => 'solo:' + g.id);
+      if (pool) {
+        // sélection épuisée : on repart pour un tour, sans rejouer tout de suite la dernière
+        if (!ids.length && !solos.length) { pool = null; return proposals(n, done); }
+        const left = [fresh(ids), fresh(solos)];
+        if (left[0].length || left[1].length) [ids, solos] = left;
+        else [ids, solos] = [ids, solos].map((l) => (ids.length + solos.length > 1 ? l.filter((id) => id !== done[done.length - 1]) : l));
+      } else {
+        const left = fresh(ids);
+        if (left.length >= n) ids = left;
+        solos = fresh(solos);
+      }
       if (friends) ids = [...ids, ...ids.filter((id) => FRIENDS_BOOST.includes(id))];
-      const out = [];
-      // un jeu solo court, sur les téléphones, de temps en temps (pas en rythme tranquille : leur vitesse ne se règle pas)
-      if (remote && !slow() && done.length && !done.slice(-2).some((id) => id.startsWith('solo:')) && Math.random() < (n > 1 ? 1 : 0.35)) {
-        const s = pickN(soloGames().filter((g) => durMs(g) <= 60000 && !done.includes('solo:' + g.id)), 1)[0];
-        if (s) out.push('solo:' + s.id);
-      }
-      for (const id of shuffle(ids)) {
-        if (out.length >= n) break;
-        if (out.includes(id) || (n > 1 && QUIZ_LIKE.includes(id) && out.filter((x) => QUIZ_LIKE.includes(x)).length >= 2)) continue;
-        out.push(id);
-      }
+      const out = [], add = (id) => { if (id && out.length < n && !out.includes(id)) out.push(id); };
+      // un jeu solo, sur les téléphones, de temps en temps (en rythme tranquille, seulement s'il a été choisi : leur vitesse ne se règle pas)
+      if ((pool || !slow()) && done.length && !done.slice(-2).some((id) => id.startsWith('solo:')) && Math.random() < (n > 1 ? 1 : 0.35)) add(pickN(solos, 1)[0]);
+      for (const id of shuffle(ids)) if (!(n > 1 && QUIZ_LIKE.includes(id) && out.filter((x) => QUIZ_LIKE.includes(x)).length >= 2)) add(id);
+      if (pool) [...shuffle(ids), ...shuffle(solos)].forEach(add);
       return shuffle(out);
     }
     /** Vote sur les téléphones entre 4 épreuves ; à égalité, tirage au sort entre les premières. */
     async function voteNext(done, final) {
       const opts = proposals(4, done).map(epreuve);
+      if (opts.length < 2) return opts[0].id;
       const choices = opts.map((E, i) => ({ t: E.name, s: E.icon, c: TILES[i].c }));
       const got = await ask({ label: '🗳️ On joue à quoi ?', choices, ms: 15000, fixed: true, draw: (info, bar, loc) => scene.replaceChildren(final ? h('div.fete-final', '🔥 MANCHE FINALE · points doublés') : h('p.faint', '🗳️ Votez sur votre téléphone'), banner('On joue à quoi ?'), tilesGrid(choices), bar, info, loc) });
       if (!ctx.alive) return null;
@@ -387,13 +404,15 @@ export default {
     };
     const byTeam = (list) => TEAMS.map((T) => list.find((g) => g.label === T.name)).filter(Boolean);
 
-    /** order : épreuves choisies à la main, ou vide pour une soirée minutée (vote ou hasard). */
-    async function soiree(order) {
+    /** order : épreuves choisies à la main, ou vide pour une soirée minutée (vote ou hasard). mix : piocher dans order au lieu de tout jouer à la suite. */
+    async function soiree(order, mix) {
       phase = 'play';
       const teams = session.teams && players.size >= 4;
       session.sender.clear();
       players.forEach((p) => { p.pts = 0; p.st = newStats(); p.hand = p.fresh = null; });
       order = order.filter((id) => { const E = epreuve(id); return E && (!E.min || players.size >= E.min); });
+      pool = mix && order.length ? order : null;
+      if (mix) order = [];
       const manual = order.length > 0, done = [], t0 = Date.now();
       const left = () => Math.min(manual ? Infinity : session.mins * 60_000 - (Date.now() - t0), canParty() ? Infinity : trialLeft() - 45_000);
       let final = false;
