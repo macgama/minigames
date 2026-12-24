@@ -10,6 +10,7 @@ function files(dir) {
 }
 const looksText = (s) => {
   if (!/\p{L}/u.test(s)) return false;
+  if (/^[A-Ga-gz\d_^=,'/|]+$/.test(s) && s.includes('|') || /^[A-G]b$/.test(s)) return false; // mélodies et armures (src/data/airs.js)
   if (/^[\w$-]+$/.test(s) && !/[A-ZÀ-ÿ]/.test(s[0]) && !/[à-ÿ]/i.test(s)) return 'word';
   if (/^(#|\.|https?:|data:|mg:|rgba?\(|hsla?\(|var\(|linear-|radial-|conic-|\d+(px|%|vw|vh|em|deg|ms|s)\b)/.test(s)) return false;
   if (/^[a-z-]+(:|\s*\()/.test(s) && /[;:]/.test(s) && !/\s[a-zà-ÿ]{3,}\s/.test(s)) return false;

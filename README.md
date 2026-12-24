@@ -178,5 +178,6 @@ scripts/build-maps.mjs    régénère public/data/cartes.json (Natural Earth via
 | 98 | Jacques a Dit | Solo, 2 joueurs, Du jour | Consignes pièges, couleurs trompeuses | — |
 | 99 | Coffre-Fort | Cambriolage, En silence, Du jour | Cliquetis, aiguille, vibrations | — |
 | 100 | Feu d’Artifice | Spectacle, Bouquet final, Du jour | Explosions au sommet, combos | — |
+| 101 | Oreille d’Or | Mélange, Blind test, Bruits mystère | 107 airs du domaine public et 82 bruits, tous synthétisés (`src/data/airs.js`, `src/data/bruits.js`, vérifiés par `node scripts/test-airs.mjs`) | Écoute réelle des sons |
 
 Voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (ce qu’il faut côté serveur) et [docs/MONETISATION.md](docs/MONETISATION.md) (offres sans pub).
