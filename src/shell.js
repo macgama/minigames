@@ -22,7 +22,7 @@ export function medalRow(meta, board, got, compact = false) {
 }
 
 /**
- * party (Mode Fête, jeu solo sur une manette) : { seed, mode, onEnd(res, lowerIsBetter), onQuit }.
+ * party (Mode Fête, jeu solo sur une manette) : { seed, deal, mode, onEnd(res, lowerIsBetter), onQuit }.
  * Mode et graine imposés (même partie pour tous), pas de défi ni de « Rejouer » : le score part au grand écran.
  */
 export function mountGame(root, meta, party = null) {
@@ -116,6 +116,7 @@ export function mountGame(root, meta, party = null) {
     const fixed = seed ?? challenge?.seed;
     const ctx = makeCtx(mode, fixed ?? ((Math.random() * 2 ** 31) | 0));
     ctx.fresh = fixed == null; // tirage libre : l'anti-répétition peut jouer
+    ctx.deal = party?.deal || null; // Mode Fête : mêmes questions pour tous, sans redite d'une partie à l'autre
     meta.load().then((mod) => { if (!destroyed && ctx.alive) mod.default.start(ctx); }).catch((e) => { console.error(e); toast('Impossible de charger le jeu'); });
   }
 
