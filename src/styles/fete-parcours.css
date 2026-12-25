@@ -1,0 +1,41 @@
+/* Mode Fête : classement en parcours, et entrée en scène de la manche finale */
+.fete-map { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 330px); gap: 22px; align-items: center; width: 100%; }
+.fete-map > * { min-width: 0; }
+.parcours { position: relative; container-type: inline-size; aspect-ratio: 800 / 440; width: 100%; border-radius: 28px; box-shadow: 0 0 0 5px #d9a45c, 0 18px 50px rgba(0, 0, 0, 0.45); }
+.parcours .land { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; line-height: 0; }
+.parcours .land svg { width: 100%; height: 100%; display: block; }
+.parcours .cup { position: absolute; left: 88%; top: 21%; transform: translate(-50%, -60%); font-size: 11cqw; line-height: 1; filter: drop-shadow(0 0 14px #fff3a8); }
+.parcours .pawn { position: absolute; line-height: 0; }
+.parcours .pawn .fete-av { --s: 6.4cqw !important; border-width: 0.5cqw; background: color-mix(in srgb, var(--pc) 35%, #12152c); box-shadow: 0 0 0 0.25cqw #fff, 0 0.6cqw 1cqw rgba(0, 0, 0, 0.45); }
+.parcours.many .pawn .fete-av { --s: 4.9cqw !important; }
+.parcours .crown { position: absolute; left: 50%; top: -3.1cqw; transform: translateX(-50%); font-size: 3.6cqw; line-height: 1; font-style: normal; z-index: 1; }
+.ranks { position: relative; width: 100%; }
+.ranks .pts { font-size: 20px; min-width: 30px; text-align: right; }
+.ranks .fete-row { gap: 9px; border-radius: 13px; }
+
+.finale { position: relative; display: grid; align-content: center; justify-items: center; gap: clamp(12px, 2.6vh, 26px); width: 100%; max-width: 1180px; min-height: min(74vh, 640px); padding: 30px 12% 50px; border-radius: 32px; overflow: hidden; background: radial-gradient(circle at 50% 110%, #7a1236, #2a0a2e 55%, #0d0618); }
+.finale > * { position: relative; }
+.finale .drape { position: absolute; top: 0; bottom: 0; width: 11%; background: repeating-linear-gradient(90deg, #8d0f28 0 14px, #d11f3f 14px 30px, #a5142f 30px 42px); z-index: 3; }
+.finale .drape.l { left: 0; border-radius: 0 0 60px 0; animation: drape-l 1.1s 0.1s cubic-bezier(0.7, 0, 0.3, 1) backwards; }
+.finale .drape.r { right: 0; border-radius: 0 0 0 60px; animation: drape-r 1.1s 0.1s cubic-bezier(0.7, 0, 0.3, 1) backwards; }
+.finale .planks { position: absolute; inset: auto 0 0; height: 17%; background: repeating-linear-gradient(90deg, #6a3a1a 0 58px, #4c2810 58px 61px); }
+.finale .ray { position: absolute; bottom: 8%; left: 50%; width: 30%; height: 120%; margin-left: -15%; transform-origin: 50% 100%; background: linear-gradient(0deg, rgba(255, 240, 180, 0.34), transparent 85%); clip-path: polygon(46% 100%, 54% 100%, 100% 0, 0 0); animation: ray 2.6s ease-in-out infinite alternate; }
+.finale .ray.a { --from: -48deg; --to: -14deg; }
+.finale .ray.b { --from: 16deg; --to: -10deg; animation-duration: 3.3s; }
+.finale .ray.c { --from: 14deg; --to: 50deg; animation-duration: 2.9s; }
+.finale .slam { font-size: clamp(38px, 7.6vw, 100px); font-weight: 900; line-height: 1; letter-spacing: -0.01em; text-align: center; color: #ffe600; text-shadow: 0 5px 0 #c24a00, 0 10px 30px rgba(0, 0, 0, 0.6); animation: slam 0.55s 0.7s cubic-bezier(0.3, 1.6, 0.5, 1) backwards; }
+.finale .double { padding: 8px 26px; border-radius: 999px; background: #e8112d; color: #fff; font-size: clamp(20px, 2.8vw, 36px); font-weight: 900; animation: slam 0.45s 1.15s cubic-bezier(0.3, 1.6, 0.5, 1) backwards; }
+.finale .stars { display: flex; align-items: end; justify-content: center; flex-wrap: wrap; gap: 10px clamp(16px, 3vw, 44px); min-height: 170px; }
+.finale .star { display: grid; justify-items: center; gap: 5px; font-size: clamp(18px, 2vw, 26px); animation: star 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
+.finale .star small { font-weight: 800; color: #ffe27a; font-size: 0.85em; }
+.finale .star.first .fete-av { box-shadow: 0 0 0 5px #ffe600, 0 0 44px #ffc53d; }
+@keyframes drape-l { from { width: 51%; border-radius: 0; } }
+@keyframes drape-r { from { width: 51%; border-radius: 0; } }
+@keyframes ray { from { transform: rotate(var(--from)); } to { transform: rotate(var(--to)); } }
+@keyframes slam { from { opacity: 0; transform: scale(2.6); } }
+@keyframes star { from { opacity: 0; transform: translateY(90px) scale(0.5); } }
+@media (max-width: 900px) {
+  .fete-map { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .parcours { border-radius: 18px; }
+  .finale { padding-inline: 13%; }
+}
