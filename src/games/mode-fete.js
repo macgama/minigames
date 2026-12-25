@@ -1511,7 +1511,7 @@ export default {
       }
       return finScore(bank, (p, n) => `${n} 🪙`);
     }
-    Object.assign(RUN, epreuves({ ctx, scene, players, padState, pause, banner, localPads, fin, finScore, calm, paced, slow, timerBar, tilesGrid, byChoice, found, nailed, ask, except, rows,
+    Object.assign(RUN, epreuves({ ctx, scene, players, padState, pause, banner, localPads, fin, finScore, calm, paced, slow, timerBar, tilesGrid, byChoice, found, nailed, ask, except, rows, darker,
       teams: () => session.teams && players.size >= 4, tap: (f) => { onTap = f; }, live: (f) => { onLive = f; },
       note: (p, text, buzz) => { if (!p.local) net.send({ type: 'note', to: p.id, text, buzz }); } }));
     if (back) soiree(null, false, back.game); else lobby();
@@ -1802,7 +1802,7 @@ export function controller(root, params) {
       minis.forEach((_, k) => { if (!(m.pics || []).includes(k)) minis.delete(k); });
       paintPersos?.();
     }
-    if (m.type === 'note' && m.to === id && last?.phase === 'play') { const t = wrap.querySelector('.big-msg'); if (t) t.textContent = m.text; if (m.buzz) vibrate(m.buzz); }
+    if (m.type === 'note' && m.to === id && ['play', 'mini'].includes(last?.phase)) { const t = wrap.querySelector('.big-msg'); if (t) t.textContent = m.text; if (m.buzz) vibrate(m.buzz); }
     if (m.type === 'hand' && m.to === id) { hand = m; paintBonus(); }
     if (m.type === 'fx') prank(m.fx?.[id]);
     if (m.type === 'state' && (!m.to || m.to === id)) show(m);

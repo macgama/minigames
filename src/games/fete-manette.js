@@ -1,12 +1,13 @@
 /**
- * Mode Fête : mini-jeux affichés sur le téléphone (secouer, garder à plat, taupes).
- * miniPad() les lance ; ils envoient leur avancement au grand écran avec send({ v }), send({ x, y }) ou send({ out: 1 }).
+ * Mode Fête : mini-jeux affichés sur le téléphone (secouer, garder à plat, taupes, lancer, flèches).
+ * miniPad() les lance ; ils envoient leur avancement au grand écran avec send({ v }), send({ x, y }), send({ x }) ou send({ out: 1 }).
  * Sans capteur de mouvement (refusé, absent), chaque jeu a une version au doigt.
  */
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { onMotion, hasMotion, askMotion, mustAsk } from '../core/motion.js';
 import { moles, TAUPE, TAUPE_MS } from './fete-taupes.js';
+import { arrows, arrowsMs, ARROW } from './fete-fleches.js';
 
 /** Pendant les règles : bouton d'autorisation du capteur sur iPhone, rien ailleurs ou si c'est déjà fait. */
 export function motionBox() {
@@ -28,7 +29,7 @@ export function miniPad(wrap, m, me, send) {
     clearTimeout(wait); const t = performance.now(), go = () => { last = performance.now(); if (on || now) send(msg); };
     if (now || t - last > 160) go(); else wait = setTimeout(go, 160 - (t - last));
   };
-  ({ bouteille, oeuf, taupe })[m.game]?.();
+  ({ bouteille, oeuf, taupe, tarte, fleches })[m.game]?.();
   return stop;
 
   async function bouteille() {
@@ -101,6 +102,41 @@ export function miniPad(wrap, m, me, send) {
         el.classList.toggle('up', !!x);
       });
       if (e > TAUPE_MS) { push({ v }, true); stop(); wrap.replaceChildren(h('div', { style: { fontSize: '90px' } }, '🔨'), h('div.big-msg', `Score : ${v}`), h('p.muted', 'Regarde le grand écran.')); }
+    });
+  }
+
+  // la direction du geste compte, pas sa force : x = pente (0 tout droit, 1 à 45° vers la droite)
+  function tarte() {
+    const title = h('div.big-msg', '🥧 Glisse vers le haut !'), pie = h('div.pie', '🥧'); let from = null, busy = false;
+    const back = () => { from = null; pie.style.transform = ''; };
+    const move = (e) => { if (from) pie.style.transform = `translate(${e.clientX - from.x}px, ${Math.min(30, e.clientY - from.y)}px)`; };
+    const up = (e) => {
+      if (!from) return; const dx = e.clientX - from.x, dy = from.y - e.clientY; back(); if (busy || dy < 35) return;
+      busy = true; const x = Math.max(-1.5, Math.min(1.5, dx / dy)); push({ x: Math.round(x * 100) / 100 }, true); vibrate(15); sfx.tick();
+      pie.animate([{ transform: `translate(${dx}px, ${-dy}px)`, opacity: 1 }, { transform: `translate(${x * 420}px, -420px) scale(.4) rotate(300deg)`, opacity: 0 }], { duration: 300 });
+      pie.classList.add('gone'); setTimeout(() => { busy = false; pie.classList.remove('gone'); }, 900);
+    };
+    wrap.replaceChildren(title, h('div.fete-throw', { onpointerdown: (e) => { e.preventDefault(); if (!busy) { from = { x: e.clientX, y: e.clientY }; e.currentTarget.setPointerCapture?.(e.pointerId); } }, onpointermove: move, onpointerup: up, onpointercancel: back }, h('span.up', '⬆️'), pie), h('p.muted', { style: { margin: 0 } }, 'Regarde le grand écran et vise un peu en avance.'));
+  }
+
+  function fleches() {
+    const seq = arrows(m.seed, m.slow), end = arrowsMs(seq), t0 = performance.now(), score = h('div.big-msg', '0'), arrow = h('div.fete-arrow', { html: ARROW });
+    let v = 0, cur = -1, tries = 0, from = null;
+    const answer = (dir) => {
+      if (cur < 0 || !tries) return; const good = dir === seq[cur].want; tries = good ? 0 : tries - 1;
+      if (good) { v++; score.textContent = String(v); push({ v }); sfx.pop(); vibrate(12); } else { sfx.bad(); vibrate(120); }
+      if (!tries) arrow.classList.add(good ? 'ok' : 'ko');
+    };
+    const box = h('div.fete-throw', {
+      onpointerdown: (e) => { e.preventDefault(); from = { x: e.clientX, y: e.clientY }; e.currentTarget.setPointerCapture?.(e.pointerId); },
+      onpointermove: (e) => { if (!from) return; const dx = e.clientX - from.x, dy = e.clientY - from.y; if (Math.hypot(dx, dy) < 36) return; from = null; answer(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0); },
+      onpointerup: () => { from = null; }, onpointercancel: () => { from = null; },
+    }, arrow);
+    wrap.replaceChildren(h('p.muted', { style: { margin: 0 } }, 'Jaune : même sens. Rouge : sens inverse !'), score, box); push({ v: 0 });
+    loop((n) => {
+      const e = n - t0, i = seq.findIndex((x) => e >= x.at && e < x.at + x.up);
+      if (i !== cur) { cur = i; arrow.classList.toggle('on', i >= 0); if (i >= 0) { arrow.classList.remove('ok', 'ko'); tries = me.help ? 2 : 1; arrow.classList.toggle('red', seq[i].red); arrow.style.setProperty('--r', `${seq[i].dir * 90}deg`); } } // coup de pouce : un deuxième essai
+      if (e > end) { push({ v }, true); stop(); wrap.replaceChildren(h('div', { style: { fontSize: '90px' } }, '🔀'), h('div.big-msg', `Score : ${v}`), h('p.muted', 'Regarde le grand écran.')); }
     });
   }
 }
