@@ -2,8 +2,9 @@ import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { passTo } from './kit.js';
 import { joinDuel, duelEnd, opponentLeft } from '../core/duel-net.js';
+import { ROUGE, VERT, JAUNE, VIOLET, ORANGE, BLANC } from '../data/encres.js';
 
-const PAL = ['#ff3d5a', '#3a8bff', '#2fd27a', '#ffd23f', '#a45cff', '#ff8a1f', '#f5f5f5'];
+const PAL = [ROUGE, '#38b6ff', VERT, JAUNE, VIOLET, ORANGE, BLANC];
 const score = (code, g) => { let b = 0, w = 0; const ca = {}, ga = {}; code.forEach((c, i) => (c === g[i] ? b++ : ((ca[c] = (ca[c] || 0) + 1), (ga[g[i]] = (ga[g[i]] || 0) + 1)))); for (const k in ga) w += Math.min(ga[k], ca[k] || 0); return [b, w]; };
 const allCodes = (len, n) => { const out = []; const rec = (p) => { if (p.length === len) return out.push(p); for (let i = 0; i < n; i++) rec([...p, i]); }; rec([]); return out; };
 const MAX = 10;
@@ -21,7 +22,7 @@ export default {
     if (net) net.onLeft((m) => { if (ctx.alive && !gone) { gone = true; opponentLeft(ctx, m.name, () => duelEnd(ctx, net, { win: true, label: 'forfait' })); } });
     const scene = h('div.center-stage', { style: { gap: '10px', justifyContent: 'flex-start', paddingTop: '12px' } }); ctx.stage.append(scene);
     const peg = (c, sz = 18) => h('span', { style: { width: `${sz}px`, height: `${sz}px`, borderRadius: '50%', background: c == null ? 'rgba(255,255,255,.1)' : PAL[c], display: 'inline-block', boxShadow: c == null ? 'inset 0 0 0 2px rgba(255,255,255,.15)' : 'inset 0 -3px 0 rgba(0,0,0,.25)' } });
-    const fb = ([b, w]) => h('span', { style: { fontSize: '12px', fontWeight: 800, minWidth: '46px', textAlign: 'right' } }, `${'🟩'.repeat(b)}${'🟨'.repeat(w)}` || '—');
+    const fb = ([b, w]) => h('span', { style: { fontSize: '12px', fontWeight: 800, minWidth: '46px', textAlign: 'right' } }, `${'✅'.repeat(b)}${'🟡'.repeat(w)}` || '—');
 
     // Saisie d'un code (tap sur la palette)
     const picker = (title, sub, extra) => new Promise((res) => {
