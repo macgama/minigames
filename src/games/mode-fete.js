@@ -86,7 +86,7 @@ const LAST_MS = 3 * 60_000; // il reste moins que ça : l'épreuve suivante est 
 const TILES = [{ c: ROUGE, s: '▲' }, { c: BLEU, s: '◆' }, { c: JAUNE, f: SUR_JAUNE, s: '●' }, { c: VERT, s: '■' }];
 // Mémoire flash : chaque couleur a aussi sa forme
 const MEMO = TILES.map((x, k) => ({ ...x, k, t: x.s, f: x.f || '#fff' }));
-const COUNT_EMOJI = ['🍓', '⭐', '🐟', '🎈', '🍩', '🐞', '⚽', '🌵', '🍋', '🍪', '🐸', '🦋', '🌻', '🍄', '🎁', '🚀', '🐧', '🍒', '👑', '🐝', '🍕', '🦆', '🌙', '🧦', '🔑', '🎲', '🐢', '🥕', '🍀', '🚗', '🐙', '🧁', '🦀', '⛄', '🍉', '💎', '🐌', '🥨', '🎃', '🦊'];
+const COUNT_EMOJI = ['🍓', '⭐', '🐟', '🎈', '🍩', '🐞', '⚽', '🌵', '🍋', '🍪', '🐸', '🦋', '🌻', '🍄', '🎁', '🚀', '🐧', '🍒', '👑', '🐝', '🍕', '🦆', '🍇', '🧦', '🔑', '🎲', '🐢', '🥕', '🍀', '🚗', '🐙', '🧁', '🦀', '⛄', '🍉', '💎', '🐌', '🥨', '🎃', '🦊'];
 
 const shuffle = (arr) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const pickN = (arr, n) => shuffle(arr).slice(0, n);
@@ -1319,7 +1319,7 @@ export default {
           const ok = await playSound(sound);
           help.replaceChildren(sfx.muted || !ok ? h('button.btn.btn-primary', { onclick: () => { if (sfx.muted) sfx.setMuted(false); play(); } }, '🔊 Activer le son') : '');
         };
-        const disc = player(it.look, it.look === '🎵');
+        const disc = player(it.look, /[🎵🎼🎻]/u.test(it.look));
         let open = true;
         const again = () => { if (open) { play(); ctx.timeout(again, (dur + loop) * 1000); } };
         const got = await ask({ label: `${title} ${r + 1}/${items.length}`, choices, good, ms, draw: (info, bar, loc) => { scene.replaceChildren(h('p.faint', `${title} · ${r + 1} sur ${items.length}`), it.hint ? h('b', it.hint) : '', disc, help, tilesGrid(choices), bar, info, loc); again(); } });

@@ -248,7 +248,15 @@ export function eggScene(players) {
 }
 
 /** 🔢 Combien ? : un fond qui va avec les objets à compter, assez uni pour bien les voir. */
-const PLACES = { '🍓': 'picnic', '🍩': 'picnic', '⭐': 'night', '🐟': 'sea', '🎈': 'sky', '🐞': 'leaf', '⚽': 'pitch', '🌵': 'sand' };
+const PLACES = Object.fromEntries(Object.entries({
+  picnic: '🍓🍩🍋🍪🍒🍕🥕🧁🍉🥨🍇🍀',
+  night: '⭐🚀🎁👑💎🎃🔑🎲🧦',
+  sea: '🐟🐧🐙🦆🐸',
+  sky: '🎈🦋⛄',
+  leaf: '🐞🌻🍄🐝🐌🦊',
+  pitch: '⚽',
+  sand: '🌵🐢🦀🚗',
+}).flatMap(([place, list]) => [...list].map((e) => [e, place])));
 export const guessField = (emoji) => deco('count-bg', { class: PLACES[emoji] || 'night' });
 
 /** 👀 Qu'est-ce qui a disparu ? : une étagère, et un rideau qui tombe devant pendant qu'un objet s'en va. */
