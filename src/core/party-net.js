@@ -36,7 +36,7 @@ function base(room) {
   const seen = new Set(); const order = [];
   const deliver = (m) => {
     if (!m || typeof m !== 'object' || !m.type) return;
-    if (m.mid) { if (seen.has(m.mid)) return; seen.add(m.mid); order.push(m.mid); if (order.length > 400) seen.delete(order.shift()); }
+    if (m.mid) { if (seen.has(m.mid)) return; seen.add(m.mid); order.push(m.mid); if (order.length > 3000) seen.delete(order.shift()); }
     subs.forEach((f) => f(m));
   };
   const bc = 'BroadcastChannel' in window ? new BroadcastChannel('mg-party-' + room) : null;

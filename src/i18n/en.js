@@ -4334,6 +4334,7 @@ export default {
   "{0} avait sorti son miroir… personne n’a attaqué": "{0} had a mirror up… nobody attacked",
   "{0} bloque l’attaque de {1}": "{0} blocks {1}’s attack",
   "{0} échange ses points avec {1}": "{0} swaps points with {1}",
+  "{0} renvoie l’attaque : {1} n’échange rien": "{0} reflects the attack: {1} swaps nothing",
   "{0} renvoie l’attaque : les points de {1} sont divisés par 2": "{0} sends the attack back: {1}’s points are cut in half",
   "{0} divise par 2 les points de {1}": "{0} cuts {1}’s points in half",
   "{0} voulait diviser les points de {1}… il n’y avait rien à prendre": "{0} tried to halve {1}’s points… there was nothing to take",
