@@ -98,7 +98,7 @@ function referee({ ids, opt }) {
       const cnt = (c, ms) => bots.forEach((b) => { every(b, ms, c[b.i]); E.cnt = c; });
       const mix = (a) => a.sort(() => Math.random() - 0.5);
       if (E.id === 'race') { const r = mix([100, 150, 210, 300]); bots.forEach((b) => { E.sc[b.i] = 1000 - r[b.i]; every(b, r[b.i], 90); }); }
-      if (E.id === 'count') cnt(mix([5, 12, 12, 16]), 90);
+      if (E.id === 'count') cnt(mix([5, 11, 11, 17]), 90);
       if (E.id === 'blind') { const n = +/\d+/.exec(L)[0], d = mix([0, 2, 2, 5]); cnt(d.map((x) => n - x), 120); bots.forEach((b) => { E.sc[b.i] = 100 - d[b.i]; }); }
       if (E.id === 'balloon' && !E.blow) { E.blow = true; cnt(mix([6, 10, 10, 30]), 150); } // l'état « play » est renvoyé à chaque ballon noué
       if (E.id === 'chrono' || E.id === 'nerves') { const at = E.id === 'chrono' ? mix([9800, 10500, 8700, 0]) : mix([1500, 3500, 5500, 0]); bots.forEach((b) => { if (!at[b.i]) return; E.sc[b.i] = E.id === 'chrono' ? 5000 - Math.abs(at[b.i] - 10000) : at[b.i]; later(() => tap(b), at[b.i]); }); }
@@ -113,7 +113,7 @@ function referee({ ids, opt }) {
     /** Fin d'épreuve : valeur attendue par joueur (plus grand = mieux, null = rien). */
     function expected() {
       const t = text(), id = E.id, v = bots.map((b) => (E.sc[b.i] > 0 ? E.sc[b.i] : null));
-      if (id === 'count') { const n = +/Il y avait (\d+)/.exec(t)[1]; return E.cnt.map((c) => 100 - Math.abs(c - n)); }
+      if (id === 'count') return E.gap.map((g) => 1000 - g);
       if (id === 'bomb') return bots.map((b) => (E.boom.includes(b) ? E.boom.indexOf(b) + 1 : 100));
       if (id === 'higher') return bots.map((b) => (E.out.has(b) ? E.out.get(b) - 1 || null : 100));
       if (id === 'simon') return bots.map((b) => E.out.get(b) ?? 100);
@@ -162,6 +162,7 @@ function referee({ ids, opt }) {
         if (old?.phase === 'choose') setTimeout(() => reveal(old), 20);
         if (old?.phase === 'number') setTimeout(numbers, 20);
         if (old?.phase === 'play' && E.id === 'balloon') { E.blow = false; const lim = +/limite était de (\d+)/.exec(text())[1]; E.cnt.forEach((c, i) => add(bots[i], c > lim ? 0 : Math.round((c / lim) * 100))); }
+        if (old?.phase === 'play' && E.id === 'count') { const n = +/Il y avait (\d+)/.exec(text())[1]; E.gap = E.cnt.map((c, i) => (E.gap?.[i] || 0) + Math.abs(c - n)); }
         if (old?.phase === 'play' && E.id === 'gauge') { const z = (0.22 - E.round++ * 0.035) / 2; bots.forEach((b) => { const s = [...scene().querySelectorAll('span')].find((x) => x.style.left && x.textContent === b.emoji); if (!s) return; const d = Math.abs(parseFloat(s.style.left) / 100 - 0.5); if (d <= z) add(b, d < z / 3 ? 5 : 3); }); }
         return;
       }
