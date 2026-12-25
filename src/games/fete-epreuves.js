@@ -4,7 +4,7 @@
  *   k.tap(fn)            écoute les gros boutons, null pour arrêter
  *   k.live(fn)           écoute les mini-jeux des téléphones (fete-manette.js) : fn(joueur, message)
  *   k.note(p, txt, buzz) change le texte du téléphone d'un joueur, sans toucher à son bouton
- *   k.ask({ who })       question posée seulement à certains joueurs
+ *   k.ask({ only })      question posée seulement à certains joueurs ; k.except(liste, texte) : ce que lisent les autres
  * Équité : tout le monde a la même corde, le même cube, les mêmes taupes ; le hasard ne favorise personne.
  */
 import { h } from '../core/dom.js';
@@ -213,7 +213,7 @@ export function epreuves(k) {
       const pawns = new Map(alive.map((p) => [p, face(p, size)]));
       const msg = info(k0 > 1 ? `${seats} chaises pour ${n} joueurs : les ${k0} plus lents sortent` : `${seats} chaise${seats > 1 ? 's' : ''} pour ${n} joueurs`), title = h('div.big-msg', '🎶 La musique tourne…');
       scene.replaceChildren(title, field({ class: 'chaises' }, chairs, [...pawns.values()]), msg, localPads());
-      padState({ phase: 'play', label: '🎶 Attends que la musique s’arrête…', only: alive.map((p) => p.id), wait: 'Tu es éliminé, regarde le grand écran' });
+      padState({ phase: 'play', label: '🎶 Attends que la musique s’arrête…', out: k.except(alive, 'Tu es éliminé, regarde le grand écran') });
       const order = [...alive], early = new Set(), times = new Map(); let halt = 0, spin = 0, last = now();
       const stop = loop((t) => { spin += (t - last) / calm(5200); last = t; order.forEach((p, i) => { if (!halt) Object.assign(pawns.get(p).style, ring(i + spin * n, n, 42, 40)); }); });
       const { dur = 0 } = (await next) || {}; if (!ctx.alive) return [];
@@ -226,7 +226,7 @@ export function epreuves(k) {
       });
       await ctx.wait(calm(rnd(3500, r > 3 ? 7000 : 9500), 1.2)); if (!ctx.alive) return [];
       stopSound(); halt = now(); title.textContent = '🛑 ASSIS !'; scene.classList.add('fete-stop'); sfx.go();
-      padState({ phase: 'play', label: '🛑 ASSIS ! TAPE !', only: alive.map((p) => p.id), wait: 'Tu es éliminé, regarde le grand écran' });
+      padState({ phase: 'play', label: '🛑 ASSIS ! TAPE !', out: k.except(alive, 'Tu es éliminé, regarde le grand écran') });
       await until(() => left(alive).every((p) => times.has(p)), calm(3500, 1.5));
       // retardataires au coup de pouce ou partis trop tôt : c'est le temps corrigé qui compte
       await ctx.wait(250); stop(); k.tap(null); scene.classList.remove('fete-stop'); if (!ctx.alive) return [];
@@ -262,7 +262,7 @@ export function epreuves(k) {
   // 🕳️ Le sol s'effondre
   const sol = () => survive(async (r, alive) => {
     const falls = shuffle([0, 1, 2, 3]).slice(0, r > 3 ? 2 : 1);
-    const got = await ask({ label: '🕳️ Choisis ta case !', choices: CASES, ms: 7000, who: alive, draw: (inf, bar, loc) => scene.replaceChildren(h('p.faint', `🕳️ Tour ${r} · il reste ${alive.length} joueurs`), banner(falls.length > 1 ? 'Deux cases vont tomber !' : 'Une case va tomber !'), tilesGrid(CASES), bar, inf, loc) });
+    const got = await ask({ label: '🕳️ Choisis ta case !', choices: CASES, ms: 7000, only: alive, draw: (inf, bar, loc) => scene.replaceChildren(h('p.faint', `🕳️ Tour ${r} · il reste ${alive.length} joueurs`), banner(falls.length > 1 ? 'Deux cases vont tomber !' : 'Une case va tomber !'), tilesGrid(CASES), bar, inf, loc) });
     if (!ctx.alive) return [];
     const all = fill(got, alive, 4), grid = tilesGrid(CASES, null, byChoice(all, 4)), msg = banner('Ça tremble…');
     pause('Regarde l’écran'); scene.replaceChildren(h('p.faint', `🕳️ Tour ${r} · il reste ${alive.length} joueurs`), msg, grid);
@@ -275,7 +275,7 @@ export function epreuves(k) {
   // ✌️ Pierre-feuille-ciseaux géant : 0 pierre, 1 feuille, 2 ciseaux ; x perd contre x + 1
   const chifoumi = () => survive(async (r, alive) => {
     const mine = rnd(0, 2);
-    const got = await ask({ label: '✌️ Ton choix ?', choices: MAINS, cols: 1, ms: 7000, who: alive, draw: (inf, bar, loc) => scene.replaceChildren(h('p.faint', `✌️ Tour ${r} · il reste ${alive.length} joueurs`), banner('Pierre, feuille ou ciseaux ?'), h('div.fete-hand', '🤖'), tilesGrid(MAINS), bar, inf, loc) });
+    const got = await ask({ label: '✌️ Ton choix ?', choices: MAINS, cols: 1, ms: 7000, only: alive, draw: (inf, bar, loc) => scene.replaceChildren(h('p.faint', `✌️ Tour ${r} · il reste ${alive.length} joueurs`), banner('Pierre, feuille ou ciseaux ?'), h('div.fete-hand', '🤖'), tilesGrid(MAINS), bar, inf, loc) });
     if (!ctx.alive) return [];
     const all = fill(got, alive, 3), hand = h('div.fete-hand', '✊'), msg = banner('Pierre…');
     pause('Regarde l’écran'); scene.replaceChildren(h('p.faint', `✌️ Tour ${r} · il reste ${alive.length} joueurs`), msg, hand);
@@ -329,14 +329,14 @@ export function epreuves(k) {
       const head = h('p.faint', `🤠 Duel ${r + 1} sur ${duels.length}`), choices = duo.map((p, i) => ({ t: p.name, s: p.emoji, c: [ROUGE, BLEU, VERT][i], p: p.id }));
       let bets = new Map();
       if (rest.length) {
-        bets = await ask({ label: '🤠 Qui va gagner le duel ?', choices, cols: 1, ms: 8000, who: rest, wait: '🤠 C’est ton duel ! Prépare-toi…', draw: (inf, bar, loc) => scene.replaceChildren(head, banner(say('{0} en duel !', names(duo))), h('p.muted', 'Les autres parient sur le vainqueur'), h('div.fete-chips', duo.map((p) => avatar(p, 120))), bar, inf, loc) });
+        bets = await ask({ label: '🤠 Qui va gagner le duel ?', choices, cols: 1, ms: 8000, only: rest, out: k.except(rest, '🤠 C’est ton duel ! Prépare-toi…'), draw: (inf, bar, loc) => scene.replaceChildren(head, banner(say('{0} en duel !', names(duo))), h('p.muted', 'Les autres parient sur le vainqueur'), h('div.fete-chips', duo.map((p) => avatar(p, 120))), bar, inf, loc) });
         if (!ctx.alive) return [];
       }
       const sign = h('div.big-msg.fete-sign', 'Attendez le signal…'), cow = new Map(duo.map((p) => [p, h('div.cow', h('span.hat', '🤠'), avatar(p, 130), h('b', { translate: 'no', style: { color: p.color } }, p.name), h('small', bets.size ? [...bets].filter(([, a]) => duo[a.k] === p).map(([q]) => avatar(q, 28)) : ''))]));
       const f = field({ class: 'duel' }, [...cow.values()]);
       scene.replaceChildren(head, sign, f, localPads());
-      const only = duo.map((p) => p.id), wait = '🤠 Regarde le duel !';
-      padState({ phase: 'play', label: '🤠 Attends le signal…', only, wait });
+      const out = k.except(duo, '🤠 Regarde le duel !');
+      padState({ phase: 'play', label: '🤠 Attends le signal…', out });
       const early = [], shots = new Map(); let go = 0, end = false;
       k.tap((p) => {
         if (!duo.includes(p) || early.includes(p) || shots.has(p) || end) return;
@@ -346,7 +346,7 @@ export function epreuves(k) {
         if (duo.some((q) => q.help && !shots.has(q) && !early.includes(q) && !q.gone)) ctx.timeout(() => { end = true; }, ms * 0.67); else end = true;
       });
       await until(() => end, 2000 + Math.random() * 4500); if (!ctx.alive) return [];
-      if (!end) { go = now(); sign.textContent = '🔥 TIRE !'; f.classList.add('go'); sfx.go(); padState({ phase: 'play', label: '🔥 TIRE !', only, wait }); await until(() => end, 5000); }
+      if (!end) { go = now(); sign.textContent = '🔥 TIRE !'; f.classList.add('go'); sfx.go(); padState({ phase: 'play', label: '🔥 TIRE !', out }); await until(() => end, 5000); }
       k.tap(null); if (!ctx.alive) return [];
       const standing = duo.filter((p) => !early.includes(p));
       const w = shots.size ? [...shots].sort((a, b) => a[1].v - b[1].v)[0][0] : early.length && standing.length === 1 ? standing[0] : null;

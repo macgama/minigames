@@ -3,12 +3,11 @@
  * Liaison : WebRTC entre appareils (PeerJS) + relais + BroadcastChannel entre onglets, voir core/party-net.js.
  *
  * Messages écran → manettes :
- *   state {phase:'play', label, per?}            gros bouton TAPE (per : texte propre à certains joueurs)
- *   state {phase:'choose', q, label, choices, count?} boutons de réponse (count : nombre de touches avant verrouillage)
+ *   state {phase:'play', label, per?, out?}      gros bouton TAPE (per : texte propre à certains joueurs ; out : comme pour choose)
+ *   state {phase:'choose', q, label, choices, count?, out?} boutons de réponse (count : nombre de touches avant verrouillage ; out : texte des joueurs qui ne répondent pas)
  *   state {phase:'number', q, label}              pavé numérique
  *   state {phase:'mini', game, r, …}              mini-jeu sur le téléphone (fete-manette.js) ; r : manche
- *     play et choose acceptent only (ids) : les autres téléphones affichent wait à la place
- *   state {phase:'pause'|'countdown', text}
+ *   state {phase:'pause'|'countdown', text, per?} (per : texte propre à certains joueurs)
  *   state {phase:'ready', boss, name, icon, how}   règles ; le joueur 1 (boss) lance l'épreuve
  *   state {phase:'result', rows, tie, boss}        place et points de chacun ; {phase:'end', …} fin de soirée
  *   state {phase:'lobby'}                          retour au salon
@@ -70,6 +69,7 @@ import { TEAMS, avatar, mix, faceOf, faces, persoGrid, thumb, chip, chips, names
 import { EPREUVES_ACTION, epreuves } from './fete-epreuves.js';
 import { miniPad, motionBox } from './fete-manette.js';
 import { reactionLayer, reactionBar } from './fete-reactions.js';
+import { mineScene, beamMeter, mineRules, BEAMS } from './fete-mine.js';
 
 const GOAL = 60;
 /** Joueurs au maximum. Le relais (FeteRoom, dépôt mmosports) doit accepter au moins autant de manettes, plus l'écran. */
@@ -140,7 +140,7 @@ export const EPREUVES = [
   { id: 'year', icon: '📅', name: 'En quelle année ?', how: 'Un événement historique : tapez l’année. Le plus proche gagne. 3 manches.' },
   { id: 'unique', icon: '🤫', name: 'Le nombre unique', how: 'Choisissez un nombre de 1 à 10. Le plus petit nombre choisi par une seule personne gagne !' },
   { id: 'who', icon: '🫵', name: 'Qui est le plus susceptible… ?', how: 'Votez pour un joueur. Ceux qui votent comme la majorité marquent.', min: 3 },
-  { id: 'mine', icon: '⛏️', name: 'La mine d’or', how: 'Creuser encore ou rentrer avec son butin ? Un éboulement fait tout perdre à ceux restés dedans. 3 expéditions.' },
+  { id: 'mine', icon: '⛏️', name: 'La mine d’or', how: 'Creusez pour remplir votre sac d’or. 3 poutres tiennent le plafond : quand la dernière casse, ceux qui sont encore dedans perdent leur sac. Rentrez à temps ! 3 manches.', pics: mineRules },
   ...EPREUVES_ACTION,
 ];
 
@@ -360,7 +360,7 @@ export default {
     const keyOf = (p) => ONE[locals().indexOf(p)];
     const localPads = () => h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' } }, locals().map((p) => h('button.btn', { style: { minHeight: '60px', minWidth: '120px', borderColor: p.color, color: p.color }, onpointerdown: (e) => { e.preventDefault(); tap(p.id); } }, `${p.emoji} ${p.name}`, keyOf(p) ? h('span', ' ', kbd(keyOf(p)[0])) : '')));
     // Réponses des joueurs sur cet écran (souris / doigt)
-    const localChoices = (choices, who) => h('div', { style: { display: 'grid', gap: '6px', width: '100%', maxWidth: '760px' } }, locals().filter((p) => !who || who.includes(p)).map((p) => h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' } },
+    const localChoices = (choices, only = null) => h('div', { style: { display: 'grid', gap: '6px', width: '100%', maxWidth: '760px' } }, locals().filter((p) => !only || only.includes(p)).map((p) => h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' } },
       h('b', { style: { color: p.color, minWidth: '90px' } }, `${p.emoji} ${p.name}`),
       choices.map((c) => h('button.btn.btn-sm', { style: { background: c.c, color: c.f || '#fff', borderColor: c.c, minWidth: '54px' }, onclick: () => pick(p.id, c.k) }, c.p && players.get(c.p)?.photo ? avatar(players.get(c.p), 28) : c.s || c.t)))));
     const localNumbers = () => h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center' } }, locals().map((p) => {
@@ -510,7 +510,7 @@ export default {
       // le joueur 1 a perdu son téléphone : le suivant prend le relais
       onGone = () => { if (b?.gone) { b = boss(); showBoss(); pad(b?.id); } };
       scene.replaceChildren(h('p.faint', head), final ? h('div.fete-final', '🔥 MANCHE FINALE · points doublés') : '', h('div.anim-pop', { style: { fontSize: G.solo ? '60px' : '84px', lineHeight: 1.1 } }, G.icon), banner(G.name),
-        h('div.panel.fete-rules', h('div', G.how), G.solo ? h('ol', { style: { marginTop: '14px' } }, G.solo.rules.map((r) => h('li', r))) : ''), bonusFor ? played : '', hint, launch);
+        h('div.panel.fete-rules', G.pics ? G.pics() : h('div', G.how), G.solo ? h('ol', { style: { marginTop: '14px' } }, G.solo.rules.map((r) => h('li', r))) : ''), bonusFor ? played : '', hint, launch);
       sfx.go(); pad(b?.id); if (bonusFor) phones.forEach(sendHand);
       let open = false, go;
       // le joueur 1 est parti chercher à boire : après 40 s, n'importe quel téléphone peut lancer
@@ -665,33 +665,35 @@ export default {
     const calm = (ms, k = 1.6) => (slow() ? Math.round(ms * k) : ms);
     const rows = (list, val) => h('div.fete-list', { class: list.length >= CROWD ? 'wide' : '' }, list.map((p) => h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '10px', padding: '8px 12px', borderRadius: '12px', background: 'rgba(255,255,255,.05)' } }, h('span', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, avatar(p, 32), h('span', p.name)), h('b', val(p)))));
     const timerBar = (ms) => { const bar = h('div', { style: { height: '100%', width: '100%', background: 'linear-gradient(90deg,#7c5cff,#00d1b2)', borderRadius: '8px' } }); bar.animate([{ width: '100%' }, { width: '0%' }], { duration: ms, easing: 'linear', fill: 'forwards' }); return h('div', { style: { width: 'min(90vw,640px)', height: '10px', borderRadius: '8px', background: 'rgba(255,255,255,.08)', overflow: 'hidden' } }, bar); };
-    const answered = (got) => h('p.faint', { style: { textAlign: 'center' } }, `Réponses : ${got.size}/${present()}`);
+    const answered = (got, n = present()) => h('p.faint', { style: { textAlign: 'center' } }, `Réponses : ${got.size}/${n}`);
 
     /**
      * Pose une question à choix. Résout avec Map joueur -> {k, t} (k : réponse, ou tableau si count > 1 ; t : ms).
+     * only : seuls ces joueurs répondent (out : texte affiché sur le téléphone des autres, par id).
      * draw(info) affiche la scène ; info est mis à jour à chaque réponse.
      */
     /** Joker : numéros de mauvaises réponses à cacher sur le téléphone du joueur, { idJoueur: [k, k] }. */
     const jokers = (n, good) => (good == null || n < 4 ? {} : Object.fromEntries(plays.filter((x) => x.id === 'joker').map((x) => [x.p.id, shuffle([...Array(n).keys()].filter((k) => k !== good)).slice(0, 2)])));
-    function ask({ label, choices, ms, count = 1, cols = 2, fixed = false, good = null, who = null, wait, draw }) {
+    /** Texte des téléphones qui ne jouent pas ce tour : { id: texte } pour tous sauf list. */
+    const except = (list, text = 'Regarde l’écran') => Object.fromEntries([...players.values()].filter((p) => !list.includes(p)).map((p) => [p.id, text]));
+    function ask({ label, choices, ms, count = 1, cols = 2, fixed = false, good = null, only = null, out = only ? except(only) : undefined, draw }) {
       ms = fixed ? calm(ms) : paced(ms);
-      // who : seuls ces joueurs répondent (survivants, parieurs…)
-      const asked = () => (who || [...players.values()]).filter((p) => !p.gone), size = () => asked().length || 1;
+      const due = () => (only || [...players.values()]).filter((p) => !p.gone); // ceux dont on attend la réponse
       return new Promise((res) => {
         const got = new Map(), seqs = new Map(), t0 = performance.now(), q = ++qNow;
         settled = (p) => got.has(p);
-        const info = h('p.faint', { style: { textAlign: 'center' } }, `Réponses : ${got.size}/${size()}`);
-        draw(info, timerBar(ms), localChoices(choices.map((c, i) => ({ ...c, s: c.s || c.t, k: c.k ?? i })), who));
-        padState({ phase: 'choose', q, label, only: who?.map((p) => p.id), wait, count, cols, slow: slow(), cut: jokers(choices.length, good), choices: choices.map((c, i) => ({ k: c.k ?? i, t: c.t, c: c.c, f: c.f, s: c.s, p: c.p })) });
+        const info = answered(got, due().length || 1);
+        draw(info, timerBar(ms), localChoices(choices.map((c, i) => ({ ...c, s: c.s || c.t, k: c.k ?? i })), only));
+        padState({ phase: 'choose', q, label, out, count, cols, slow: slow(), cut: jokers(choices.length, good), choices: choices.map((c, i) => ({ k: c.k ?? i, t: c.t, c: c.c, f: c.f, s: c.s, p: c.p })) });
         let over = false;
         const finish = () => { if (over) return; over = true; onPick = settled = null; res(got); };
         onPick = (p, k, i) => {
-          if (got.has(p) || (who && !who.includes(p))) return;
+          if (got.has(p) || (only && !only.includes(p))) return;
           if (count > 1) { const s = i === 0 ? [] : seqs.get(p) || []; s.push(k); // i = 0 : il recommence sa suite (téléphone reconnecté)
             seqs.set(p, s); if (s.length < count) return; k = s; }
           got.set(p, { k, t: (performance.now() - t0) * (p.help ? 0.5 : 1) }); sfx.tick(); // coup de pouce : son temps compte moitié moins
-          info.textContent = `Réponses : ${got.size}/${size()}`;
-          if (asked().every((p) => got.has(p))) ctx.timeout(finish, 400);
+          info.textContent = `Réponses : ${got.size}/${due().length || 1}`;
+          if (due().every((p) => got.has(p))) ctx.timeout(finish, 400);
         };
         ctx.timeout(finish, ms);
       });
@@ -712,7 +714,7 @@ export default {
     }
     /** Estimations, de la plus proche à la plus lointaine : [joueur, valeur, points]. +3, +2, +1, et +2 si c'est pile ; à égale distance, mêmes points. */
     const closest = (got, answer) => withPlaces([...got].map(([p, n]) => ({ p, n, v: -Math.abs(n - answer) }))).map((e) => [e.p, e.n, Math.max(0, 4 - e.place) + (e.v ? 0 : 2)]);
-    const pause = (text) => padState({ phase: 'pause', text });
+    const pause = (text, per) => padState({ phase: 'pause', text, per });
     /** Points pour une bonne réponse : 500 + bonus de vitesse jusqu'à 500 (rythme tranquille : toujours 1000). */
     const speedPts = (t, ms) => slow() ? 1000 : 500 + Math.round(500 * Math.max(0, 1 - t / paced(ms)));
     const qText = (txt, size = 34) => h('div', { style: { fontSize: `clamp(22px,4.5vw,${size}px)`, fontWeight: 800, textAlign: 'center', maxWidth: '900px', lineHeight: 1.2 } }, txt);
@@ -1453,44 +1455,63 @@ export default {
       }
       return finScore(score);
     }
-    // ⛏️ La mine d'or : continuer à creuser ou encaisser, gare à l'éboulement
+    // ⛏️ La mine d'or : creuser encore ou rentrer ? Chaque coup de pioche rapporte, mais peut casser une des 3 poutres ; à la dernière, tout s'écroule.
     async function mineGame() {
-      const bank = new Map([...players.values()].map((p) => [p, 0]));
-      for (let ex = 0; ex < 3; ex++) {
-        const bag = new Map([...players.values()].map((p) => [p, 0]));
-        let inside = [...players.values()], round = 0;
-        while (inside.length) {
-          round++;
-          const risk = Math.min(0.6, 0.08 + round * 0.07);
-          if (round > 1) {
-            const choices = [{ t: 'Creuser encore', s: '⛏️', c: JAUNE, f: SUR_JAUNE }, { t: 'Encaisser', s: '💰', c: VERT }];
-            const got = await ask({ label: `⛏️ Ton sac : continuer ?`, choices, ms: 9000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `⛏️ Expédition ${ex + 1} sur 3 · galerie ${round} · risque d’éboulement ${Math.round(risk * 100)} %`), banner('Creuser encore ou encaisser ?'), rows(inside, (p) => `${bag.get(p)} 🪙 dans le sac`), bar, info, loc) });
+      const ROUNDS = 3, all = [...players.values()], few = all.length < CROWD, bank = new Map(all.map((p) => [p, 0]));
+      // plus le plafond est fragile, plus le filon est riche : [chance de casser une poutre, or minimum, or maximum] selon les poutres restantes
+      const STEP = { 3: [0.7, 2, 4], 2: [0.55, 4, 7], 1: [0.4, 8, 14] };
+      const gain = (left) => rnd(STEP[left][1], STEP[left][2]);
+      const digC = (next) => ({ t: `Creuser : +${next} 🪙`, s: '⛏️', c: JAUNE, f: SUR_JAUNE }), homeC = (bag) => ({ t: `Rentrer avec ${bag} 🪙`, s: '🏠', c: VERT });
+      const fate = new Map(); // ce que voient sur leur téléphone ceux qui sont déjà rentrés
+      const out = () => Object.fromEntries([...fate].map(([p, n]) => [p.id, `🏠 À l’abri avec ${n} 🪙`]));
+      for (let r = 0; r < ROUNDS; r++) {
+        const mine = mineScene(all), head = h('p.faint', `⛏️ Manche ${r + 1} sur ${ROUNDS}`);
+        let inside = [...all], left = BEAMS, bag = 0, next = gain(left);
+        const status = (txt, hot) => h('div.mine-status', { class: hot ? 'hot' : '' }, beamMeter(left), h('span', txt));
+        const view = (txt, hot, ...more) => scene.replaceChildren(head, status(txt, hot), mine.el, ...more);
+        fate.clear(); mine.show(bag, next);
+        for (let dig = 0; inside.length; dig++) {
+          // premier coup de pioche : tout le monde creuse, sans danger
+          if (dig) {
+            const choices = [digC(next), homeC(bag)];
+            const got = await ask({ label: left === 1 ? '⚠️ Dernière poutre ! On continue ?' : '⛏️ On continue ?', choices, ms: 8000, only: inside, out: out(),
+              draw: (info, bar, loc) => view(left === 1 ? 'Dernière poutre ! Si elle casse, tout s’écroule' : 'Creuser encore ou rentrer ?', left === 1, tilesGrid(choices), bar, info, loc) });
             if (!ctx.alive) return [];
-            const leave = inside.filter((p) => got.get(p)?.k === 1);
-            leave.forEach((p) => { bank.set(p, bank.get(p) + bag.get(p)); bag.set(p, 0); });
-            inside = inside.filter((p) => !leave.includes(p));
-            if (leave.length) { sfx.ok(); scene.replaceChildren(banner(mix('💰 {0} rentre{1} avec le butin', faces(leave, 60), leave.length > 1 ? 'nt' : ''))); await ctx.wait(calm(1400)); }
+            const home = inside.filter((p) => got.get(p)?.k !== 0); // pas de réponse : on rentre, personne ne perd son or par oubli
+            home.forEach((p) => { bank.set(p, bank.get(p) + bag); fate.set(p, bag); });
+            inside = inside.filter((p) => !home.includes(p));
+            if (home.length) {
+              pause('Regarde l’écran', out()); sfx.ok();
+              view(inside.length ? 'Leur or est à l’abri !' : 'Tout le monde est rentré !', false, few ? chips(home.map((p) => chip(p, `+${bag} 🪙`))) : ''); mine.leave(home, bag);
+              await ctx.wait(calm(inside.length ? 1500 : 2300)); if (!ctx.alive) return [];
+            }
             if (!inside.length) break;
           }
-          pause('⛏️ On creuse… regarde l’écran');
-          scene.replaceChildren(h('p.faint', `⛏️ Expédition ${ex + 1} sur 3 · galerie ${round}`), h('div.anim-pop', { style: { fontSize: '110px' } }, '⛏️'), banner('On creuse…'));
-          await ctx.wait(1300); if (!ctx.alive) return [];
-          if (round > 1 && Math.random() < risk) {
-            sfx.boom?.(); vibrate(200);
-            scene.replaceChildren(h('div', { style: { fontSize: '110px' } }, '🪨'), banner('ÉBOULEMENT !'), h('p', mix('{0} perd{1} tout son butin', faces(inside, 40, true), inside.length > 1 ? 'ent' : '')));
-            inside.forEach((p) => { p.st.outs++; bag.set(p, 0); }); inside = [];
-            await ctx.wait(calm(2600)); break;
+          pause('⛏️ Ça creuse… regarde l’écran', out());
+          view('Ça creuse…', left === 1); mine.digging(true); sfx.tick();
+          for (let i = 0; i < 3; i++) { await ctx.wait(330); if (!ctx.alive) return []; sfx.tick(); }
+          mine.digging(false);
+          const crack = dig > 0 && Math.random() < STEP[left][0];
+          if (crack && left === 1) {
+            left = 0; mine.crack(); mine.collapse(); sfx.boom(); vibrate(200);
+            inside.forEach((p) => { p.st.outs++; });
+            pause('Regarde l’écran', { ...out(), ...Object.fromEntries(inside.map((p) => [p.id, `🪨 Tout s’est écroulé ! ${bag} 🪙 perdus`])) });
+            view('Tout s’écroule !', true, few ? chips(inside.map((p) => chip(p, `${bag} 🪙 perdus`))) : '');
+            await ctx.wait(calm(2800)); if (!ctx.alive) return [];
+            break;
           }
-          const gold = rnd(2, 9);
-          inside.forEach((p) => bag.set(p, bag.get(p) + gold)); sfx.win();
-          scene.replaceChildren(h('div', { style: { fontSize: '90px' } }, '🪙'.repeat(Math.min(5, Math.ceil(gold / 2)))), banner(`+${gold} pépites pour chacun !`), rows(inside, (p) => `${bag.get(p)} 🪙`));
-          await ctx.wait(1800); if (!ctx.alive) return [];
-          if (round >= 8) { inside.forEach((p) => { bank.set(p, bank.get(p) + bag.get(p)); }); inside = []; }
+          bag += next; mine.collect(next); sfx.ok();
+          await ctx.wait(650); if (!ctx.alive) return [];
+          mine.show(bag, 0);
+          if (crack) { left--; mine.crack(); sfx.boom(); vibrate(80); }
+          view(crack ? (left === 1 ? 'Crac ! Il ne reste qu’une poutre' : 'Crac ! Une poutre a cassé') : `+${next} 🪙 dans chaque sac !`, crack);
+          await ctx.wait(calm(crack ? 1500 : 900)); if (!ctx.alive) return [];
+          next = gain(left); mine.show(bag, next);
         }
       }
       return finScore(bank, (p, n) => `${n} 🪙`);
     }
-    Object.assign(RUN, epreuves({ ctx, scene, players, padState, pause, banner, localPads, fin, finScore, calm, paced, slow, timerBar, tilesGrid, byChoice, found, nailed, ask, rows,
+    Object.assign(RUN, epreuves({ ctx, scene, players, padState, pause, banner, localPads, fin, finScore, calm, paced, slow, timerBar, tilesGrid, byChoice, found, nailed, ask, except, rows,
       teams: () => session.teams && players.size >= 4, tap: (f) => { onTap = f; }, live: (f) => { onLive = f; },
       note: (p, text, buzz) => { if (!p.local) net.send({ type: 'note', to: p.id, text, buzz }); } }));
     if (back) soiree(null, false, back.game); else lobby();
@@ -1723,6 +1744,7 @@ export function controller(root, params) {
     });
     emos.inGame(gameRoot.querySelector('.game-header'));
   };
+  const hold = (text) => wrap.replaceChildren(mine(110), h('div.big-msg', text), h('p.muted', 'Garde ce téléphone en main.'));
   /** Affiche l'état envoyé par le grand écran (null : accueil). */
   function show(m) {
     if (m?.phase === 'mini' && mini?.r === m.r) return; // manette reconnectée : le mini-jeu continue
@@ -1733,16 +1755,15 @@ export function controller(root, params) {
     if (m && !['end', 'lobby'].includes(m.phase)) end = null;
     if (!m) return home();
     if (m.phase === 'lobby') { if (end) { end.lobby = true; ending(); } else home(); }
-    if (m.only && !m.only.includes(id)) { wrap.replaceChildren(mine(110), h('div.big-msg', m.wait || 'Regarde l’écran'), h('p.muted', 'Garde ce téléphone en main.')); return; }
     if (m.phase === 'mini') mini = { r: m.r, stop: miniPad(wrap, m, me, (x) => net.send({ type: 'live', id, r: m.r, ...x })) };
-    if (m.phase === 'play') pad((m.per && m.per[id]) || m.label || 'GO !');
-    if (m.phase === 'choose') choose(m);
+    if (m.phase === 'play') { if (m.out?.[id]) hold(m.out[id]); else pad((m.per && m.per[id]) || m.label || 'GO !'); }
+    if (m.phase === 'choose') { if (m.out?.[id]) hold(m.out[id]); else choose(m); }
     if (m.phase === 'number') numberPad(m);
     if (m.phase === 'ready') ready(m);
     if (m.phase === 'result') result(m);
     if (m.phase === 'end') { if (!end) { end = { ...m, photo: null }; end.photo = photo; photo = null; sender.clear(); minis.clear(); } ending(); }
     if (m.phase === 'countdown') wrap.replaceChildren(h('div.countdown', '3…'));
-    if (m.phase === 'pause') wrap.replaceChildren(mine(110), h('div.big-msg', m.text || 'Regarde l’écran'), h('p.muted', 'Garde ce téléphone en main.'));
+    if (m.phase === 'pause') hold(m.per?.[id] || m.text || 'Regarde l’écran');
   }
   net.on((m) => {
     if (m.type === 'seats' && m.to === id && !joined) {
