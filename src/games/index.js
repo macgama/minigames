@@ -52,7 +52,7 @@ export const GAMES = [
     load: () => import('./tour-bancale.js') },
   { id: 'daily-defi', num: 11, title: 'Défi du Jour', emoji: '📅', c1: '#3ddc97', c2: '#ffb547', cat: ['solo'], players: '1', duration: '2 min',
     tagline: 'Le même code secret pour tout le monde, chaque jour. Partage ta grille.',
-    rules: ['Trouve le code de 4 couleurs en 6 essais.', '🟩 bonne couleur bien placée, 🟨 bonne couleur mal placée.', 'Un nouveau code chaque jour à minuit, le même pour tous.'],
+    rules: ['Trouve le code de 4 couleurs en 6 essais.', '✅ bonne couleur bien placée, 🟡 bonne couleur mal placée.', 'Un nouveau code chaque jour à minuit, le même pour tous.'],
     online: 'En ligne : classement mondial du jour, le même code pour tous les joueurs.',
     load: () => import('./daily-defi.js') },
   { id: 'echo-rythmique', num: 12, title: 'Écho Rythmique', emoji: '🎵', c1: '#ff4fa3', c2: '#00c2ff', cat: ['solo', 'duel'], players: '1–2', duration: '60 s',

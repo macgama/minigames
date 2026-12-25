@@ -1,7 +1,8 @@
 /** Joueurs locaux : couleurs, noms, écran de configuration réutilisable. */
 import { h } from './dom.js';
 import { store } from './store.js';
-export const PCOLORS = ['#4cc9f0', '#ff5c7a', '#3ddc97', '#ffc857', '#b388ff', '#ff9f43', '#f5f5f5', '#00d1b2'];
+// Vert foncé et jaune vif : bien séparés (voir data/encres.js). Mêmes valeurs que --p1 à --p8 dans base.css.
+export const PCOLORS = ['#4cc9f0', '#ff5c7a', '#0b9a45', '#ffe600', '#a259ff', '#ff8a00', '#f5f5f5', '#ff9ee6'];
 export const PEMOJI = ['🦊', '🐼', '🐸', '🦁', '🐙', '🐯', '🐨', '🐵'];
 /**
  * Affiche un sélecteur de joueurs et résout avec [{name, color, emoji}].

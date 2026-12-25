@@ -111,7 +111,7 @@ export const NEW_GAMES = [
     load: () => import('./mini-golf.js') },
   { id: 'code-secret', num: 36, title: 'Code Secret', emoji: '🔐', c1: '#b388ff', c2: '#3ddc97', cat: ['solo', 'duel', 'enligne'], players: '1–2', duration: '3 min',
     tagline: 'Tu caches un code, l’autre aussi. Le premier qui craque celui d’en face gagne.',
-    rules: ['Chacun choisit un code secret de 4 couleurs.', 'À tour de rôle, on tente le code adverse : 🟩 bien placée, 🟨 mal placée.', 'Le premier qui trouve gagne. Contre l’ordi, il réfléchit… vite.'],
+    rules: ['Chacun choisit un code secret de 4 couleurs.', 'À tour de rôle, on tente le code adverse : ✅ bien placée, 🟡 mal placée.', 'Le premier qui trouve gagne. Contre l’ordi, il réfléchit… vite.'],
     modes: [{ id: 'bot', label: 'Contre l’ordi', desc: 'Course au code contre une machine logique.' }, { id: 'online', label: '🛰️ En ligne', desc: 'Contre un vrai joueur : au hasard, ou avec un ami grâce à un code.' }, { id: 'duo', label: '2 joueurs', desc: 'Même écran, chacun cache son code.' }, { id: 'expert', label: 'Expert contre l’ordi', desc: '5 couleurs à trouver parmi 7.' }],
     medals: { default: [1, 3, 5, 7], expert: [1, 3, 5, 7] }, fmt: (v) => (v ? `+${v}` : 'perdu'), fmtGap: (v) => `${v} essai${v > 1 ? 's' : ''} d’avance`,
     feats: { battu: F('🤖', 'Casseur de machine', 'Bats l’ordi'), rapide: F('⚡', 'Coffre ouvert', 'Trouve le code en 4 essais ou moins'), expert: F('🧠', 'Cryptographe', 'Bats l’ordi en Expert') },

@@ -197,7 +197,7 @@ export function padNet(code, onStatus = () => {}) {
       const any = relayUp || p2pOpen();
       if (p2pOpen()) conn.send(s);
       rel.send(s);
-      if (!any && m.type !== 'tap') { queue.push(s); if (queue.length > 50) queue.shift(); }
+      if (!any && m.type !== 'tap' && m.type !== 'emo') { queue.push(s); if (queue.length > 50) queue.shift(); }
     },
     retry() { tries = 0; connect(); },
     /** Plus de nouvelles de l'écran : on refait toutes les liaisons. */

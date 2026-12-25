@@ -198,3 +198,19 @@
 .fete-door-btn { white-space: nowrap; }
 .fete-leave .btn-danger { background: #c62845; color: #fff; }
 @media (max-width: 560px) { .fete-door-btn > span { display: none; } }
+
+/* Emojis envoyés depuis les téléphones : bords du grand écran, barre en bas de la manette */
+.fete-emos { position: absolute; inset: 0; z-index: 20; overflow: hidden; pointer-events: none; }
+.fete-emo { position: absolute; bottom: 8px; display: grid; justify-items: center; gap: 2px; will-change: transform, opacity; }
+.fete-emo .e { font-size: clamp(44px, 6vw, 104px); line-height: 1.1; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45)); }
+.fete-emo .by { display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; background: rgba(18, 21, 44, 0.88); color: var(--pc); font-size: clamp(13px, 1.2vw, 20px); white-space: nowrap; }
+.fete-emo-bar { position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 4; display: flex; gap: 2px; width: min(96vw, 440px); padding: 3px 6px; border-radius: 999px; background: #1d2036; }
+.fete-emo-bar button, .fete-emo-panel .panel button { flex: 1 1 0; min-width: 0; height: 46px; padding: 0; border: 0; background: none; color: inherit; font-size: 27px; line-height: 1; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.fete-emo-bar .more { font-size: 24px; font-weight: 800; color: var(--text-2); }
+.fete-emo-bar[hidden], .fete-emo-panel[hidden] { display: none; }
+.fete-emo-panel { position: fixed; inset: 0; z-index: 30; display: grid; align-items: end; justify-items: center; padding: 16px 12px 96px; background: rgba(5, 6, 14, 0.45); }
+.fete-emo-panel .panel { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; width: min(100%, 420px); padding: 12px; background: #1d2036; }
+.fete-emo-panel .panel button { height: 52px; font-size: 32px; }
+.fete-emo-mini { font-size: 22px; flex: none; }
+.has-emos > .fete-pad { bottom: 92px; }
+@media (max-width: 560px) { .game-header:has(.fete-emo-mini) .title { overflow: hidden; } .game-header:has(.fete-emo-mini) .title .emoji { display: none; } }
