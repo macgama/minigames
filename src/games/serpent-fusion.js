@@ -2,9 +2,10 @@ import { h } from '../core/dom.js';
 import { createCanvas } from '../core/canvas.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { makeRng, todayKey } from '../core/rng.js';
+import { VERT, JAUNE } from '../data/encres.js';
 
 const N = 18;
-const COLS = ['#ff5c7a', '#3ddc97', '#4cc9f0', '#ffd23f'];
+const COLS = ['#ff4d67', VERT, '#38b6ff', JAUNE];
 const DIRS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
 
 export default {

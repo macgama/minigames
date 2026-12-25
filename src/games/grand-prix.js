@@ -14,7 +14,7 @@ export default {
     if (mode === '4') { humans = await playerSetup(ctx.stage, { min: 3, max: 4 }); if (!ctx.alive) return; }
     else humans = (solo ? [0] : [0, 1]).map((i) => ({ name: solo ? 'Toi' : `Joueur ${i + 1}`, color: PCOLORS[i], emoji: PEMOJI[i] }));
     const horses = humans.map((p, i) => ({ ...p, i, human: true }));
-    if (solo) ['Éclair', 'Tornade', 'Caramel'].forEach((name, k) => horses.push({ name, color: ['#ffb547', '#b388ff', '#3ddc97'][k], emoji: '🐴', i: k + 1, human: false, rate: 4.7 + k * 0.35 + R.float() * 0.3, skill: 0.78 + R.float() * 0.12 }));
+    if (solo) ['Éclair', 'Tornade', 'Caramel'].forEach((name, k) => horses.push({ name, color: ['#ff8a00', '#a259ff', '#0b9a45'][k], emoji: '🐴', i: k + 1, human: false, rate: 4.7 + k * 0.35 + R.float() * 0.3, skill: 0.78 + R.float() * 0.12 }));
     for (const hs of horses) Object.assign(hs, { x: 0, v: 0, air: 0, stun: 0, tired: 0, stam: 100, last: -1, down: null, hits: 0, wasTired: false, done: null, next: 0, cleared: new Set() });
     const view = createCanvas(ctx.stage); ctx.onCleanup(view.destroy);
     const { g, canvas } = view; canvas.style.touchAction = 'none';
@@ -97,8 +97,11 @@ export default {
         const hop = hs.air > 0 ? Math.sin((1 - hs.air / AIR) * Math.PI) * lh * 0.35 : Math.abs(Math.sin(hs.x * 0.25)) * Math.min(6, hs.v * 0.2);
         const px = Math.max(16, Math.min(view.w - 16, X(hs.x))), size = Math.min(lh * 0.62, 64);
         g.save(); g.translate(px, y0 + lh * 0.62 - hop); g.scale(-1, 1); if (hs.stun > 0) g.rotate(0.4); g.font = `${size}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🏇', 0, 0); g.restore();
-        g.fillStyle = hs.color; g.font = `800 ${Math.min(16, lh * 0.22)}px system-ui`; g.textAlign = 'left'; g.textBaseline = 'top';
-        g.fillText(`${hs.emoji} ${hs.name}${hs.done != null && hs.done < 999 ? ` · ${order.indexOf(hs) + 1}e` : hs.tired > 0 ? ' · 🥵' : ''}`, 8, y0 + 6);
+        g.font = `800 ${Math.min(16, lh * 0.22)}px system-ui`; g.textAlign = 'left'; g.textBaseline = 'top';
+        const tag = `${hs.emoji} ${hs.name}${hs.done != null && hs.done < 999 ? ` · ${order.indexOf(hs) + 1}e` : hs.tired > 0 ? ' · 🥵' : ''}`;
+        const tagH = Math.min(16, lh * 0.22) + 8; // plaque sombre : le nom reste lisible sur l’herbe, même en vert
+        g.fillStyle = 'rgba(8,12,24,.85)'; g.beginPath(); g.roundRect(4, y0 + 3, g.measureText(tag).width + 12, tagH, 8); g.fill();
+        g.fillStyle = hs.color; g.fillText(tag, 10, y0 + 7);
         if (hs.human) { g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(view.w - 88, y0 + 8, 80, 8); g.fillStyle = hs.stam > 30 ? '#3ddc97' : '#ff3d5a'; g.fillRect(view.w - 88, y0 + 8, 80 * hs.stam / 100, 8); }
       });
       if (state === 'count') { g.fillStyle = '#ffd23f'; g.font = '900 64px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(Math.max(1, Math.ceil(-t))), view.w / 2, view.h / 2); }

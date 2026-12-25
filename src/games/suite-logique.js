@@ -37,7 +37,7 @@ function numberSeq(R, lvl) {
 
 /** Une suite de formes ou d'emojis. */
 function shapeSeq(R, lvl) {
-  const sets = [['🔴', '🔵', '🟢', '🟡', '🟣'], ['🍎', '🍌', '🍇', '🍓', '🍊'], ['⭐', '🌙', '☀️', '☁️', '⚡'], ['🐶', '🐱', '🐭', '🐰', '🦊']];
+  const sets = [['🔴', '🔵', '🟢', '⚪'], ['🍎', '🍌', '🍇', '🍓', '🍊'], ['⭐', '🌙', '☀️', '☁️', '⚡'], ['🐶', '🐱', '🐭', '🐰', '🦊']];
   const S = R.shuffle(R.pick(sets));
   const gens = [
     () => { const p = [S[0], S[1]]; return { f: (i) => p[i % 2], rule: 'motif qui se répète par 2' }; },

@@ -9,7 +9,7 @@ const WORDS = ['Un chat qui fait du ski', 'Une licorne', 'La tour Eiffel', 'Un d
 const PAIRS = [['Un chat', 'Un tigre'], ['Une pizza', 'Une tarte'], ['Une fusée', 'Un avion'], ['Un château', 'Une église'], ['Une baleine', 'Un requin'], ['Un dragon', 'Un dinosaure'], ['Le Cervin', 'Un volcan'], ['Une sirène', 'Un poisson'], ['Un vampire', 'Une chauve-souris'], ['Un vélo', 'Une trottinette'], ['Un bonhomme de neige', 'Un igloo'], ['Une guitare', 'Un violon'], ['Un hamburger', 'Un sandwich'], ['Une maison', 'Une tente'], ['Une pomme', 'Une cerise'], ['Un lion', 'Un chien'], ['Un hélicoptère', 'Un drone'], ['Une montre', 'Une boussole'], ['Un parapluie', 'Un champignon'], ['Une plage', 'Un désert']];
 for (const w of DESSIN_PLUS) if (!WORDS.includes(w)) WORDS.push(w);
 for (const p of DESSIN_PAIRES_PLUS) if (!PAIRS.some((x) => x[0] === p[0] && x[1] === p[1])) PAIRS.push(p);
-const INK = ['#1b1450', '#ff3d5a', '#3a8bff', '#2ecc71', '#ffb547', '#8d5524', '#ffffff'];
+const INK = ['#1b1450', '#ff3d5a', '#3a8bff', '#008a3e', '#ffb547', '#8d5524', '#ffffff'];
 const TIME = 15;
 
 export default {

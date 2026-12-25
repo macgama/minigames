@@ -2,10 +2,11 @@ import { h } from '../core/dom.js';
 import { sfx, vibrate, tone } from '../core/sfx.js';
 import { playerSetup, PCOLORS, PEMOJI } from '../core/players.js';
 import { ONE, keyHint, keyName, sideBySide } from '../core/keys.js';
+import { ROUGE, BLEU, VERT, JAUNE, SUR_JAUNE } from '../data/encres.js';
 
 const GOAL = 7;
 const SYMS = ['🍎', '⭐', '🐸', '🎈', '🍀', '🐟', '🌙', '🎲'];
-const COLS = ['#ff5c7a', '#4cc9f0', '#3ddc97', '#ffd23f'];
+const COLS = [ROUGE, BLEU, VERT, JAUNE];
 const RULES = {
   paire: { txt: 'Deux symboles pareils de suite', test: (a, b) => a && a.s === b.s },
   couleur: { txt: 'Deux couleurs pareilles de suite', test: (a, b) => a && a.c === b.c },
@@ -53,10 +54,12 @@ export default {
       if (!c) c = { s: R.pick(SYMS), c: R.pick(COLS), n: R.int(1, 9) };
       hist.push(c); if (hist.length > 3) hist.shift();
       live = RULES[rule].test(prev, c, prev2); matchAt = performance.now();
+      // Chiffre sur une pastille pleine : la couleur se voit mieux que sur un chiffre fin, et le jaune reste lisible sur la carte blanche
+      const num = { fontSize: '22px', lineHeight: '36px', width: '36px', borderRadius: '50%', textAlign: 'center', background: c.c, color: c.c === JAUNE ? SUR_JAUNE : '#fff' };
       cardEl.replaceChildren(h('div', { style: { fontSize: 'clamp(54px,15vmin,84px)', lineHeight: 1 } }, c.s),
-        h('b', { style: { position: 'absolute', top: '8px', left: '12px', fontSize: '24px', color: c.c } }, String(c.n)),
-        h('b', { style: { position: 'absolute', bottom: '8px', right: '12px', fontSize: '24px', color: c.c, transform: 'rotate(180deg)' } }, String(c.n)));
-      cardEl.style.boxShadow = `0 10px 30px rgba(0,0,0,.5), inset 0 0 0 6px ${c.c}`;
+        h('b', { style: { position: 'absolute', top: '14px', left: '14px', ...num } }, String(c.n)),
+        h('b', { style: { position: 'absolute', bottom: '14px', right: '14px', ...num, transform: 'rotate(180deg)' } }, String(c.n)));
+      cardEl.style.boxShadow = `0 10px 30px rgba(0,0,0,.5), inset 0 0 0 8px ${c.c}`;
       cardEl.animate([{ transform: `translateX(${R.int(-40, 40)}px) rotate(${R.int(-12, 12)}deg) scale(1.1)`, opacity: 0.5 }, { transform: 'none', opacity: 1 }], { duration: 140 });
       tone(700, 0.03, { type: 'triangle', vol: 0.06 });
       if (bot && live && R.chance(0.85)) { clearTimeout(botT); const d = Math.max(330, 700 - P[0].pts * 35) + R.int(0, 250); botT = ctx.timeout(() => slap(P[1]), d); }
