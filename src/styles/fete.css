@@ -226,3 +226,7 @@
 .fete-emo-mini { font-size: 22px; flex: none; }
 .has-emos > .fete-pad { bottom: 92px; }
 @media (max-width: 560px) { .game-header:has(.fete-emo-mini) .title { overflow: hidden; } .game-header:has(.fete-emo-mini) .title .emoji { display: none; } }
+
+/* Repère affiché sous une question d'estimation */
+.fete-hint { display: flex; align-items: center; justify-content: center; gap: 4px 12px; flex-wrap: wrap; max-width: 900px; padding: 10px 20px; border-radius: 18px; background: rgba(255, 210, 63, 0.14); font-size: clamp(17px, 2.6vw, 24px); text-align: center; }
+.fete-hint b { color: #ffd23f; white-space: nowrap; }

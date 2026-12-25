@@ -54,6 +54,7 @@ import { bonusOf, START_HAND, MAX_HAND, usable, drawBonus, defend, applyBonus } 
 import { INKS, ROUGE, BLEU, VERT, JAUNE, SUR_JAUNE } from '../data/encres.js';
 import { AIRS, FAMILLES } from '../data/airs.js';
 import { BRUITS, pickDecoys } from '../data/bruits.js';
+import { MESURES, UNITES } from '../data/mesures.js';
 import { tuneSound, noiseSound, playSound, stopSound } from '../core/synth.js';
 import { savedParty, saveParty, stopParty } from '../core/party-save.js';
 import { tabSeat, knownSeats, saveSeat } from '../core/seat.js';
@@ -127,7 +128,8 @@ export const EPREUVES = [
   { id: 'airs', icon: '🎵', name: 'Blind test', how: 'Montez le son ! Un air connu se joue sur le grand écran : trouvez son titre le plus vite possible. 5 airs.', sound: true },
   { id: 'bruit', icon: '👂', name: 'Quel est ce bruit ?', how: 'Montez le son ! Animal, machine, objet… Écoutez bien et trouvez d’où vient le bruit. 6 bruits.', sound: true },
   { id: 'missing', icon: '👀', name: 'Qu’est-ce qui a disparu ?', how: 'Mémorisez les objets : l’un d’eux va disparaître. Lequel ?' },
-  { id: 'price', icon: '💰', name: 'Le juste prix', how: 'Le prix d’un objet en francs suisses. Le plus proche gagne. 3 manches.' },
+  { id: 'price', icon: '💰', name: 'Le juste prix', how: 'Un prix en francs suisses à deviner, avec celui d’un autre objet comme repère. À 15 % près, c’est gagné. 3 manches.' },
+  { id: 'measure', icon: '📏', name: 'À vue de nez', how: 'Hauteur, poids, longueur, durée… Aidez-vous du repère affiché et tapez votre estimation. Le plus proche gagne. 3 manches.' },
   { id: 'year', icon: '📅', name: 'En quelle année ?', how: 'Un événement historique : tapez l’année. Le plus proche gagne. 3 manches.' },
   { id: 'unique', icon: '🤫', name: 'Le nombre unique', how: 'Choisissez un nombre de 1 à 10. Le plus petit nombre choisi par une seule personne gagne !' },
   { id: 'who', icon: '🫵', name: 'Qui est le plus susceptible… ?', how: 'Votez pour un joueur. Ceux qui votent comme la majorité marquent.', min: 3 },
@@ -470,7 +472,7 @@ export default {
     }
 
     const RUN = { race: raceGame, reflex: reflexGame, count: countGame, quiz: quizGame, fake: fakeGame, stroop: stroopGame, calc: calcGame, poll: pollGame, guess: guessGame, memo: memoGame, bomb: bombGame, chrono: chronoGame, balloon: balloonGame,
-      gauge: gaugeGame, simon: simonGame, rhythm: rhythmGame, blind: blindCountGame, nerves: nervesGame, higher: higherGame, capital: capitalGame, film: emojiFilmGame, compare: compareGame, odd: oddGame, zoom: zoomGame, airs: airsGame, bruit: bruitGame, missing: missingGame, price: priceGame, year: yearGame, unique: uniqueGame, who: whoGame, mine: mineGame };
+      gauge: gaugeGame, simon: simonGame, rhythm: rhythmGame, blind: blindCountGame, nerves: nervesGame, higher: higherGame, capital: capitalGame, film: emojiFilmGame, compare: compareGame, odd: oddGame, zoom: zoomGame, airs: airsGame, bruit: bruitGame, missing: missingGame, price: priceGame, measure: measureGame, year: yearGame, unique: uniqueGame, who: whoGame, mine: mineGame };
     const banner = (txt) => h('div.big-msg', { style: { textAlign: 'center' } }, txt);
 
     /** Attend ms, ou que le joueur 1 (ou le bouton de l'écran) passe à la suite. */
@@ -1347,25 +1349,44 @@ export default {
       }
       return finScore(score);
     }
-    /** Estimations au pavé numérique : le plus proche +3, puis +2, +1, pile juste +2. */
-    async function estimateRounds({ title, items, unit = '', fmtV = String }) {
+    /**
+     * Estimations au pavé numérique : le plus proche +3, puis +2, +1, dans le mille +2. À égalité d'écart, mêmes points.
+     * items : { emoji, q, label, answer, unit?, hint? (repère affiché), lo?, hi? (marge acceptée comme juste), note? }
+     */
+    async function estimateRounds({ title, items }) {
       const score = new Map();
       for (let r = 0; r < items.length; r++) {
-        const it = items[r];
-        const got = await askNumber({ label: it.label, ms: 20000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `${title} · ${r + 1} sur ${items.length}`), h('div', { style: { fontSize: '90px' } }, it.emoji), qText(it.q, 38), bar, info, loc) });
+        const it = items[r], { unit = '', lo = it.answer, hi = it.answer } = it;
+        const off = (v) => (v >= lo && v <= hi ? 0 : Math.abs(v - it.answer));
+        const got = await askNumber({ label: it.label, ms: 20000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `${title} · ${r + 1} sur ${items.length}`), h('div', { style: { fontSize: '90px' } }, it.emoji), qText(it.q, 38), it.hint ? h('div.fete-hint', h('b', '💡 Repère'), h('span', it.hint)) : '', bar, info, loc) });
         if (!ctx.alive) return [];
-        const ranked = [...got].sort((a, b) => Math.abs(a[1] - it.answer) - Math.abs(b[1] - it.answer));
-        ranked.forEach(([p, v], i) => score.set(p, (score.get(p) || 0) + Math.max(0, 3 - i) + (v === it.answer ? 2 : 0)));
+        const ranked = [...got].sort((a, b) => off(a[1]) - off(b[1]));
+        ranked.forEach(([p, v]) => { const ahead = ranked.filter(([, w]) => off(w) < off(v)).length; score.set(p, (score.get(p) || 0) + Math.max(0, 3 - ahead) + (off(v) === 0 ? 2 : 0)); });
         pause('Regarde l’écran'); sfx.ok();
-        scene.replaceChildren(h('div', { style: { fontSize: '70px' } }, it.emoji), qText(it.q, 26), banner(`Réponse : ${fmtV(it.answer)}${unit}`), ranked.length ? '' : h('p.muted', 'Personne n’a répondu 😅'), rows(ranked.map(([p]) => p), (p) => `${fmtV(got.get(p))}${unit} ${got.get(p) === it.answer ? '🎯' : ''}`));
+        scene.replaceChildren(h('div', { style: { fontSize: '70px' } }, it.emoji), qText(it.q, 26), banner(`Réponse : ${it.answer}${unit}`), it.note ? h('p.muted', it.note) : '', ranked.length ? '' : h('p.muted', 'Personne n’a répondu 😅'), rows(ranked.map(([p]) => p), (p) => `${off(got.get(p)) === 0 ? '🎯 ' : ''}${got.get(p)}${unit}`));
         await ctx.wait(calm(3800)); if (!ctx.alive) return [];
       }
       return finScore(score);
     }
-    // 💰 Le juste prix (arrondi au franc)
+    // 💰 Le juste prix (arrondi au franc) : un autre prix sert de repère, et la marge absorbe les écarts d'un magasin à l'autre
     async function priceGame() {
-      const items = pickNew('fete:prix', ITEMS.filter((i) => i[2] >= 3 && i[2] <= 9999), 3).map(([emoji, name, price]) => ({ emoji, q: `${name} : combien de francs ?`, label: '💰 Prix en CHF ?', answer: Math.round(price) }));
-      return estimateRounds({ title: '💰 Le juste prix', items, unit: ' CHF' });
+      const pool = ITEMS.filter((i) => i[2] >= 3 && i[2] <= 9999), picked = pickNew('fete:prix', pool, 3);
+      const items = picked.map(([emoji, name, price]) => {
+        const answer = Math.round(price), margin = Math.max(1, answer * 0.15), step = answer >= 1000 ? 50 : answer >= 100 ? 5 : 1;
+        const lo = Math.round((answer - margin) / step) * step, hi = Math.round((answer + margin) / step) * step;
+        // repère du même ordre de grandeur, plus cher ou moins cher au hasard, sinon le plus voisin
+        const others = pool.filter((o) => !picked.includes(o)), gap = (o) => Math.abs(Math.log(o[2] / price));
+        const near = others.filter((o) => gap(o) >= Math.log(1.4) && gap(o) <= Math.log(4));
+        const side = shuffle([true, false]).map((up) => near.filter((o) => o[2] > price === up)).find((l) => l.length);
+        const ref = side ? pickN(side, 1)[0] : others.filter((o) => gap(o) >= Math.log(1.4)).sort((a, b) => gap(a) - gap(b))[0];
+        return { emoji, q: `${name} : combien de francs ?`, label: '💰 Prix en CHF ?', answer, unit: ' CHF', lo, hi, hint: `${ref[1]} : environ ${Math.round(ref[2])} CHF`, note: `De ${lo} à ${hi} CHF, c’est gagné 🎯` };
+      });
+      return estimateRounds({ title: '💰 Le juste prix', items });
+    }
+    // 📏 À vue de nez : des mesures vérifiables, avec un repère (à 2 % près, c'est dans le mille)
+    async function measureGame() {
+      const items = pickNew('fete:mesures', MESURES, 3).map(([emoji, q, answer, u, hint]) => ({ emoji, q, hint, answer, label: `📏 ${UNITES[u][0]}`, unit: UNITES[u][1], lo: Math.ceil(answer * 0.98), hi: Math.floor(answer * 1.02) }));
+      return estimateRounds({ title: '📏 À vue de nez', items });
     }
     // 📅 En quelle année ?
     async function yearGame() {

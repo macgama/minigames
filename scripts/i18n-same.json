@@ -1570,4 +1570,5 @@
 "🎁 Bonus : {0}{1}",
 "📱 QR code",
  "{0}{1} → {2} pts",
- "scaleX(1)"]
+ "scaleX(1)",
+ "Mkm", "°C", "km/h", " m", " cm", " mm", " km", " g", " kg", " km/h", " °C"]
