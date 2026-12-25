@@ -17,7 +17,7 @@ import { moles, TAUPE, TAUPE_MS } from './fete-taupes.js';
 import { arrows, arrowsMs, ARROW } from './fete-fleches.js';
 import { deforme, EFFETS } from './fete-deforme.js';
 import { PERSOS } from '../data/personnages.js';
-import { ballroom, CHAIR } from './fete-decors.js';
+import { ballroom, CHAIR, lava, bottleScene, eggScene } from './fete-decors.js';
 
 /** phone : se joue avec l'écran ou les capteurs du téléphone ; motion : demande l'accès au capteur de mouvement. */
 export const EPREUVES_ACTION = [
@@ -274,10 +274,10 @@ export function epreuves(k) {
   // 🕳️ Le sol s'effondre
   const sol = () => survive(async (r, alive) => {
     const falls = shuffle([0, 1, 2, 3]).slice(0, r > 3 ? 2 : 1);
-    const got = await ask({ label: '🕳️ Choisis ta case !', choices: CASES, ms: 7000, only: alive, draw: (inf, bar, loc) => scene.replaceChildren(h('p.faint', `🕳️ Tour ${r} · il reste ${alive.length} joueurs`), banner(falls.length > 1 ? 'Deux cases vont tomber !' : 'Une case va tomber !'), tilesGrid(CASES), bar, inf, loc) });
+    const got = await ask({ label: '🕳️ Choisis ta case !', choices: CASES, ms: 7000, only: alive, draw: (inf, bar, loc) => scene.replaceChildren(h('p.faint', `🕳️ Tour ${r} · il reste ${alive.length} joueurs`), banner(falls.length > 1 ? 'Deux cases vont tomber !' : 'Une case va tomber !'), lava(tilesGrid(CASES)), bar, inf, loc) });
     if (!ctx.alive) return [];
     const all = fill(got, alive, 4), grid = tilesGrid(CASES, null, byChoice(all, 4)), msg = banner('Ça tremble…');
-    pause('Regarde l’écran'); scene.replaceChildren(h('p.faint', `🕳️ Tour ${r} · il reste ${alive.length} joueurs`), msg, grid);
+    pause('Regarde l’écran'); scene.replaceChildren(h('p.faint', `🕳️ Tour ${r} · il reste ${alive.length} joueurs`), msg, lava(grid));
     for (let i = 0; i < 5; i++) { sfx.count(); [...grid.children].forEach((el) => el.animate([{ transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], { duration: 160, iterations: 2 })); await ctx.wait(calm(380, 1.3)); if (!ctx.alive) return []; }
     falls.forEach((i) => grid.children[i].animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(.9) rotate(4deg)', opacity: 1, offset: 0.25 }, { transform: 'scale(.2) translateY(260px) rotate(25deg)', opacity: 0 }], { duration: 900, easing: 'ease-in', fill: 'forwards' }));
     sfx.boom(); vibrate(120); msg.textContent = '💥 Patatras !'; await ctx.wait(950);
@@ -387,14 +387,13 @@ export function epreuves(k) {
   // 🍾 Secoue la bouteille : le téléphone mesure les secousses (sans capteur, on tape)
   async function bouteille() {
     const start = here(), fill100 = new Map(start.map((p) => [p, 0])), done = [];
-    const cols = new Map(start.map((p) => { const bar = h('i'), b = h('span.b', '🍾'); return [p, { bar, b, el: h('div.bottle', b, h('div.bar', bar), avatar(p, start.length > 8 ? 34 : 52), h('b', { translate: 'no', style: { color: p.color } }, p.name)) }]; }));
-    scene.replaceChildren(banner('🍾 Secouez !'), h('div.fete-bottles', [...cols.values()].map((c) => c.el)), localPads());
+    const bar = bottleScene(start);
+    scene.replaceChildren(banner('🍾 Secouez !'), bar.el, localPads());
     let first = 0;
     const set = (p, v) => {
       if (!fill100.has(p) || done.includes(p) || !(v > fill100.get(p))) return;
-      v = Math.min(100, v); fill100.set(p, v); const c = cols.get(p); c.bar.style.height = `${v}%`;
-      c.b.animate([{ transform: 'rotate(-14deg)' }, { transform: 'rotate(14deg)' }, { transform: 'none' }], { duration: 160 });
-      if (v >= 100) { done.push(p); first ||= now(); c.el.classList.add('pop'); sfx.boom(); if (done.length === 1) sfx.win(); }
+      v = Math.min(100, v); fill100.set(p, v); bar.set(p, v);
+      if (v >= 100) { done.push(p); first ||= now(); bar.pop(p); sfx.boom(); if (done.length === 1) sfx.win(); }
     };
     const list = await phonesOrLocal(); if (!ctx.alive) return [];
     async function phonesOrLocal() { if (start.some((p) => !p.local)) return phones({ game: 'bouteille' }); await ctx.countdown(); return start; }
@@ -412,12 +411,11 @@ export function epreuves(k) {
     scene.replaceChildren(banner('🥚 Téléphone à plat dans la main !'), h('p.muted', 'L’écran vers le plafond, comme une cuillère.'));
     padState({ phase: 'pause', text: '🥚 Pose ton téléphone à plat dans ta main' }); await ctx.wait(calm(2200)); if (!ctx.alive) return [];
     const list = await phones({ game: 'oeuf', max: MAX }); if (!ctx.alive || !list) return list ? [] : fin(() => null, () => '');
-    const out = new Map(), t0 = now(), size = list.length > 8 ? 34 : 48;
-    const cols = new Map(list.map((p) => { const egg = h('span.egg', '🥚'); return [p, { egg, el: h('div.spoon', h('div.bowl', egg), avatar(p, size), h('b', { translate: 'no', style: { color: p.color } }, p.name)) }]; }));
+    const out = new Map(), t0 = now(), eggs = eggScene(list);
     const order = h('div.big-msg', '🥚 Ne bouge plus…'), clock = h('p.faint', '0 s');
-    scene.replaceChildren(clock, order, h('div.fete-spoons', [...cols.values()].map((c) => c.el)));
-    const smash = (p) => { if (out.has(p) || !cols.has(p)) return; out.set(p, now() - t0); p.st.outs++; const c = cols.get(p); c.egg.textContent = '🍳'; c.egg.style.transform = ''; c.el.classList.add('off'); sfx.bad(); };
-    k.live((p, m) => { if (!cols.has(p) || out.has(p)) return; if (m.out) { smash(p); return; } cols.get(p).egg.style.transform = `translate(${(Number(m.x) || 0) * 26}px, ${(Number(m.y) || 0) * 26}px)`; });
+    scene.replaceChildren(clock, order, eggs.el);
+    const smash = (p) => { if (out.has(p) || !list.includes(p)) return; out.set(p, now() - t0); p.st.outs++; eggs.smash(p); sfx.bad(); };
+    k.live((p, m) => { if (!list.includes(p) || out.has(p)) return; if (m.out) { smash(p); return; } eggs.roll(p, Number(m.x) || 0, Number(m.y) || 0); });
     const over = () => { list.forEach((p) => { if (p.gone) smash(p); }); return list.length - out.size <= (list.length > 1 ? 1 : 0); };
     let pool = shuffle(orders);
     for (let i = 0; !over() && now() - t0 < MAX; i++) {
@@ -427,7 +425,7 @@ export function epreuves(k) {
       if (!ctx.alive) return [];
     }
     k.live(null); pause('Regarde l’écran'); await ctx.wait(900); if (!ctx.alive) return [];
-    return fin((p) => (out.has(p) ? Math.round(out.get(p) / 100) : cols.has(p) ? 1e6 : null), (p) => (out.has(p) ? `🍳 ${(out.get(p) / 1000).toFixed(1).replace('.', ',')} s` : cols.has(p) ? '🥚 intact' : p.local ? 'sans téléphone' : ''));
+    return fin((p) => (out.has(p) ? Math.round(out.get(p) / 100) : list.includes(p) ? 1e6 : null), (p) => (out.has(p) ? `🍳 ${(out.get(p) / 1000).toFixed(1).replace('.', ',')} s` : list.includes(p) ? '🥚 intact' : p.local ? 'sans téléphone' : ''));
   }
 
   // 🔨 Tape-taupe : la même suite de taupes sur tous les téléphones
