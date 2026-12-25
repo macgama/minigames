@@ -16816,4 +16816,11 @@ export default {
   "MANCHE FINALE": "FINAL ROUND",
   "5 CHF": "5 CHF",
   "2 m": "2 m",
+  "🎵 Musique": "🎵 Music",
+  "🗣️ Voix": "🗣️ Voice",
+  "Musique": "Music",
+  "Son": "Sound",
+  "Personne ne marque cette fois": "Nobody scores this time",
+  "Manche finale !": "Final round!",
+  "Points doublés !": "Double points!",
 };

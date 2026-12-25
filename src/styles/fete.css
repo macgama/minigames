@@ -197,6 +197,11 @@
 .fete-seats .fete-targets:has(> :only-child) { grid-template-columns: minmax(0, 220px); justify-content: center; }
 .fete-door-btn { white-space: nowrap; }
 .fete-leave .btn-danger { background: #c62845; color: #fff; }
+.fete-sound { white-space: nowrap; }
+.fete-sound[hidden] { display: none; }
+.fete-sound[aria-pressed='false'] { opacity: 0.5; text-decoration: line-through; }
+.fete-toggles button[aria-pressed='false'] { opacity: 0.6; text-decoration: line-through; }
+@media (max-width: 760px) { .fete-sound { display: none; } }
 @media (max-width: 560px) { .fete-door-btn > span { display: none; } }
 
 /* Personnages : photos et prénoms dans les phrases, grille de choix */
