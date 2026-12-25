@@ -70,7 +70,7 @@ import { EPREUVES_ACTION, epreuves } from './fete-epreuves.js';
 import { miniPad, motionBox } from './fete-manette.js';
 import { reactionLayer, reactionBar } from './fete-reactions.js';
 import { mineScene, beamMeter, mineRules, BEAMS } from './fete-mine.js';
-import { raceScene, balloonScene, bombScene, nervesScene, watchScene, boardScene, drumScene, gaugeScene, lightsScene, robotScene, meadow, cardTable } from './fete-decors.js';
+import { raceScene, balloonScene, bombScene, nervesScene, watchScene, boardScene, drumScene, gaugeScene, lightsScene, robotScene, meadow, cardTable, guessField, shelf, lotto, showcase, player } from './fete-decors.js';
 
 const GOAL = 60;
 /** Joueurs au maximum. Le relais (FeteRoom, dépôt mmosports) doit accepter au moins autant de manettes, plus l'écran. */
@@ -828,7 +828,7 @@ export default {
       for (let r = 0; r < ROUNDS; r++) {
         const n = rnd(12 + r * 10, 30 + r * 18), em = pickN(COUNT_EMOJI, 1)[0];
         const decoys = r > 0 ? rnd(4, 10) : 0, decoy = pickN(COUNT_EMOJI.filter((e) => e !== em), 1)[0];
-        const field = h('div', { style: { position: 'relative', width: 'min(92vw,820px)', height: 'min(52vh,420px)', borderRadius: '28px', background: 'rgba(255,255,255,.06)', overflow: 'hidden' } });
+        const field = guessField(em);
         const items = shuffle([...Array(n).fill(em), ...Array(decoys).fill(decoy)]);
         items.forEach((e) => field.append(h('span', { style: { position: 'absolute', left: rnd(2, 92) + '%', top: rnd(2, 86) + '%', fontSize: '30px', transform: `rotate(${rnd(-30, 30)}deg)` } }, e)));
         pause(`👀 Compte les ${em} !`);
@@ -1316,8 +1316,7 @@ export default {
           const ok = await playSound(sound);
           help.replaceChildren(sfx.muted || !ok ? h('button.btn.btn-primary', { onclick: () => { if (sfx.muted) sfx.setMuted(false); play(); } }, '🔊 Activer le son') : '');
         };
-        const disc = h('div.fete-pic', { style: { fontSize: '96px', lineHeight: 1.2 } }, it.look);
-        disc.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.14)' }, { transform: 'scale(1)' }], { duration: 700, iterations: Infinity });
+        const disc = player(it.look, it.look === '🎵');
         let open = true;
         const again = () => { if (open) { play(); ctx.timeout(again, (dur + loop) * 1000); } };
         const got = await ask({ label: `${title} ${r + 1}/${items.length}`, choices, good, ms, draw: (info, bar, loc) => { scene.replaceChildren(h('p.faint', `${title} · ${r + 1} sur ${items.length}`), it.hint ? h('b', it.hint) : '', disc, help, tilesGrid(choices), bar, info, loc); again(); } });
@@ -1345,11 +1344,11 @@ export default {
       const score = new Map(), ROUNDS = 4;
       for (let r = 0; r < ROUNDS; r++) {
         const n = 6 + r, set = pickN(ZOOM, n), gone = set[rnd(0, n - 1)];
-        const show = (list) => h('div.fete-pic', { style: { display: 'flex', flexWrap: 'wrap', gap: '18px', justifyContent: 'center', maxWidth: '760px', fontSize: 'clamp(44px,8vw,80px)' } }, list.map(([e]) => h('span', e)));
+        const show = (list, closed) => shelf(list.map(([e]) => e), closed);
         pause('👀 Mémorise les objets !');
         scene.replaceChildren(h('p.faint', `👀 Manche ${r + 1} sur ${ROUNDS} · ${n} objets`), banner('Mémorisez !'), show(set), timerBar(calm(4500)));
         await ctx.wait(calm(4500)); if (!ctx.alive) return [];
-        scene.replaceChildren(banner('🙈'), h('div', { style: { fontSize: '90px' } }, '🌫️')); await ctx.wait(900);
+        scene.replaceChildren(banner('🙈'), show(set, true)); await ctx.wait(900);
         // Les leurres n'étaient pas dans la série : regarder l'écran ne permet pas de trouver par élimination.
         const opts = shuffle([gone, ...pickN(ZOOM.filter((z) => !set.includes(z)), 3)]);
         const good = opts.indexOf(gone), choices = opts.map(([e, t], i) => ({ t, s: e, c: TILES[i].c, f: TILES[i].f }));
@@ -1367,12 +1366,12 @@ export default {
      * Estimations au pavé numérique : le plus proche +3, puis +2, +1, dans le mille +2. À égalité d'écart, mêmes points.
      * items : { emoji, q, label, answer, unit?, hint? (repère affiché), lo?, hi? (marge acceptée comme juste), note? }
      */
-    async function estimateRounds({ title, items }) {
+    async function estimateRounds({ title, kind, items }) {
       const score = new Map();
       for (let r = 0; r < items.length; r++) {
         const it = items[r], { unit = '', lo = it.answer, hi = it.answer } = it;
         const off = (v) => (v >= lo && v <= hi ? 0 : Math.abs(v - it.answer));
-        const got = await askNumber({ label: it.label, ms: 20000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `${title} · ${r + 1} sur ${items.length}`), h('div', { style: { fontSize: '90px' } }, it.emoji), qText(it.q, 38), it.hint ? h('div.fete-hint', h('b', '💡 Repère'), h('span', it.hint)) : '', bar, info, loc) });
+        const got = await askNumber({ label: it.label, ms: 20000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `${title} · ${r + 1} sur ${items.length}`), showcase(it.emoji, kind), qText(it.q, 38), it.hint ? h('div.fete-hint', h('b', '💡 Repère'), h('span', it.hint)) : '', bar, info, loc) });
         if (!ctx.alive) return [];
         const ranked = [...got].sort((a, b) => off(a[1]) - off(b[1]));
         ranked.forEach(([p, v]) => { const ahead = ranked.filter(([, w]) => off(w) < off(v)).length; score.set(p, (score.get(p) || 0) + Math.max(0, 3 - ahead) + (off(v) === 0 ? 2 : 0)); });
@@ -1395,23 +1394,23 @@ export default {
         const ref = side ? pickN(side, 1)[0] : others.filter((o) => gap(o) >= Math.log(1.4)).sort((a, b) => gap(a) - gap(b))[0];
         return { emoji, q: `${name} : combien de francs ?`, label: '💰 Prix en CHF ?', answer, unit: ' CHF', lo, hi, hint: `${ref[1]} : environ ${Math.round(ref[2])} CHF`, note: `De ${lo} à ${hi} CHF, c’est gagné 🎯` };
       });
-      return estimateRounds({ title: '💰 Le juste prix', items });
+      return estimateRounds({ title: '💰 Le juste prix', kind: 'price', items });
     }
     // 📏 À vue de nez : des mesures vérifiables, avec un repère (à 2 % près, c'est dans le mille)
     async function measureGame() {
       const items = pickNew('fete:mesures', MESURES, 3).map(([emoji, q, answer, u, hint]) => ({ emoji, q, hint, answer, label: `📏 ${UNITES[u][0]}`, unit: UNITES[u][1], lo: Math.ceil(answer * 0.98), hi: Math.floor(answer * 1.02) }));
-      return estimateRounds({ title: '📏 À vue de nez', items });
+      return estimateRounds({ title: '📏 À vue de nez', kind: 'measure', items });
     }
     // 📅 En quelle année ?
     async function yearGame() {
       const items = pickNew('fete:annee', EVENTS.filter((e) => e.y >= 1000), 3).map((e) => ({ emoji: e.e, q: e.t, label: '📅 En quelle année ?', answer: e.y }));
-      return estimateRounds({ title: '📅 En quelle année ?', items });
+      return estimateRounds({ title: '📅 En quelle année ?', kind: 'year', items });
     }
     // 🤫 Le nombre unique : le plus petit nombre choisi par une seule personne gagne
     async function uniqueGame() {
       const score = new Map(), ROUNDS = 4;
       for (let r = 0; r < ROUNDS; r++) {
-        const got = await askNumber({ label: '🤫 Un nombre de 1 à 10', ms: 15000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🤫 Manche ${r + 1} sur ${ROUNDS}`), banner('Choisissez un nombre de 1 à 10'), h('p.muted', { style: { textAlign: 'center', maxWidth: '560px' } }, 'Le plus PETIT nombre que personne d’autre n’a choisi gagne 3 points. Trop petit, tout le monde y pense…'), bar, info, loc) });
+        const got = await askNumber({ label: '🤫 Un nombre de 1 à 10', ms: 15000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🤫 Manche ${r + 1} sur ${ROUNDS}`), banner('Choisissez un nombre de 1 à 10'), h('p.muted', { style: { textAlign: 'center', maxWidth: '560px' } }, 'Le plus PETIT nombre que personne d’autre n’a choisi gagne 3 points. Trop petit, tout le monde y pense…'), lotto(), bar, info, loc) });
         if (!ctx.alive) return [];
         const v = new Map([...got].map(([p, n]) => [p, Math.min(10, Math.max(1, n))]));
         const counts = new Map(); v.forEach((n) => counts.set(n, (counts.get(n) || 0) + 1));
@@ -1420,7 +1419,7 @@ export default {
         if (winner) score.set(winner, (score.get(winner) || 0) + 3);
         pause('Regarde l’écran'); winner ? sfx.win() : sfx.bad();
         scene.replaceChildren(banner(winner ? mix('{0} {1} gagne avec le {2} !', ...faceOf(winner, 72), String(uniq[0])) : 'Aucun nombre unique 😅'),
-          h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center', maxWidth: '760px' } }, Array.from({ length: 10 }, (_, i) => i + 1).map((n) => h('div', { style: { minWidth: '62px', padding: '8px', borderRadius: '14px', textAlign: 'center', background: n === uniq[0] ? VERT : (counts.get(n) || 0) > 1 ? 'rgba(255,61,90,.35)' : 'rgba(255,255,255,.06)' } }, h('b', { style: { fontSize: '24px' } }, n), h('div', { style: { minHeight: '30px' } }, faces([...v].filter(([, m]) => m === n).map(([p]) => p), 30))))));
+          lotto({ win: uniq[0], twice: (n) => counts.get(n) > 1, at: (n) => faces([...v].filter(([, m]) => m === n).map(([p]) => p), 34) }));
         await ctx.wait(calm(3600)); if (!ctx.alive) return [];
       }
       return finScore(score);

@@ -12,7 +12,7 @@ const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const move = (el, frames, opt) => (still() ? null : el.animate(frames, opt));
 /** Taille des photos selon le nombre de joueurs et la largeur de l'écran. */
 const sizeFor = (n, [few, some, many]) => Math.round((n > 8 ? many : n > 5 ? some : few) * (innerWidth <= 700 ? 0.62 : 1));
-const deco = (cls, ...kids) => h('div.fete-field.deco', { class: cls }, ...kids);
+const deco = (cls, ...kids) => { const { class: more = '' } = kids[0]?.constructor === Object ? kids.shift() : {}; return h('div.fete-field.deco', { class: `${cls} ${more}` }, ...kids); };
 const mark = (s) => h('i.badge', s);
 
 // ——— Dessins ———
@@ -214,3 +214,55 @@ export function cardTable(names, players) {
     },
   };
 }
+
+// ——— Épreuves d'action et de réflexion ———
+const FLASK = '<svg viewBox="0 0 80 200" aria-hidden="true"><path d="M30 26h20v36c0 16 22 26 22 52v68c0 8-5 12-12 12H20c-7 0-12-4-12-12v-68c0-26 22-36 22-52z" fill="rgba(140,230,170,.28)" stroke="#0c5a34" stroke-width="6"/><path d="M27 24h26v20H27z" fill="#ffc928"/><path d="M12 128h56v40H12z" fill="#fff7e3"/><path d="m40 134 4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z" fill="#e8112d"/><path d="M18 118c0-10 6-16 10-22" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".6"/></svg>';
+const FOAM = '<svg viewBox="0 0 100 80" aria-hidden="true"><path d="M44 80C40 56 20 48 10 24c18 6 26 18 34 30C40 34 40 16 50 0c10 16 10 34 6 54 8-12 16-24 34-30-10 24-30 32-34 56z" fill="#fffbe0"/><g fill="#ffe27a"><circle cx="14" cy="10" r="5"/><circle cx="86" cy="10" r="6"/><circle cx="32" cy="16" r="4"/><circle cx="70" cy="18" r="4"/></g></svg>';
+const SPOON = '<svg viewBox="0 0 120 190" aria-hidden="true"><path d="M51 100h18l5 78c0 14-28 14-28 0z" fill="#b9793f" stroke="#5d3514" stroke-width="3"/><ellipse cx="60" cy="60" rx="55" ry="56" fill="#d99a5b" stroke="#5d3514" stroke-width="4"/><ellipse cx="60" cy="63" rx="43" ry="44" fill="#a8682c"/></svg>';
+const EGG = '<svg viewBox="0 0 60 76" aria-hidden="true"><path d="M30 3c15 0 27 24 27 42S45 73 30 73 3 63 3 45 15 3 30 3z" fill="#fff3e0" stroke="#c99a6b" stroke-width="3"/><ellipse cx="20" cy="28" rx="6" ry="10" transform="rotate(20 20 28)" fill="#fff"/><g fill="#14172e"><circle cx="22" cy="46" r="3.5"/><circle cx="38" cy="46" r="3.5"/></g><path d="M25 56q5 5 10 0" fill="none" stroke="#14172e" stroke-width="3" stroke-linecap="round"/></svg>';
+const CRACKED = '<svg viewBox="0 0 90 76" aria-hidden="true"><path d="M8 46c-8-14 8-22 16-28s22-14 32-4 24 6 26 20-8 14-10 24-18 16-30 12S14 62 8 46z" fill="#fff"/><circle cx="46" cy="40" r="16" fill="#ffc53d"/><circle cx="41" cy="35" r="5" fill="#fff3a8"/></svg>';
+const ARMS = '<svg viewBox="0 0 200 170" aria-hidden="true"><circle cx="164" cy="28" r="18" fill="#c9cfe6" stroke="#59607c" stroke-width="4"/><path d="M164 28 158 96l-34 28" fill="none" stroke="#eef1ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="m130 112 10 12-18 12-9-11z" fill="#e8112d"/></svg>';
+const HORN = '<svg viewBox="0 0 200 170" aria-hidden="true"><path d="M30 128h140v34H30z" fill="#a8682c" stroke="#5d3514" stroke-width="4"/><path d="M44 116h112v12H44z" fill="#14172e"/><path d="M96 118c-26-4-34-28-16-44" fill="none" stroke="#e08a00" stroke-width="12" stroke-linecap="round"/><path d="M84 84C62 62 50 38 62 6c42 2 74 14 92 38-14 28-40 42-70 40z" fill="#ffc53d" stroke="#8a5a00" stroke-width="4" stroke-linejoin="round"/><ellipse cx="110" cy="26" rx="52" ry="18" transform="rotate(22 110 26)" fill="#8a4a00" stroke="#ffe27a" stroke-width="4"/></svg>';
+
+/** 🕳️ Le sol s'effondre : les quatre cases sont des dalles au-dessus de la lave. */
+export const lava = (grid) => deco('lava', grid);
+
+/** 🍾 Secoue la bouteille : la mousse monte dans la bouteille, puis le bouchon saute. */
+export function bottleScene(players) {
+  const all = new Map(players.map((p) => { const fill = h('i.foam'), b = h('div.flask', h('div.glass', fill), h('span', { html: FLASK }), h('i.cork')); return [p, { fill, b, el: h('div.shaker', b, avatar(p, sizeFor(players.length, [58, 48, 36])), h('b.who-name', { translate: 'no' }, p.name)) }]; }));
+  return {
+    el: deco('party', { class: players.length > 8 ? 'many' : '' }, [...all.values()].map((c) => c.el)),
+    set(p, v) { const c = all.get(p); c.fill.style.height = `${v * 0.85}%`; c.b.animate([{ transform: 'rotate(-14deg)' }, { transform: 'rotate(14deg)' }, { transform: 'none' }], { duration: 160 }); },
+    pop(p) { const c = all.get(p); c.el.classList.add('popped'); c.b.append(h('span.gush', { html: FOAM })); },
+  };
+}
+
+/** 🥚 L'œuf sur la cuillère : un œuf par joueur, qui roule comme sur son téléphone. */
+export function eggScene(players) {
+  const all = new Map(players.map((p) => { const egg = h('span.shell', { html: EGG }); return [p, { egg, el: h('div.server', h('div.ladle', h('span', { html: SPOON }), egg), avatar(p, sizeFor(players.length, [56, 46, 34])), h('b.who-name', { translate: 'no' }, p.name)) }]; }));
+  return {
+    el: deco('kitchen', { class: players.length > 8 ? 'many' : '' }, [...all.values()].map((c) => c.el)),
+    roll(p, x, y) { all.get(p).egg.style.transform = `translate(${x * 34}%, ${y * 34}%)`; },
+    smash(p) { const c = all.get(p); c.egg.innerHTML = CRACKED; c.egg.style.transform = ''; c.el.classList.add('off'); },
+  };
+}
+
+/** 🔢 Combien ? : un fond qui va avec les objets à compter, assez uni pour bien les voir. */
+const PLACES = { '🍓': 'picnic', '🍩': 'picnic', '⭐': 'night', '🐟': 'sea', '🎈': 'sky', '🐞': 'leaf', '⚽': 'pitch', '🌵': 'sand' };
+export const guessField = (emoji) => deco('count-bg', { class: PLACES[emoji] || 'night' });
+
+/** 👀 Qu'est-ce qui a disparu ? : une étagère, et un rideau qui tombe devant pendant qu'un objet s'en va. */
+export function shelf(list, closed = false) {
+  const per = list.length > 6 ? Math.ceil(list.length / 2) : list.length > 3 ? 4 : 3, rowsOf = [];
+  for (let i = 0; i < list.length; i += per) rowsOf.push(list.slice(i, i + per));
+  return deco('shelf', { class: closed ? 'closed' : '' }, rowsOf.map((r) => h('div.board-row', r.map((e) => h('span', e)))), closed ? [h('i.drape.l'), h('i.drape.r')] : '');
+}
+
+/** 🤫 Le nombre unique : dix boules de loto. at(n) : contenu affiché sous la boule n, win : boule gagnante, twice(n) : choisie plusieurs fois. */
+export const lotto = ({ at = () => '', win = null, twice = () => false } = {}) => deco('lotto', { class: win || at(1) ? 'open' : '' }, Array.from({ length: 10 }, (_, i) => i + 1).map((n) => h('div.pick-n', { class: n === win ? 'win' : twice(n) ? 'twice' : '' }, h('b.boule', { style: { '--c': ['#e8112d', '#2f86ff', '#008a3e', '#ff8a00', '#a04dff'][n % 5] } }, h('span', n)), h('div.by', at(n)))));
+
+/** 💰 📏 📅 Estimations : l'objet en vitrine, sous un projecteur. */
+export const showcase = (emoji, kind) => deco('showcase', { class: kind }, h('i.ray'), h('span.thing', emoji), h('i.stand'));
+
+/** 🎵 👂 Écoute : une platine pour les airs, un gramophone pour les bruits. */
+export const player = (emoji, air) => deco('listen', { class: air ? 'air' : 'noise' }, [0, 1, 2].map((i) => h('i.wave', { style: { animationDelay: `${-i * 0.7}s` } })), air ? h('div.deck', h('div.vinyl', h('span', emoji)), h('span.arm', { html: ARMS })) : h('div.gramo', { html: HORN }));

@@ -293,19 +293,8 @@
 .fete-field .cow .hat { font-size: 58px; line-height: 1; margin-bottom: -20px; z-index: 1; }
 .fete-field .cow small { display: flex; min-height: 28px; }
 .fete-field .cow.dead { transform: rotate(80deg) translateX(30px); opacity: 0.55; }
-.fete-bottles, .fete-spoons { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px clamp(10px, 2vw, 26px); width: min(96vw, 1150px); }
-.fete-bottles .bottle { display: grid; justify-items: center; gap: 6px; width: 92px; }
-.fete-bottles .b { font-size: 54px; line-height: 1.1; }
-.fete-bottles .pop .b { font-size: 66px; filter: drop-shadow(0 0 18px #ffe600); }
-.fete-bottles b, .fete-spoons b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fete-bottles .bar, .fete-shakebox .bar { position: relative; width: 34px; height: min(24vh, 170px); border-radius: 12px; overflow: hidden; background: rgba(255, 255, 255, 0.1); }
-.fete-bottles .bar i, .fete-shakebox .bar i { position: absolute; inset: auto 0 0; height: 0; background: linear-gradient(#fff, #ffe600); transition: height 0.12s; }
-.fete-bottles:has(> :nth-child(9)) .bar { height: 60px; }
-.fete-spoons .spoon { display: grid; justify-items: center; gap: 6px; width: 122px; }
-.fete-spoons .spoon.off { opacity: 0.45; }
-.fete-spoons .bowl { display: grid; place-items: center; width: 104px; height: 104px; border-radius: 50%; background: radial-gradient(#f2f4fb, #8b93ad); overflow: hidden; }
-.fete-spoons .egg { font-size: 44px; transition: transform 0.18s linear; }
-.fete-spoons:has(> :nth-child(9)) .bowl { width: 74px; height: 74px; }
+.fete-shakebox .bar { position: relative; width: 34px; height: min(24vh, 170px); border-radius: 12px; overflow: hidden; background: rgba(255, 255, 255, 0.1); }
+.fete-shakebox .bar i { position: absolute; inset: auto 0 0; height: 0; background: linear-gradient(#fff, #ffe600); transition: height 0.12s; }
 .fete-duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 26px; align-items: center; width: min(94vw, 1000px); }
 .fete-holes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: min(94vw, 58vh, 480px); }
 .fete-holes.small { width: min(40vw, 46vh); gap: 8px; }
