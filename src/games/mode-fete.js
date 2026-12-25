@@ -1276,7 +1276,8 @@ export default {
         scene.replaceChildren(h('p.faint', `👀 Manche ${r + 1} sur ${ROUNDS} · ${n} objets`), banner('Mémorisez !'), show(set), timerBar(calm(4500)));
         await ctx.wait(calm(4500)); if (!ctx.alive) return [];
         scene.replaceChildren(banner('🙈'), h('div', { style: { fontSize: '90px' } }, '🌫️')); await ctx.wait(900);
-        const opts = shuffle([gone, ...pickN(set.filter((s) => s !== gone), 3)]);
+        // Les leurres n'étaient pas dans la série : regarder l'écran ne permet pas de trouver par élimination.
+        const opts = shuffle([gone, ...pickN(ZOOM.filter((z) => !set.includes(z)), 3)]);
         const good = opts.indexOf(gone), choices = opts.map(([e, t], i) => ({ t, s: e, c: TILES[i].c, f: TILES[i].f }));
         const got = await ask({ label: '👀 Lequel a disparu ?', choices, good, ms: 10000, draw: (info, bar, loc) => scene.replaceChildren(banner('Lequel a disparu ?'), show(shuffle(set.filter((s) => s !== gone))), tilesGrid(choices), bar, info, loc) });
         if (!ctx.alive) return [];
