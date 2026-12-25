@@ -91,3 +91,23 @@ export function freshDeck(ctx, R, key, pool) {
     },
   };
 }
+
+/**
+ * Rotation des épreuves d'une soirée à l'autre : on retient l'ordre dans lequel elles sont passées (la plus récente à la fin).
+ * `rotated` mélange d'abord la moitié passée il y a le plus longtemps (ou jamais), puis le reste : les dernières jouées ne sortent
+ * qu'en dernier recours. `need` : nombre d'épreuves demandées, pour garder du choix dans une petite sélection.
+ */
+export function rotated(R, key, ids, need = 1) {
+  const last = new Map((store.get(KEY(key)) || []).map((id, i) => [id, i]));
+  const order = R.shuffle([...new Set(ids)]).sort((a, b) => (last.get(a) ?? -1) - (last.get(b) ?? -1));
+  const cut = Math.max(need + 2, Math.ceil(order.length / 2));
+  const early = new Set(order.slice(0, cut));
+  // les doublons de `ids` (épreuves favorisées) gardent leurs chances
+  return [...R.shuffle(ids.filter((id) => early.has(id))), ...R.shuffle(ids.filter((id) => !early.has(id)))];
+}
+/** Note une épreuve jouée, ou seulement proposée au vote : dans ce cas elle recule à mi-chemin et reviendra plus tôt. */
+export function rotate(key, id, played = true) {
+  const list = (store.get(KEY(key)) || []).filter((x) => x !== id);
+  list.splice(played ? list.length : list.length >> 1, 0, id);
+  store.set(KEY(key), list);
+}
