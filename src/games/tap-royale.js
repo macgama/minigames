@@ -3,8 +3,9 @@ import { h, sleep } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { makeRng, todayKey } from '../core/rng.js';
 import { joinOnline, offlineNotice } from '../core/online.js';
+import { INKS } from '../data/encres.js';
 
-const COLORS = [['ROUGE', '#ff3d5a'], ['BLEU', '#3a8bff'], ['VERT', '#2ecc71'], ['JAUNE', '#ffd23f']];
+const COLORS = INKS.slice(0, 4);
 const ODD = [['😀', '😃'], ['🐶', '🐱'], ['🍎', '🍅'], ['⭐', '🌟'], ['🔵', '🟣'], ['🌲', '🌳'], ['😺', '😸'], ['🚗', '🚙'], ['🌕', '🌝'], ['🐟', '🐠'], ['💙', '💜'], ['🍩', '🍪']];
 const COUNT_EMO = ['🐞', '⭐', '🍒', '🐸', '💎', '🎈'];
 const ARROWS = [['⬆️', 'haut', '⬇️'], ['➡️', 'droite', '⬅️'], ['⬇️', 'bas', '⬆️'], ['⬅️', 'gauche', '➡️']];

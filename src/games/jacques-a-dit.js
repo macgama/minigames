@@ -3,8 +3,9 @@ import { sfx, vibrate, tone } from '../core/sfx.js';
 import { makeRng } from '../core/rng.js';
 import { daySeed } from './kit.js';
 import { keyHint, keysName } from '../core/keys.js';
+import { ROUGE, BLEU, VERT, JAUNE } from '../data/encres.js';
 
-const COLORS = [{ id: 'bleu', c: '#3a8bff', e: '🔵' }, { id: 'rouge', c: '#ff3d5a', e: '🔴' }, { id: 'vert', c: '#3ddc97', e: '🟢' }, { id: 'jaune', c: '#ffd23f', e: '🟡' }];
+const COLORS = [{ id: 'bleu', c: BLEU, e: '🔵' }, { id: 'rouge', c: ROUGE, e: '🔴' }, { id: 'vert', c: VERT, e: '🟢' }, { id: 'jaune', c: JAUNE, e: '🟡' }];
 const KEYS = [['KeyQ', 'KeyW', 'KeyE', 'KeyR'], ['KeyU', 'KeyI', 'KeyO', 'KeyP']];
 const MAX = 60;
 

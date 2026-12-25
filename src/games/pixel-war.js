@@ -2,9 +2,10 @@ import { h } from '../core/dom.js';
 import { createCanvas, loop } from '../core/canvas.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { joinOnline, offlineNotice } from '../core/online.js';
+import { VERT, JAUNE } from '../data/encres.js';
 
 const S = 20, DURATION = 90, MAXE = 10, REGEN = 5; // énergie : 5 cases / s
-const TEAMS = [{ name: 'Bleus', c: '#4cc9f0' }, { name: 'Rouges', c: '#ff3d5a' }, { name: 'Verts', c: '#3ddc97' }, { name: 'Jaunes', c: '#ffc857' }];
+const TEAMS = [{ name: 'Bleus', c: '#4cc9f0' }, { name: 'Rouges', c: '#ff3d5a' }, { name: 'Verts', c: VERT }, { name: 'Jaunes', c: JAUNE }];
 
 function largest(grid, team) {
   const seen = new Uint8Array(S * S); let best = 0;
