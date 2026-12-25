@@ -7,7 +7,7 @@ import { execSync } from 'node:child_process';
 const require = createRequire(import.meta.url);
 const pw = (() => { try { return require('playwright'); } catch { return require(execSync('npm root -g').toString().trim() + '/playwright'); } })();
 const BASE = process.env.BASE || 'http://localhost:5173/';
-const ALL = ['race', 'reflex', 'count', 'quiz', 'fake', 'stroop', 'calc', 'poll', 'guess', 'memo', 'bomb', 'chrono', 'balloon', 'gauge', 'simon', 'rhythm', 'blind', 'nerves', 'higher', 'capital', 'film', 'compare', 'odd', 'zoom', 'airs', 'bruit', 'missing', 'price', 'year', 'unique', 'who', 'mine', 'solo:couleur-piege', 'solo:dix-secondes'];
+const ALL = ['race', 'reflex', 'count', 'quiz', 'fake', 'stroop', 'calc', 'poll', 'guess', 'memo', 'bomb', 'chrono', 'balloon', 'gauge', 'simon', 'rhythm', 'blind', 'nerves', 'higher', 'capital', 'film', 'compare', 'odd', 'zoom', 'airs', 'bruit', 'missing', 'price', 'measure', 'year', 'unique', 'who', 'mine', 'solo:couleur-piege', 'solo:dix-secondes'];
 const wanted = process.argv[2] && process.argv[2] !== 'all' ? [...new Set(process.argv[2].split(','))] : ALL;
 const TURNS = Number(process.argv[3] || 1), SPEED = 4;
 
@@ -55,7 +55,8 @@ function referee({ ids, opt }) {
     }
     /** Estimations : à égale distance, mêmes points. */
     function estimate(answer) {
-      const d = (b) => Math.abs(E.nums.get(b) - answer), all = [...E.nums.keys()];
+      const m = /De (\d+) à (\d+) CHF/.exec(text()), [lo, hi] = E.id === 'measure' ? [Math.ceil(answer * 0.98), Math.floor(answer * 1.02)] : m ? [+m[1], +m[2]] : [answer, answer]; // marge acceptée
+      const d = (b) => { const v = E.nums.get(b); return v >= lo && v <= hi ? 0 : Math.abs(v - answer); }, all = [...E.nums.keys()];
       all.forEach((b) => add(b, Math.max(0, 3 - all.filter((c) => d(c) < d(b)).length) + (d(b) ? 0 : 2)));
     }
     function numbers() {
@@ -86,7 +87,7 @@ function referee({ ids, opt }) {
         if (E.id === 'memo') [0, 1].forEach((i) => later(() => send({ type: 'pick', id: bots[2].id, k: 3, q: m.q, i }), 40 + i * 20));
       }
       if (m.phase === 'number') {
-        E.nums = new Map(); E.waitNum = true; const base = { unique: [1, 2, 2, 3], guess: [20, 26, 26, 32], price: [20, 90, 90, 900], year: [1700, 1900, 1900, 1950] }[E.id].sort(() => Math.random() - 0.5);
+        E.nums = new Map(); E.waitNum = true; const base = { unique: [1, 2, 2, 3], guess: [20, 26, 26, 32], price: [20, 90, 90, 900], measure: [20, 90, 90, 900], year: [1700, 1900, 1900, 1950] }[E.id].sort(() => Math.random() - 0.5);
         bots.forEach((b) => later(() => { send({ type: 'num', id: b.id, v: base[b.i], q: m.q }); E.nums.set(b, base[b.i]); }, 200 + b.i * 150));
       }
       if (m.phase === 'solo') {
