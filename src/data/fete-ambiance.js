@@ -3,9 +3,9 @@
 /** Familles d'épreuves du salon, pour les choisir d'un coup. Chaque épreuve du grand écran est dans une seule famille. */
 export const FAMILIES = [
   ['🧠 Quiz et culture', ['quiz', 'fake', 'calc', 'capital', 'film', 'compare', 'price', 'measure', 'year']],
-  ['🏃 Action', ['soleil', 'saute', 'corde', 'tour', 'chaises', 'bouteille', 'oeuf', 'taupe', 'duel']],
+  ['🏃 Action', ['soleil', 'saute', 'corde', 'tour', 'chaises', 'bouteille', 'oeuf', 'taupe', 'duel', 'tarte', 'fleches', 'peche']],
   ['⚡ Vitesse et réflexes', ['race', 'reflex', 'stroop', 'count', 'gauge', 'simon', 'rhythm', 'chrono', 'blind']],
-  ['👀 Œil, oreille et mémoire', ['memo', 'missing', 'zoom', 'odd', 'guess', 'airs', 'bruit', 'gobelet']],
+  ['👀 Œil, oreille et mémoire', ['memo', 'missing', 'zoom', 'odd', 'guess', 'airs', 'bruit', 'gobelet', 'foule', 'deforme']],
   ['😈 Bluff et chance', ['poll', 'who', 'unique', 'mine', 'higher', 'bomb', 'nerves', 'balloon', 'sol', 'chifoumi']],
 ];
 

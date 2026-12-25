@@ -326,3 +326,56 @@
 .fete-motion:not(:empty) { display: grid; justify-items: center; gap: 6px; }
 @media (max-width: 620px) { .fete-duo { grid-template-columns: 1fr; justify-items: center; } }
 .fete-motion .btn { border: 2px solid #ffd23f; background: rgba(255, 210, 63, 0.16); }
+.fete-tally { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; max-width: min(94vw, 1100px); font-size: 24px; }
+.fete-tally .one { display: inline-flex; align-items: center; gap: 8px; }
+.fete-field.tarte { height: min(56vh, 480px); background: radial-gradient(circle at 50% 30%, #ff8fb8, #a4275f 75%); }
+.fete-field .clown { position: absolute; top: 48%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; display: grid; place-items: center; container-type: inline-size; background: radial-gradient(#ffe600 0 42%, #fff 43% 70%, #e8112d 71%); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35); }
+.fete-field .clown > span { font-size: 72cqw; line-height: 1; }
+.fete-field .pie { position: absolute; font-size: 58px; line-height: 1; z-index: 3; }
+.fete-field .pie .fete-av { position: absolute; right: -8px; bottom: -8px; }
+.fete-field .splat { position: absolute; top: 48%; transform: translate(-50%, -50%); font-size: 64px; z-index: 4; animation: pop 0.2s; }
+.fete-throw { position: relative; display: grid; place-items: center; width: min(94vw, 480px); height: 58vh; border-radius: 28px; background: rgba(255, 255, 255, 0.08); touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; }
+.fete-throw .pie { position: absolute; bottom: 9%; font-size: 120px; line-height: 1; pointer-events: none; }
+.fete-throw .pie.gone { opacity: 0.12; }
+.fete-throw .up { position: absolute; top: 12%; font-size: 54px; opacity: 0.35; pointer-events: none; }
+.fete-arrow { width: min(46vh, 60vw, 300px); color: #ffe600; transform: rotate(var(--r, 0deg)) scale(0.6); opacity: 0; pointer-events: none; }
+.fete-arrow svg { display: block; width: 100%; }
+.fete-arrow.on { opacity: 1; transform: rotate(var(--r, 0deg)); transition: transform 0.1s; }
+.fete-arrow.red { color: #e8112d; }
+.fete-arrow.ok, .fete-arrow.ko { opacity: 0.3; }
+.fete-throw:has(> .ok) { box-shadow: inset 0 0 0 10px #ffe600; }
+.fete-throw:has(> .ko) { box-shadow: inset 0 0 0 10px #e8112d; }
+.fete-field.fleches { display: grid; place-items: center; }
+.fete-field.fleches .fete-arrow { width: min(42vh, 340px); }
+.fete-field.foule { height: min(68vh, 640px); display: grid; grid-template: 1fr 1fr / 1fr 1fr; gap: 8px; background: none; }
+.fete-field .zone { position: relative; display: grid; align-items: center; justify-items: center; padding: 1.6vh 6px 4px; border-radius: 20px; background: color-mix(in srgb, var(--c) 30%, #14172e); box-shadow: inset 0 0 0 5px var(--c); min-height: 0; }
+.fete-field .zone:nth-child(odd) { padding-left: 46px; }
+.fete-field .zone:nth-child(even) { padding-right: 46px; }
+.fete-field .zone .mark { position: absolute; width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; font-size: 24px; z-index: 3; }
+.fete-field .zone:nth-child(1) .mark { left: 0; top: 0; }
+.fete-field .zone:nth-child(2) .mark { right: 0; top: 0; }
+.fete-field .zone:nth-child(3) .mark { left: 0; bottom: 0; }
+.fete-field .zone:nth-child(4) .mark { right: 0; bottom: 0; }
+.fete-field .who { position: relative; display: grid; font-size: var(--fs); translate: var(--x) var(--y); transition: opacity 0.3s, transform 0.3s; }
+.fete-field .who .fete-av { --s: var(--fs) !important; }
+.fete-field .who i { position: absolute; left: 50%; top: -0.42em; transform: translateX(-50%); font-style: normal; font-size: 0.56em; line-height: 1; z-index: 2; }
+.fete-field.dance .who { animation: fete-dance 1.1s ease-in-out infinite alternate; animation-delay: var(--d); }
+@keyframes fete-dance { from { transform: translateX(-9%) rotate(-7deg); } to { transform: translateX(9%) rotate(7deg); } }
+.fete-field.show .who { opacity: 0.12; animation: none; }
+.fete-field.show .who.real { opacity: 1; transform: scale(1.25); z-index: 2; }
+.fete-mystere { width: min(40vh, 340px); border-radius: 32px; box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.7); }
+.fete:not(:has(> .fete-tiles)) > .fete-mystere { width: min(58vh, 560px); }
+.fete:has(> .fete-mystere) .fete-tile { min-height: clamp(44px, 7.5vh, 80px); }
+.fete-field.peche { height: min(46vh, 400px); background: linear-gradient(#8fd3ff, #d8f1ff 45%); }
+.fete-field.peche .water { position: absolute; inset: 56% 0 0; background: linear-gradient(#1f7fd6, #0b3f7a); z-index: 2; }
+.fete-field.peche .water::before { content: ''; position: absolute; left: -10%; right: -10%; top: -12px; height: 24px; background: radial-gradient(circle at 20px -4px, transparent 18px, #1f7fd6 19px) 0 0 / 40px 24px; }
+.fete-field.peche .sun { position: absolute; right: 5%; top: 5%; font-size: 70px; }
+.fete-field .cork { position: absolute; left: 50%; top: 16%; height: 56%; margin-left: -6%; width: 12%; transition: transform 0.13s; z-index: 1; }
+.fete-field .cork svg { display: block; height: min(25vh, 220px); margin: auto; animation: fete-bob 1.8s ease-in-out infinite alternate; }
+@keyframes fete-bob { from { transform: translateY(-3%); } to { transform: translateY(4%); } }
+.fete-field .plouf { position: absolute; left: 50%; top: 34%; transform: translateX(-50%); font-size: 90px; z-index: 3; animation: pop 0.2s; }
+.fete-field.peche.dive { box-shadow: inset 0 0 0 8px #ffe600; }
+.fete-tally .one:has(.fish) { display: grid; justify-items: center; gap: 0; }
+.fete-tally .fish { font-size: 34px; line-height: 1.2; }
+.fete-tally .one.off { opacity: 0.4; }
+.fete-tally .one.got .fish { font-size: 42px; animation: pop 0.25s; }

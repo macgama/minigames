@@ -25,9 +25,9 @@ export const START_HAND = 2, MAX_HAND = 3;
 /** Un joueur ne subit jamais plus de deux attaques par épreuve : la carte de trop revient à son propriétaire. */
 export const MAX_ATTACKS = 2;
 /** Épreuves à 4 réponses dont une seule est bonne : le joker y sert. */
-const JOKER_OK = ['quiz', 'calc', 'capital', 'film', 'zoom', 'missing', 'airs', 'bruit', 'odd', 'gobelet'];
+const JOKER_OK = ['quiz', 'calc', 'capital', 'film', 'zoom', 'missing', 'airs', 'bruit', 'odd', 'gobelet', 'deforme'];
 /** Épreuves au gros bouton : une farce sur l'écran n'y changerait rien. */
-const TAP_ONLY = ['race', 'reflex', 'count', 'bomb', 'chrono', 'balloon', 'gauge', 'simon', 'rhythm', 'blind', 'nerves', 'soleil', 'saute', 'corde', 'tour', 'chaises', 'bouteille', 'oeuf', 'duel'];
+const TAP_ONLY = ['race', 'reflex', 'count', 'bomb', 'chrono', 'balloon', 'gauge', 'simon', 'rhythm', 'blind', 'nerves', 'soleil', 'saute', 'corde', 'tour', 'chaises', 'bouteille', 'oeuf', 'duel', 'tarte', 'peche'];
 /** Ce bonus sert-il à quelque chose dans cette épreuve ? G : { id, solo? } */
 export const usable = (id, G) => (id === 'joker' ? JOKER_OK.includes(G.id) : bonusOf(id).prank ? !G.solo && !TAP_ONLY.includes(G.id) : true);
 

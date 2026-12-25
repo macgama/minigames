@@ -7,7 +7,7 @@ import { execSync } from 'node:child_process';
 const require = createRequire(import.meta.url);
 const pw = (() => { try { return require('playwright'); } catch { return require(execSync('npm root -g').toString().trim() + '/playwright'); } })();
 const BASE = process.env.BASE || 'http://localhost:5173/';
-const ALL = ['race', 'reflex', 'count', 'quiz', 'fake', 'stroop', 'calc', 'poll', 'guess', 'memo', 'bomb', 'chrono', 'balloon', 'gauge', 'simon', 'rhythm', 'blind', 'nerves', 'higher', 'capital', 'film', 'compare', 'odd', 'zoom', 'airs', 'bruit', 'missing', 'price', 'measure', 'year', 'unique', 'who', 'mine', 'soleil', 'saute', 'corde', 'tour', 'chaises', 'sol', 'bouteille', 'oeuf', 'taupe', 'chifoumi', 'gobelet', 'duel', 'solo:couleur-piege', 'solo:dix-secondes'];
+const ALL = ['race', 'reflex', 'count', 'quiz', 'fake', 'stroop', 'calc', 'poll', 'guess', 'memo', 'bomb', 'chrono', 'balloon', 'gauge', 'simon', 'rhythm', 'blind', 'nerves', 'higher', 'capital', 'film', 'compare', 'odd', 'zoom', 'airs', 'bruit', 'missing', 'price', 'measure', 'year', 'unique', 'who', 'mine', 'soleil', 'saute', 'corde', 'tour', 'chaises', 'sol', 'bouteille', 'oeuf', 'taupe', 'chifoumi', 'gobelet', 'duel', 'tarte', 'fleches', 'foule', 'deforme', 'peche', 'solo:couleur-piege', 'solo:dix-secondes'];
 const wanted = process.argv[2] && process.argv[2] !== 'all' ? [...new Set(process.argv[2].split(','))] : ALL;
 const TURNS = Number(process.argv[3] || 1), SPEED = 4;
 
@@ -43,16 +43,21 @@ function referee({ ids, opt }) {
       if (id === 'duel') return;
       if (id === 'memo') { const seq = [...text()].map((c) => '▲◆●■'.indexOf(c)).filter((k) => k >= 0); right(seq.join('')).forEach(([b], i) => add(b, seq.length + (i || slow ? 0 : 2))); return; }
       if (id === 'higher') { const good = text().includes('Plus haut !') ? 0 : 1; E.round++; E.alive.slice().forEach((b) => { if (E.picks.get(b)?.k !== good) { E.out.set(b, E.round); E.alive.splice(E.alive.indexOf(b), 1); } }); return; }
+      if (id === 'foule') { // chacun a son coin : là où son personnage couronné est affiché
+        const at = (b) => [...document.querySelectorAll('.fete-field .zone')].findIndex((z) => [...z.querySelectorAll('.who')].some((w) => w.textContent === '👑' + b.emoji));
+        [...E.picks].filter(([b, a]) => a.k === at(b)).sort((x, y) => x[1].t - y[1].t).forEach(([b], i) => add(b, i || slow ? 2 : 3)); return;
+      }
       let good = [...scene().querySelectorAll('.fete-tile')].findIndex((x) => x.classList.contains('good'));
       if (id === 'stroop') good = C.findIndex((c) => eco().includes(`C’était ${c.t} `));
       if (id === 'gobelet') good = +/gobelet (\d)/.exec(eco())[1] - 1;
+      if (id === 'deforme') good = C.findIndex((c) => eco() === `C’était ${c.t} !`);
       if (id === 'odd') good = C.findIndex((c) => text().includes(`${c.s} C’était`));
       if (['zoom', 'airs', 'bruit'].includes(id)) good = C.findIndex((c) => eco() === c.t);
       if (id === 'missing') good = C.findIndex((c) => eco() === `${c.t} avait disparu`);
       if (good < 0) { say('bonne réponse introuvable à l’écran : ' + text().slice(0, 80)); return; }
       const ok = right(good);
       if (id === 'stroop') { ok.forEach(([b], i) => add(b, i || slow ? 2 : 3)); E.picks.forEach((a, b) => { if (a.k !== good) add(b, -1); }); }
-      else if (id === 'odd' || id === 'gobelet') ok.forEach(([b], i) => add(b, i || slow ? 2 : 3));
+      else if (['odd', 'gobelet', 'deforme'].includes(id)) ok.forEach(([b], i) => add(b, i || slow ? 2 : 3));
       else ok.forEach(([b, a]) => add(b, slow ? 1000 : 500 + 500 * Math.max(0, 1 - a.t / (MS[id] * 1.35))));
     }
     /** Estimations : à égale distance, mêmes points. */
@@ -104,6 +109,10 @@ function referee({ ids, opt }) {
         bots.forEach((b) => {
           if (m.game === 'bouteille') { E.sc[b.i] = o[b.i] === 3 ? 60 : 1000 - o[b.i]; for (let v = 1; v <= (o[b.i] === 3 ? 6 : 10); v++) later(() => live(b, { v: v * 10 }), v * (300 + o[b.i] * 50)); }
           if (m.game === 'oeuf') { E.sc[b.i] = o[b.i] === 3 ? 1e6 : 100 + o[b.i]; if (o[b.i] < 3) later(() => { live(b, { out: 1 }); live(b, { x: 0, y: 0 }); }, 2000 + o[b.i] * 2500); }
+          if (m.game === 'fleches') { const v = [20, 14, 14, 0][o[b.i]]; E.sc[b.i] = v; later(() => live(b, { v: 5 }), 500); later(() => live(b, { v }), 3000); later(() => live(b, { v: 999 }), 3500); } // 999 : impossible, refusé
+          if (m.game === 'tarte') { // vise le clown là où il est, l'un des robots toujours à côté ; les points sont recomptés sur les messages « touché »
+            for (let k = 0; k < 20; k++) later(() => { const c = document.querySelector('.fete-field .clown'); if (c) live(b, { x: b.i === 3 ? (parseFloat(c.style.left) > 50 ? -1.2 : 1.2) : (parseFloat(c.style.left) - 50) / 38 + (Math.random() - 0.5) * 0.3 }); }, 300 + b.i * 60 + k * 1300);
+          }
           if (m.game === 'taupe') { const v = [12, 7, 7, -4][o[b.i]]; E.sc[b.i] = v; later(() => live(b, { v: 3 }), 500); later(() => live(b, { v }), 3000); }
         });
         later(() => send({ type: 'live', id: bots[0].id, r: 'ancien', v: 100, out: 1 }), 200);
@@ -135,6 +144,10 @@ function referee({ ids, opt }) {
       if (E.id === 'duel') {
         if (L.includes('Attends')) { E.shot = null; bots.filter((b) => !active.includes(b)).forEach((b) => later(() => tap(b), 200)); if (rnd(3) === 0) { later(() => tap(active[0]), 500); E.shot = active[1]; } }
         else { const o = mix([...active]); E.shot = o[0]; o.forEach((b, i) => later(() => tap(b), 200 + i * 250)); }
+      }
+      if (E.id === 'peche') { // un robot trop tôt à chaque manche, les autres au vrai plongeon
+        const e = E, o = mix([0, 1, 2, 3]), mine = m; later(() => tap(bots[o[3]]), 300);
+        const f = () => { if (e !== E || S !== mine) return; if (!document.querySelector('.fete-field.dive')) return requestAnimationFrame(f); o.slice(0, 3).forEach((i, n) => { later(() => tap(bots[i]), 30 + n * 300); add(bots[i], slow ? 2 : 3 - n); }); tap(bots[o[3]]); }; f();
       }
       if (E.id === 'gauge') bots.forEach((b) => later(() => tap(b), 100 + rnd(1500)));
       if (E.id === 'rhythm') { E.beat = mix([20, 120, 240, -1]); bots.forEach((b) => { const e = E.beat[b.i]; E.sc[b.i] = e < 0 ? 1 : 1000 - e; if (e < 0) every(b, 100, 112); }); } // un joueur tape sans arrêt
@@ -233,6 +246,7 @@ function referee({ ids, opt }) {
     }
     bc.onmessage = ({ data: m }) => {
       if (over) return;
+      if (m.type === 'note' && E?.id === 'tarte' && !E.done) { const b = bots.find((x) => x.id === m.to), n = /\+(\d)$/.exec(m.text); if (b && n) add(b, +n[1]); }
       if (m.type === 'welcome') { const b = bots.find((x) => x.id === m.id); if (b) b.emoji = m.emoji; }
       if (m.type === 'hand') { const b = bots.find((x) => x.id === m.to); if (b) b.hand = m; }
       if (m.type !== 'state' || m.to) return; // m.to : écran renvoyé à une seule manette qui se reconnecte

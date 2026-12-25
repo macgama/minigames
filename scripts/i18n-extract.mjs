@@ -17,7 +17,7 @@ const looksText = (s) => {
   if (/^[a-z-]+(:|\s*\()/.test(s) && /[;:]/.test(s) && !/\s[a-zà-ÿ]{3,}\s/.test(s)) return false;
   if (/^(div|span|button|p|b|i|h\d|canvas|section|svg|path|a|img)([.#][\w-]+)*$/.test(s)) return false;
   if (/^[\w.#-]+$/.test(s) && /[.#]/.test(s)) return false;
-  if (/^(brightness|color-mix|min|max|calc|repeat|clamp|translate\w*|scale|rotate|cubic-bezier|steps|blur|drop-shadow|minmax|url|env)\(/.test(s)) return false;
+  if (/^(brightness|grayscale|color-mix|min|max|calc|repeat|clamp|translate\w*|scale|rotate|cubic-bezier|steps|blur|drop-shadow|minmax|url|env)\(/.test(s)) return false;
   if (/^[a-z-]+ [\d.]+m?s\b/.test(s)) return false;
   if (/^[a-z]+[A-Z]\w*$/.test(s) || /^(Key|Digit|Arrow|Shift|Control|Alt|Numpad)\w*$/.test(s)) return false;
   if (/^[A-ZÀ-Ý]+$/.test(s)) return 'word';

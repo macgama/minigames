@@ -14,6 +14,9 @@ import { ROUGE, BLEU, VERT, JAUNE, SUR_JAUNE } from '../data/encres.js';
 import { tuneSound, playSound, stopSound } from '../core/synth.js';
 import { TEAMS, avatar, chip, chips, faces, mix, names, say } from './fete-ui.js';
 import { moles, TAUPE, TAUPE_MS } from './fete-taupes.js';
+import { arrows, arrowsMs, ARROW } from './fete-fleches.js';
+import { deforme, EFFETS } from './fete-deforme.js';
+import { PERSOS } from '../data/personnages.js';
 
 /** phone : se joue avec l'écran ou les capteurs du téléphone ; motion : demande l'accès au capteur de mouvement. */
 export const EPREUVES_ACTION = [
@@ -29,6 +32,11 @@ export const EPREUVES_ACTION = [
   { id: 'chifoumi', icon: '✌️', name: 'Pierre-feuille-ciseaux géant', how: 'Tous contre le grand écran ! Si tu perds, tu sors. Égalité, tu restes. Le dernier en jeu gagne.', min: 2 },
   { id: 'gobelet', icon: '🥤', name: 'Suis le gobelet', how: 'La balle est cachée sous un des 4 gobelets, mélangés à toute vitesse. Où est-elle ? 4 manches.' },
   { id: 'duel', icon: '🤠', name: 'Le duel', how: 'Deux joueurs face à face : le premier qui tape au signal gagne 2 points, trop tôt il perd. Les autres parient sur le vainqueur pour 1 point.', min: 2 },
+  { id: 'tarte', icon: '🥧', name: 'Lancer de tarte', how: 'Glisse le doigt pour lancer ta tarte vers le clown du grand écran, qui bouge ! En plein nez : 3 points, au bord : 1 point.', phone: true },
+  { id: 'fleches', icon: '🔀', name: 'Flèches folles', how: 'Glisse le doigt dans le sens de la flèche, mais dans le sens inverse si elle est rouge. De plus en plus vite !', phone: true },
+  { id: 'foule', icon: '👑', name: 'Où es-tu ?', how: 'Cherche-toi dans la foule : des clones te ressemblent, mais le vrai toi porte la couronne 👑. Touche vite son coin ! 3 manches.' },
+  { id: 'deforme', icon: '🌀', name: 'Qui se cache là ?', how: 'Un joueur apparaît tout déformé, puis de plus en plus net. Reconnais-le le premier ! Une seule réponse par manche.', min: 3 },
+  { id: 'peche', icon: '🎣', name: 'La pêche', how: 'Tape dès que le bouchon plonge complètement sous l’eau. S’il ne fait que trembler, c’est un piège : trop tôt, le poisson s’enfuit ! 5 manches.' },
 ];
 
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
@@ -38,6 +46,8 @@ const now = () => performance.now();
 const CASES = [{ t: 'Rouge', s: '▲', c: ROUGE }, { t: 'Bleu', s: '◆', c: BLEU }, { t: 'Jaune', s: '●', c: JAUNE, f: SUR_JAUNE }, { t: 'Vert', s: '■', c: VERT }];
 const MAINS = [{ t: 'Pierre', s: '✊', c: ROUGE }, { t: 'Feuille', s: '✋', c: BLEU }, { t: 'Ciseaux', s: '✌️', c: VERT }];
 const GOBELETS = CASES.map((c, i) => ({ ...c, t: `Gobelet ${i + 1}`, s: String(i + 1) }));
+const COINS = CASES.map((c, i) => ({ ...c, t: ['Haut gauche', 'Haut droite', 'Bas gauche', 'Bas droite'][i] }));
+const POISSONS = ['🐟', '🐠', '🐡', '🦑', '🦐', '🦀', '🐙', '🥾'];
 const CONSIGNES = ['✋ Change de main !', '👋 Fais coucou avec l’autre main !', '🎶 Fredonne une chanson !', '👃 Touche ton nez !', '🙈 Ferme les yeux 3 secondes !', '🤝 Serre la main de quelqu’un !', '😛 Tire la langue à ton voisin !'];
 const CONSIGNES_DEBOUT = ['🧍 Lève-toi !', '🔄 Fais un tour sur toi-même !', '🦩 Tiens-toi sur un pied !', '👣 Fais trois pas !'];
 
@@ -46,9 +56,10 @@ const POUPEE = (front) => `<svg viewBox="0 0 120 190" aria-hidden="true"><path d
   ? '<path d="M20 50a40 40 0 0 1 80 0c-14-4-22-10-28-18-10 10-30 16-52 18z" fill="#2a1a14"/><circle cx="45" cy="60" r="8" fill="#fff"/><circle cx="75" cy="60" r="8" fill="#fff"/><circle cx="45" cy="60" r="4.5" fill="#e8112d"/><circle cx="75" cy="60" r="4.5" fill="#e8112d"/><path d="M52 78h16" stroke="#8a2d1c" stroke-width="4" stroke-linecap="round"/>'
   : '<path d="M60 14v76M42 20c-4 24-4 46 0 66M78 20c4 24 4 46 0 66" stroke="#4a3026" stroke-width="3" fill="none"/>'}</svg>`;
 const GOBELET = '<svg viewBox="0 0 100 110" aria-hidden="true"><defs><linearGradient id="gob" x1="0" x2="1"><stop offset="0" stop-color="#b9b2ff"/><stop offset=".45" stop-color="#7c5cff"/><stop offset="1" stop-color="#3d2aa0"/></linearGradient></defs><path d="M24 6h52l18 98H6z" fill="url(#gob)"/><path d="M4 98h92v9H4z" fill="#d9d4ff"/><path d="M22 18h56" stroke="#d9d4ff" stroke-width="4" opacity=".6"/></svg>';
+const BOUCHON = '<svg viewBox="0 0 60 130" aria-hidden="true"><path d="M30 0v44" stroke="#14172e" stroke-width="6" stroke-linecap="round"/><circle cx="30" cy="80" r="28" fill="#fff"/><path d="M2 80a28 28 0 0 1 56 0z" fill="#e8112d"/><circle cx="30" cy="80" r="28" fill="none" stroke="#14172e" stroke-width="4"/><path d="M30 108v20" stroke="#14172e" stroke-width="6" stroke-linecap="round"/></svg>';
 
 export function epreuves(k) {
-  const { ctx, scene, players, padState, pause, banner, localPads, fin, finScore, calm, paced, slow, timerBar, tilesGrid, byChoice, found, nailed, ask, rows } = k;
+  const { ctx, scene, players, padState, pause, banner, localPads, fin, finScore, calm, paced, slow, timerBar, tilesGrid, byChoice, found, nailed, ask, rows, darker } = k;
   const here = () => { const l = [...players.values()].filter((p) => !p.gone); return l.length ? l : [...players.values()]; };
   const left = (list) => list.filter((p) => !p.gone);
   const info = (txt = '') => h('p.muted', { style: { minHeight: '1.5em', textAlign: 'center', margin: 0 } }, txt);
@@ -433,5 +444,136 @@ export function epreuves(k) {
     return finScore(score, (p, n) => (list.includes(p) ? `${n} 🐹` : 'sans téléphone'));
   }
 
-  return { soleil, saute, corde, tour, chaises, sol, bouteille, oeuf, taupe, chifoumi, gobelet, duel };
+  /** Points de chacun, en petit sous la scène. */
+  const tally = (list, val) => list.map((p) => h('span.one', avatar(p, list.length > 8 ? 30 : 42), h('b', val(p))));
+
+  // 🥧 Lancer de tarte : toutes les tartes partent du bas de l'écran, dans la direction du geste
+  async function tarte() {
+    const MS = calm(30000, 1.2), FLY = 600, score = new Map(), hits = new Map();
+    scene.replaceChildren(banner('🥧 À vos tartes !'), h('p.muted', 'Glisse le doigt vers le clown, un peu en avance sur lui.'));
+    const list = await phones({ game: 'tarte' }); if (!ctx.alive || !list) return list ? [] : fin(() => null, () => '');
+    const clown = h('div.clown', h('span', '🤡')), f = field({ class: 'tarte' }, clown), board = h('div.fete-tally');
+    const paint = () => board.replaceChildren(...tally(list, (p) => String(score.get(p) || 0)));
+    scene.replaceChildren(banner('🥧 Visez le clown !'), timerBar(MS), f, board); paint();
+    const t0 = now(), done = () => Math.min(1, (now() - t0) / MS), last = new Map();
+    let a = 0, x = 50, t1 = t0;
+    // de plus en plus rapide et petit, avec des demi-tours imprévus dans la seconde moitié
+    const width = () => (18 - 5 * done()) * (slow() ? 1.3 : 1);
+    const stop = loop((t) => { const d = done(), mad = Math.max(0, d - 0.45) * 1.8; a += (((t - t1) / 1000) * (0.95 + 0.75 * d)) / (slow() ? 1.6 : 1); t1 = t; x = 50 + (38 - 14 * mad) * Math.sin(a) + 14 * mad * Math.sin(a * 2.3); clown.style.left = `${x}%`; clown.style.width = `${width()}%`; });
+    k.live(async (p, m) => {
+      const s = Number(m.x), t = now(); if (!list.includes(p) || !Number.isFinite(s) || t - (last.get(p) || 0) < 500 || t - t0 > MS) return;
+      last.set(p, t);
+      const to = 50 + Math.max(-1.3, Math.min(1.3, s)) * 38, pie = h('div.pie', '🥧', avatar(p, 26)); f.append(pie);
+      pie.animate([{ left: '50%', bottom: '-12%', transform: 'translateX(-50%) scale(1.7)' }, { left: `${to}%`, bottom: '46%', transform: 'translateX(-50%) scale(.8) rotate(340deg)' }], { duration: FLY, easing: 'ease-out', fill: 'forwards' });
+      await ctx.wait(FLY); if (!ctx.alive) return; pie.remove();
+      const miss = Math.abs(to - x) / (width() / 2) / (p.help ? 1.4 : 1), pts = miss < 0.42 ? 3 : miss < 1 ? 1 : 0;
+      const splat = h('div.splat', { style: { left: pts ? `${50 + ((to - x) / width()) * 100}%` : `${to}%` } }, pts ? '💥' : '💨'); (pts ? clown : f).append(splat); ctx.timeout(() => splat.remove(), 700);
+      if (!pts) { k.note(p, '💨 À côté !'); return; }
+      score.set(p, (score.get(p) || 0) + pts); hits.set(p, (hits.get(p) || 0) + 1); paint(); sfx.pop(); k.note(p, pts > 1 ? '🎯 En plein nez ! +3' : '👍 Touché ! +1', 30);
+      if (pts > 1) clown.firstChild.animate([{ transform: 'rotate(-18deg) scale(1.15)' }, { transform: 'rotate(14deg)' }, { transform: 'none' }], { duration: 350 });
+    });
+    await ctx.wait(MS + FLY + 100); stop(); k.live(null); if (!ctx.alive) return [];
+    pause('Regarde l’écran'); sfx.go(); await ctx.wait(600); if (!ctx.alive) return [];
+    return finScore(score, (p, n) => (list.includes(p) ? `${n} 🎯 · ${hits.get(p) || 0} 🥧` : 'sans téléphone'));
+  }
+
+  // 🔀 Flèches folles : la même suite partout, chaque téléphone juge ses propres gestes
+  async function fleches() {
+    const seed = rnd(1, 2 ** 30), score = new Map(), seq = arrows(seed, slow()), MS = arrowsMs(seq);
+    scene.replaceChildren(banner('🔀 À vos téléphones !'), h('p.muted', 'Jaune : même sens. Rouge : sens inverse !'));
+    const list = await phones({ game: 'fleches', seed }); if (!ctx.alive || !list) return list ? [] : fin(() => null, () => '');
+    const arrow = h('div.fete-arrow', { html: ARROW }), num = h('p.faint', ' '), board = h('div.fete-tally'), paint = () => board.replaceChildren(...tally(list, (p) => String(score.get(p) || 0)));
+    scene.replaceChildren(num, field({ class: 'fleches' }, arrow), h('p.muted', 'Jaune : même sens. Rouge : sens inverse !'), board); paint();
+    const t0 = now(); let cur = -1;
+    const stop = loop((t) => { const e = t - t0, i = seq.findIndex((x) => e >= x.at && e < x.at + x.up); if (i === cur) return; cur = i; arrow.classList.toggle('on', i >= 0); if (i < 0) return; const m = seq[i]; arrow.classList.toggle('red', m.red); arrow.style.setProperty('--r', `${m.dir * 90}deg`); num.textContent = `🔀 Flèche ${i + 1} sur ${seq.length}`; sfx.tick(); });
+    k.live((p, m) => { const v = Math.round(Number(m.v)); if (!list.includes(p) || !(v >= 0 && v <= seq.length)) return; score.set(p, v); paint(); });
+    await ctx.wait(MS + 700); stop(); k.live(null); if (!ctx.alive) return [];
+    pause('Regarde l’écran'); sfx.go();
+    return finScore(score, (p, n) => (list.includes(p) ? `${n} / ${seq.length}` : 'sans téléphone'));
+  }
+
+  // 👑 Où es-tu ? : chacun a un clone dans chaque coin, un seul porte la couronne. Photo ou personnage, la recherche est la même.
+  async function foule() {
+    const start = here(), score = new Map(), ROUNDS = 3, HATS = ['🎩', '🧢', '🎓', '👒'], pick = (l) => l[rnd(0, l.length - 1)];
+    const extras = PERSOS.filter((e) => !start.some((p) => p.emoji === e)), tints = [ROUGE, BLEU, VERT, '#8b5cf6', '#ff8a00', '#6b7280'];
+    for (let r = 0; r < ROUNDS; r++) {
+      const cols = start.length > 10 ? 7 : 5 + r, size = `clamp(26px, min(${40 / cols}vw, 8.6vh), 74px)`, home = new Map(start.map((p) => [p, rnd(0, 3)])), real = [];
+      const who = (p, hat) => h('span.who', { style: { '--x': `${rnd(-10, 10)}%`, '--y': `${rnd(-6, 10)}%`, '--d': `${-rnd(0, 2000)}ms` } }, h('i', hat), avatar(p, 44));
+      const zones = COINS.map((c, z) => {
+        const people = start.map((p) => { const me = home.get(p) === z, el = who(p, me ? '👑' : pick(HATS)); if (me) real.push(el); return el; });
+        const extra = shuffle(extras); for (let i = 0; people.length < cols * 3; i++) people.push(who({ emoji: extra[i % extra.length], color: pick(tints) }, Math.random() < 0.3 ? '👑' : pick(HATS)));
+        return h('div.zone', { style: { '--c': c.c, gridTemplateColumns: `repeat(${cols}, 1fr)` } }, shuffle(people), h('b.mark', { style: { background: c.c, color: c.f || '#fff' } }, c.s));
+      });
+      const f = field({ class: 'foule', style: { '--fs': size } }, zones), head = h('p.faint', `👑 Manche ${r + 1} sur ${ROUNDS}`);
+      if (r === 2 && !slow()) f.classList.add('dance');
+      pause('👑 Cherche-toi sur le grand écran !'); scene.replaceChildren(head, banner('Où es-tu ?'), h('p.muted', 'Le vrai toi porte la couronne 👑')); await ctx.wait(calm(1600)); if (!ctx.alive) return [];
+      const got = await ask({ label: '👑 Dans quel coin es-tu ?', choices: COINS, ms: 14000, draw: (inf, bar, loc) => scene.replaceChildren(head, f, bar, inf, loc) });
+      if (!ctx.alive) return [];
+      const right = [...got].filter(([p, a]) => home.get(p) === a.k).sort((x, y) => x[1].t - y[1].t), pts = (i) => (i === 0 && !slow() ? 3 : 2);
+      right.forEach(([p, a], i) => { score.set(p, (score.get(p) || 0) + pts(i)); nailed(p, a.t); });
+      pause('Regarde l’écran'); right.length ? sfx.ok() : sfx.bad(); f.classList.add('show'); real.forEach((el) => el.classList.add('real'));
+      scene.replaceChildren(head, f, found(right, (p, a, i) => `+${pts(i)}`));
+      await ctx.wait(calm(3000)); if (!ctx.alive) return [];
+    }
+    return finScore(score);
+  }
+
+  // 🌀 Qui se cache là ?
+  async function mystere() {
+    const start = here(), score = new Map(), ROUNDS = 4, ms = 13000, choices = start.map((p) => ({ t: p.name, s: p.emoji, c: darker(p.color), p: p.id }));
+    const order = []; while (order.length < ROUNDS) order.push(...shuffle(start)); // chacun passe avant qu'un joueur repasse
+    const kinds = shuffle(EFFETS), tiles = () => tilesGrid(choices.map((c, i) => (start[i].photo ? { ...c, s: '' } : c)), null, start.map((p) => (p.photo ? [p] : [])));
+    for (let r = 0; r < ROUNDS; r++) {
+      const p = order[r], good = start.indexOf(p), head = h('p.faint', `🌀 Manche ${r + 1} sur ${ROUNDS}`), pic = await deforme(p, kinds[r % kinds.length]); if (!ctx.alive) return [];
+      let stop = () => {};
+      const got = await ask({ label: '🌀 Qui se cache là ?', choices, good, ms, draw: (inf, bar, loc) => { const t0 = now(), T = paced(ms) * 0.9; stop = loop((t) => pic.draw(Math.max(0, 1 - (t - t0) / T), t - t0)); scene.replaceChildren(head, pic.el, start.length > 8 ? '' : tiles(), bar, inf, loc); } }); // à plus de 8, les prénoms sont sur les téléphones
+      stop(); if (!ctx.alive) return [];
+      const right = [...got].filter(([, a]) => a.k === good).sort((x, y) => x[1].t - y[1].t), pts = (i) => (i === 0 && !slow() ? 3 : 2);
+      right.forEach(([q, a], i) => { score.set(q, (score.get(q) || 0) + pts(i)); nailed(q, a.t); });
+      pause('Regarde l’écran'); right.length ? sfx.ok() : sfx.bad();
+      scene.replaceChildren(head, h('div.anim-pop', avatar(p, 190)), banner(say('C’était {0} !', p.name)), found(right, (q, a, i) => `+${pts(i)}`));
+      await ctx.wait(calm(2600)); if (!ctx.alive) return [];
+    }
+    return finScore(score);
+  }
+
+  // 🎣 La pêche : un seul bouchon pour tous, le vrai plongeon est le même pour tout le monde
+  async function peche() {
+    const start = here(), score = new Map(), ROUNDS = 5, size = start.length > 8 ? 40 : 60;
+    for (let r = 0; r < ROUNDS; r++) {
+      const cork = h('div.cork', h('div', { html: BOUCHON })), f = field({ class: 'peche' }, h('span.sun', '🌤️'), cork, h('div.water')), bank = new Map(start.map((p) => [p, h('span.one', h('span.fish', '🎣'), avatar(p, size))]));
+      const head = h('p.faint', `🎣 Manche ${r + 1} sur ${ROUNDS}`), msg = h('div.big-msg', 'Attendez que ça morde…');
+      scene.replaceChildren(head, msg, f, h('div.fete-tally', [...bank.values()]), localPads());
+      padState({ phase: 'play', label: '🎣 Tire quand il plonge !' });
+      const early = new Set(), times = new Map(); let dive = 0;
+      k.tap((p) => {
+        if (!bank.has(p) || early.has(p) || times.has(p)) return;
+        if (!dive) { early.add(p); p.st.outs++; bank.get(p).classList.add('off'); bank.get(p).firstChild.textContent = '💨'; sfx.bad(); k.note(p, '💨 Trop tôt ! Il s’est enfui', 150); return; }
+        times.set(p, (now() - dive) * (p.help ? 0.6 : 1)); sfx.pop(); k.note(p, '🐟 Tu l’as !', 40);
+      });
+      const all = () => left(start).every((p) => early.has(p) || times.has(p)), rest = async (ms) => { await until(all, ms); return ctx.alive; };
+      if (!await rest(calm(rnd(1400, 2600)))) return [];
+      for (let i = rnd(r ? 1 : 0, Math.min(4, 1 + r)); i > 0 && !all(); i--) {
+        // fausse touche : il s'enfonce à moitié, une ou deux fois
+        for (let j = rnd(1, 2); j > 0; j--) { cork.style.transform = `translateY(${rnd(22, 38)}%)`; sfx.tick(); await ctx.wait(170); cork.style.transform = ''; await ctx.wait(190); if (!ctx.alive) return []; }
+        if (!await rest(calm(rnd(700, 2300)))) return [];
+      }
+      if (!all()) {
+        dive = now(); f.classList.add('dive'); cork.style.transform = 'translateY(190%)'; f.append(h('span.plouf', '💦')); sfx.go();
+        await until(all, calm(1600, 1.8)); if (!ctx.alive) return [];
+        await ctx.wait(150);
+      }
+      k.tap(null); if (!ctx.alive) return [];
+      const got = [...times].sort((a, b) => a[1] - b[1]), pts = (i) => (slow() ? 2 : Math.max(1, 3 - i)), fish = shuffle(POISSONS);
+      got.forEach(([p], i) => { score.set(p, (score.get(p) || 0) + pts(i)); bank.get(p).firstChild.textContent = i ? fish[i % fish.length] : '🐋'; bank.get(p).classList.add('got'); });
+      start.forEach((p) => { if (!times.has(p) && !early.has(p)) { bank.get(p).classList.add('off'); bank.get(p).firstChild.textContent = '💤'; } });
+      pause('Regarde l’écran'); got.length ? sfx.ok() : sfx.bad();
+      msg.textContent = got.length ? say('{0} sort le plus gros poisson !', got[0][0].name) : 'Personne n’a rien attrapé !';
+      scene.append(chips(got.slice(0, 8).map(([p], i) => chip(p, `+${pts(i)}`))));
+      await ctx.wait(calm(2300)); if (!ctx.alive) return [];
+    }
+    return finScore(score);
+  }
+
+  return { soleil, saute, corde, tour, chaises, sol, bouteille, oeuf, taupe, chifoumi, gobelet, duel, tarte, fleches, foule, deforme: mystere, peche };
 }
