@@ -286,7 +286,6 @@ export const FACTS_PLUS = [
   ['La France a sa plus longue frontière terrestre avec le Brésil.', true, 'Grâce à la Guyane : environ 730 km.'],
   ['La France est le pays qui a le plus de fuseaux horaires.', true, 'Douze, grâce à ses territoires d’outre-mer (treize avec l’Antarctique).'],
   ['La Chine n’a qu’un seul fuseau horaire officiel.', true, 'Tout le pays vit à l’heure de Pékin.'],
-  ['Le désert le plus grand du monde est le Sahara.', false, 'C’est l’Antarctique, un désert froid. Le Sahara est le plus grand désert chaud.'],
   ['L’Afrique est traversée par l’équateur.', true, 'Il passe par exemple au Gabon, au Congo et au Kenya.'],
   ['Le Brésil a une frontière avec tous les pays d’Amérique du Sud.', false, 'Il lui manque le Chili et l’Équateur.'],
   ['Rome abrite un pays entier.', true, 'Le Vatican est un État indépendant au milieu de la ville.'],

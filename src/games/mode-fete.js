@@ -56,8 +56,8 @@ import { CAPITALS, COMPARE, ODD_PAIRS, ZOOM, WHO } from './fete-data.js';
 import { FAMILIES, NOT_FAMILY, FRIENDS_BOOST, QUIZ_LIKE, WHO_FRIENDS, POLLS_FRIENDS } from '../data/fete-ambiance.js';
 import { bonusOf, START_HAND, MAX_HAND, usable, drawBonus, defend, applyBonus } from './fete-bonus.js';
 import { INKS, ROUGE, BLEU, VERT, JAUNE, SUR_JAUNE } from '../data/encres.js';
-import { AIRS, FAMILLES } from '../data/airs.js';
-import { BRUITS, pickDecoys } from '../data/bruits.js';
+import { AIRS, FAMILLES, INSTRUMENTS } from '../data/airs.js';
+import { BRUITS, pickDecoys, mixNoises } from '../data/bruits.js';
 import { MESURES, UNITES } from '../data/mesures.js';
 import { tuneSound, noiseSound, playSound, stopSound } from '../core/synth.js';
 import { savedParty, saveParty, stopParty } from '../core/party-save.js';
@@ -86,10 +86,13 @@ const LAST_MS = 3 * 60_000; // il reste moins que ça : l'épreuve suivante est 
 const TILES = [{ c: ROUGE, s: '▲' }, { c: BLEU, s: '◆' }, { c: JAUNE, f: SUR_JAUNE, s: '●' }, { c: VERT, s: '■' }];
 // Mémoire flash : chaque couleur a aussi sa forme
 const MEMO = TILES.map((x, k) => ({ ...x, k, t: x.s, f: x.f || '#fff' }));
-const COUNT_EMOJI = ['🍓', '⭐', '🐟', '🎈', '🍩', '🐞', '⚽', '🌵'];
+const COUNT_EMOJI = ['🍓', '⭐', '🐟', '🎈', '🍩', '🐞', '⚽', '🌵', '🍋', '🍪', '🐸', '🦋', '🌻', '🍄', '🎁', '🚀', '🐧', '🍒', '👑', '🐝', '🍕', '🦆', '🍇', '🧦', '🔑', '🎲', '🐢', '🥕', '🍀', '🚗', '🐙', '🧁', '🦀', '⛄', '🍉', '💎', '🐌', '🥨', '🎃', '🦊'];
 
 const shuffle = (arr) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const pickN = (arr, n) => shuffle(arr).slice(0, n);
+/** Les n premiers instruments de familles différentes. */
+const distinctFam = (list, n) => list.filter((x, i) => list.findIndex((y) => y[2] === x[2]) === i).slice(0, n);
+const COMPOSITEURS = [...new Set(AIRS.filter((a) => a[2] === 'classique' && !/^Chant/.test(a[1])).map((a) => a[1]))];
 // Tirage sans redite d'une soirée à l'autre (même mémoire que les jeux solo pour les clés partagées)
 const pickNew = (key, arr, n) => pickFresh(null, { shuffle }, key, arr, n);
 // Jeux solo joués en même temps sur chaque téléphone : on prend leur premier mode à un seul joueur.
@@ -826,7 +829,7 @@ export default {
     async function guessGame() {
       const score = new Map(), ROUNDS = 3;
       for (let r = 0; r < ROUNDS; r++) {
-        const n = rnd(12 + r * 10, 30 + r * 18), em = pickN(COUNT_EMOJI, 1)[0];
+        const n = rnd(12 + r * 10, 30 + r * 18), em = pickNew('fete:compter', COUNT_EMOJI, 1)[0];
         const decoys = r > 0 ? rnd(4, 10) : 0, decoy = pickN(COUNT_EMOJI.filter((e) => e !== em), 1)[0];
         const field = guessField(em);
         const items = shuffle([...Array(n).fill(em), ...Array(decoys).fill(decoy)]);
@@ -1242,10 +1245,10 @@ export default {
     }
     // 🔍 L'intrus : dans quel coin ?
     async function oddGame() {
-      const score = new Map(), ROUNDS = 5, COLS = 10, ROWS = 6;
+      const score = new Map(), ROUNDS = 5, COLS = 10, ROWS = 6, pairs = pickNew('fete:intrus', ODD_PAIRS, ROUNDS);
       const QUAD = [{ t: 'En haut à gauche', s: '↖️', c: ROUGE }, { t: 'En haut à droite', s: '↗️', c: BLEU }, { t: 'En bas à gauche', s: '↙️', c: JAUNE, f: SUR_JAUNE }, { t: 'En bas à droite', s: '↘️', c: VERT }];
       for (let r = 0; r < ROUNDS; r++) {
-        const [a, b] = pickN(ODD_PAIRS, 1)[0];
+        const [a, b] = pairs[r];
         const x = rnd(0, COLS - 1), y = rnd(0, ROWS - 1), good = (y >= ROWS / 2 ? 2 : 0) + (x >= COLS / 2 ? 1 : 0);
         const grid = h('div', { style: { display: 'grid', gridTemplateColumns: `repeat(${COLS},1fr)`, gap: '2px', fontSize: 'clamp(22px,4.4vw,42px)', padding: '10px', borderRadius: '20px', background: 'rgba(255,255,255,.05)', position: 'relative' } },
           Array.from({ length: COLS * ROWS }, (_, i) => h('span', { style: { textAlign: 'center' } }, i === y * COLS + x ? b : a)),
@@ -1316,7 +1319,7 @@ export default {
           const ok = await playSound(sound);
           help.replaceChildren(sfx.muted || !ok ? h('button.btn.btn-primary', { onclick: () => { if (sfx.muted) sfx.setMuted(false); play(); } }, '🔊 Activer le son') : '');
         };
-        const disc = player(it.look, it.look === '🎵');
+        const disc = player(it.look, /[🎵🎼🎻]/u.test(it.look));
         let open = true;
         const again = () => { if (open) { play(); ctx.timeout(again, (dur + loop) * 1000); } };
         const got = await ask({ label: `${title} ${r + 1}/${items.length}`, choices, good, ms, draw: (info, bar, loc) => { scene.replaceChildren(h('p.faint', `${title} · ${r + 1} sur ${items.length}`), it.hint ? h('b', it.hint) : '', disc, help, tilesGrid(choices), bar, info, loc); again(); } });
@@ -1331,19 +1334,27 @@ export default {
     }
     // 🎵 Blind test
     async function airsGame() {
-      const items = pickNew('airs', AIRS, 5).map((a) => ({ name: a[0], sub: a[1], look: '🎵', hint: FAMILLES[a[2]], wrong: pickN(AIRS.filter((x) => x[2] === a[2] && x !== a), 3).map((x) => x[0]), make: () => tuneSound(a, 13) }));
+      const airs = pickNew('airs', AIRS, 5), items = airs.map((a) => ({ name: a[0], sub: a[1], look: '🎵', hint: FAMILLES[a[2]], wrong: pickN(AIRS.filter((x) => x[2] === a[2] && x !== a), 3).map((x) => x[0]), make: () => tuneSound(a, 13) }));
+      // Deux manches changent de question : le compositeur (musique classique seulement) et l'instrument
+      const c = airs.findIndex((a) => COMPOSITEURS.includes(a[1]));
+      if (c >= 0) Object.assign(items[c], { name: airs[c][1], sub: airs[c][0], look: '🎼', hint: '🎼 Qui a composé cet air ?', wrong: pickN(COMPOSITEURS.filter((x) => x !== airs[c][1]), 3) });
+      const k = pickN([0, 1, 2, 3, 4].filter((i) => i !== c), 1)[0], [ins, ...others] = pickNew('fete:instruments', INSTRUMENTS, 1).concat(INSTRUMENTS), alike = others.filter((x) => x[2] !== ins[2]);
+      Object.assign(items[k], { name: ins[1], sub: airs[k][0], look: '🎻', hint: '🎻 Quel instrument joue cet air ?', wrong: distinctFam(shuffle(alike), 3).map((x) => x[1]), make: () => tuneSound([...airs[k].slice(0, 8), ins[0]], 13) });
       return soundRounds({ title: '🎵 Blind test', items, ms: 15000, loop: 1 });
     }
     // 👂 Quel est ce bruit ?
     async function bruitGame() {
-      const items = pickNew('bruits', BRUITS, 6).map((b) => ({ name: b[0], look: '👂', shown: b[1], wrong: pickDecoys(b, shuffle).map((x) => x[0]), make: () => noiseSound(b) }));
+      const list = pickNew('bruits', BRUITS, 7), items = list.slice(0, 5).map((b) => ({ name: b[0], look: '👂', shown: b[1], wrong: pickDecoys(b, shuffle).map((x) => x[0]), make: () => noiseSound(b) }));
+      // Dernière manche : deux bruits en même temps. Chaque nom revient deux fois dans les réponses, il faut reconnaître les deux.
+      const [a, b] = list.slice(5), [a2] = pickDecoys(a, shuffle).filter((x) => x !== b), [b2] = pickDecoys(b, shuffle).filter((x) => x !== a && x !== a2), duo = (x, y) => `${x[0]} + ${y[0]}`;
+      items.push({ name: duo(a, b), look: '👂👂', shown: a[1] + b[1], hint: '👂 Deux bruits en même temps ! Lesquels ?', wrong: [duo(a, b2), duo(a2, b), duo(a2, b2)], make: () => noiseSound(mixNoises(a, b)) });
       return soundRounds({ title: '👂 Bruit', items, ms: 11000, loop: 1.2 });
     }
     // 👀 Qu'est-ce qui a disparu ?
     async function missingGame() {
       const score = new Map(), ROUNDS = 4;
       for (let r = 0; r < ROUNDS; r++) {
-        const n = 6 + r, set = pickN(ZOOM, n), gone = set[rnd(0, n - 1)];
+        const n = 6 + r, set = pickNew('fete:disparu', ZOOM, n), gone = set[rnd(0, n - 1)];
         const show = (list, closed) => shelf(list.map(([e]) => e), closed);
         pause('👀 Mémorise les objets !');
         scene.replaceChildren(h('p.faint', `👀 Manche ${r + 1} sur ${ROUNDS} · ${n} objets`), banner('Mémorisez !'), show(set), timerBar(calm(4500)));
