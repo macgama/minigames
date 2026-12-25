@@ -17,6 +17,7 @@ import { moles, TAUPE, TAUPE_MS } from './fete-taupes.js';
 import { arrows, arrowsMs, ARROW } from './fete-fleches.js';
 import { deforme, EFFETS } from './fete-deforme.js';
 import { PERSOS } from '../data/personnages.js';
+import { ballroom, CHAIR } from './fete-decors.js';
 
 /** phone : se joue avec l'écran ou les capteurs du téléphone ; motion : demande l'accès au capteur de mouvement. */
 export const EPREUVES_ACTION = [
@@ -220,10 +221,10 @@ export function epreuves(k) {
     for (let r = 1; alive.length > 1 && r <= 16; r++) {
       const n = alive.length, k0 = n > 10 ? 3 : n > 6 ? 2 : 1, seats = n - k0, size = n > 8 ? 46 : 64;
       const ring = (i, m, rx, ry) => { const a = (i / m) * 2 * Math.PI - Math.PI / 2; return { left: `${50 + Math.cos(a) * rx}%`, top: `${50 + Math.sin(a) * ry}%` }; };
-      const chairs = Array.from({ length: seats }, (_, i) => h('span.chair', { style: ring(i, seats, seats > 1 ? 24 : 0, seats > 1 ? 24 : 0) }, '🪑'));
+      const chairs = Array.from({ length: seats }, (_, i) => h('span.chair', { html: CHAIR, style: ring(i, seats, seats > 1 ? 24 : 0, seats > 1 ? 24 : 0) }));
       const pawns = new Map(alive.map((p) => [p, face(p, size)]));
       const msg = info(k0 > 1 ? `${seats} chaises pour ${n} joueurs : les ${k0} plus lents sortent` : `${seats} chaise${seats > 1 ? 's' : ''} pour ${n} joueurs`), title = h('div.big-msg', '🎶 La musique tourne…');
-      scene.replaceChildren(title, field({ class: 'chaises' }, chairs, [...pawns.values()]), msg, localPads());
+      scene.replaceChildren(title, field({ class: 'chaises' }, ballroom(), chairs, [...pawns.values()]), msg, localPads());
       padState({ phase: 'play', label: '🎶 Attends que la musique s’arrête…', out: k.except(alive, 'Tu es éliminé, regarde le grand écran') });
       const order = [...alive], early = new Set(), times = new Map(); let halt = 0, spin = 0, last = now();
       const stop = loop((t) => { spin += (t - last) / calm(5200); last = t; order.forEach((p, i) => { if (!halt) Object.assign(pawns.get(p).style, ring(i + spin * n, n, 42, 40)); }); });

@@ -70,6 +70,7 @@ import { EPREUVES_ACTION, epreuves } from './fete-epreuves.js';
 import { miniPad, motionBox } from './fete-manette.js';
 import { reactionLayer, reactionBar } from './fete-reactions.js';
 import { mineScene, beamMeter, mineRules, BEAMS } from './fete-mine.js';
+import { raceScene, balloonScene, bombScene, nervesScene, watchScene, boardScene, drumScene, gaugeScene, lightsScene, robotScene, meadow, cardTable } from './fete-decors.js';
 
 const GOAL = 60;
 /** Joueurs au maximum. Le relais (FeteRoom, dépôt mmosports) doit accepter au moins autant de manettes, plus l'écran. */
@@ -862,16 +863,15 @@ export default {
     }
     // 💣 Patate chaude : la bombe explose dans les mains de quelqu'un, il est éliminé
     async function bombGame() {
-      const out = [], start = here();
+      const out = [], start = here(), decor = bombScene(start);
       let alive = [...start];
       while (alive.length > 1) {
         let holder = alive[rnd(0, alive.length - 1)];
-        const face = h('div', { style: { fontSize: 'min(40vw,200px)', transition: 'transform .1s' } }, '💣');
         const who = h('div.big-msg', { style: { textAlign: 'center' } });
         const sendPad = () => padState({ phase: 'play', label: '😅 Ouf, pas toi… pour l’instant', per: { [holder.id]: '💣 TU AS LA BOMBE ! TAPE !' } });
-        const paint = () => { who.replaceChildren(...mix('{0} {1} a la bombe !', ...faceOf(holder, 72))); who.style.color = holder.color; face.animate([{ transform: 'scale(1.2) rotate(-10deg)' }, { transform: 'scale(1)' }], { duration: 200 }); };
-        scene.replaceChildren(h('p.faint', `💣 Encore ${alive.length} en jeu`, out.length ? [' · éliminés : ', faces(out)] : ''), face, who, localPads());
-        paint(); sendPad();
+        const paint = () => { who.replaceChildren(...mix('{0} {1} a la bombe !', ...faceOf(holder, 72))); who.style.color = holder.color; decor.give(holder); };
+        scene.replaceChildren(h('p.faint', `💣 Encore ${alive.length} en jeu`, out.length ? [' · éliminés : ', faces(out)] : ''), decor.el, who, localPads());
+        decor.again(); paint(); sendPad();
         // à beaucoup de joueurs, les mèches sont plus courtes pour que l'épreuve ne traîne pas
         let got = 0; // instant où le porteur actuel a reçu la bombe
         const fuse = calm(6000 + Math.random() * 7000, 1.3) * Math.min(1, 7 / (start.length - 1));
@@ -887,7 +887,7 @@ export default {
         onTap = null; if (!ctx.alive) return [];
         out.push(holder); alive = alive.filter((q) => q !== holder);
         sfx.bad(); vibrate(200); pause(`💥 ${holder.name} a explosé !`);
-        holder.st.outs++; face.textContent = '💥'; who.replaceChildren(...mix('{0} {1} a explosé !', ...faceOf(holder, 72)));
+        holder.st.outs++; decor.boom(holder); who.replaceChildren(...mix('{0} {1} a explosé !', ...faceOf(holder, 72)));
         await ctx.wait(alive.length >= 6 ? 1500 : 2400); if (!ctx.alive) return [];
       }
       return fin((p) => (alive.includes(p) ? 100 : out.indexOf(p) + 1 || null), (p) => (alive.includes(p) ? '🛡️ survivant' : `💥 explosion n° ${out.indexOf(p) + 1}`));
@@ -896,18 +896,18 @@ export default {
     async function chronoGame() {
       const TARGET = 10000;
       const stops = new Map();
-      const clock = h('div.mono', { style: { fontSize: 'clamp(70px,16vw,150px)', fontWeight: 900 } }, '0,00');
+      const watch = watchScene([...players.values()]);
       const info = h('p.faint', '');
-      scene.replaceChildren(banner('⏱️ Tapez à 10,00 s'), clock, info, localPads());
+      scene.replaceChildren(banner('⏱️ Tapez à 10,00 s'), watch.el, info, localPads());
       padState({ phase: 'countdown' });
       await ctx.countdown(); if (!ctx.alive) return [];
       const t0 = performance.now();
       padState({ phase: 'play', label: '⏱️ Tape à 10 secondes !' });
       let raf = 0;
-      const tick = () => { const t = performance.now() - t0; clock.textContent = t < 3000 ? (t / 1000).toFixed(2).replace('.', ',') : '?,??'; raf = requestAnimationFrame(tick); };
+      const tick = () => { const t = performance.now() - t0; watch.set(t < 3000 ? t / 1000 : null); raf = requestAnimationFrame(tick); };
       tick(); ctx.onCleanup(() => cancelAnimationFrame(raf));
       await new Promise((res) => {
-        onTap = (p) => { if (stops.has(p)) return; stops.set(p, performance.now() - t0); sfx.tick(); info.textContent = `${stops.size}/${present()} ont tapé`; if (allIn(stops)) ctx.timeout(res, 500); };
+        onTap = (p) => { if (stops.has(p)) return; stops.set(p, performance.now() - t0); watch.done(p); sfx.tick(); info.textContent = `${stops.size}/${present()} ont tapé`; if (allIn(stops)) ctx.timeout(res, 500); };
         ctx.timeout(res, 18000);
       });
       cancelAnimationFrame(raf); onTap = null; if (!ctx.alive) return [];
@@ -947,20 +947,15 @@ export default {
     // 🎈 Ballon gourmand : 3 manches, le même point d'éclatement secret pour tout le monde (aucun ballon « malchanceux »).
     // Le ballon tremble quand la limite approche. Sans tap pendant un moment, il est noué : inutile d'attendre que les autres éclatent.
     async function balloonGame() {
-      const ROUNDS = 3, score = new Map(), size = players.size >= CROWD ? 0.5 : 1;
+      const ROUNDS = 3, score = new Map();
       for (let r = 0; r < ROUNDS; r++) {
         const limit = rnd(12, 26), warn = limit - rnd(3, 6), max = calm(12000);
         const hold = (p) => calm(p.help ? 3500 : 2200);
-        const st = new Map([...players.values()].map((p) => {
-          const face = h('div', { style: { fontSize: `${36 * size}px`, lineHeight: 1, transition: 'font-size .08s' } }, '🎈'), info = h('span.faint', '');
-          return [p, { n: 0, pop: false, tied: false, at: 0, face, info }];
-        }));
+        const st = new Map([...players.values()].map((p) => [p, { n: 0, pop: false, tied: false, at: 0 }])), fair = balloonScene([...st.keys()]);
         const open = (s) => !s.pop && !s.tied;
-        const lanes = h('div', { style: { display: 'flex', gap: '14px', justifyContent: 'center', alignItems: 'flex-end', flexWrap: 'wrap', minHeight: '260px', width: '100%', maxWidth: '1000px' } },
-          [...st].map(([p, s]) => h('div', { style: { display: 'grid', justifyItems: 'center', gap: '4px', width: '96px' } }, s.face, h('b', { style: { color: p.color, fontSize: '14px', display: 'grid', justifyItems: 'center', gap: '2px', maxWidth: '100%' } }, avatar(p, size < 1 ? 34 : 48), h('span', { translate: 'no' }, p.name)), s.info)));
         const note = h('p.muted', { style: { textAlign: 'center' } }, 'Même limite secrète pour tous. S’il tremble, il va bientôt éclater !');
         const pads = () => padState({ phase: 'play', label: '🎈 Tape pour gonfler… arrête-toi à temps !', per: Object.fromEntries([...st].filter(([, s]) => !open(s)).map(([p, s]) => [p.id, s.pop ? '💥 Éclaté !' : '🪢 Ballon noué !'])) });
-        scene.replaceChildren(h('p.faint', `🎈 Manche ${r + 1} sur ${ROUNDS}`), banner('🎈 Gonflez… mais pas trop !'), lanes, note, localPads());
+        scene.replaceChildren(h('p.faint', `🎈 Manche ${r + 1} sur ${ROUNDS}`), banner('🎈 Gonflez… mais pas trop !'), fair.el, note, localPads());
         padState({ phase: 'countdown' });
         await ctx.countdown(); if (!ctx.alive) return [];
         pads();
@@ -969,10 +964,10 @@ export default {
           const s = st.get(p); if (!s || !open(s)) return;
           s.n++; s.at = performance.now() - t0;
           if (s.n > limit) {
-            s.pop = true; p.st.outs++; s.face.textContent = '💥'; s.face.style.fontSize = `${60 * size}px`; s.face.style.animation = ''; s.info.textContent = 'éclaté'; sfx.bad(); pads();
+            s.pop = true; p.st.outs++; fair.pop(p); fair.note(p, 'éclaté'); sfx.bad(); pads();
           } else {
-            s.face.style.fontSize = `${(36 + s.n * 4.5) * size}px`; sfx.tick();
-            if (s.n >= warn) s.face.style.animation = 'shake .4s linear infinite';
+            fair.grow(p, s.n); sfx.tick();
+            if (s.n >= warn) fair.shake(p, true);
           }
         };
         for (;;) {
@@ -980,7 +975,7 @@ export default {
           const now = performance.now() - t0; let tied = false;
           st.forEach((s, p) => {
             // premier tap : un peu plus de temps pour se lancer
-            if (open(s) && (p.gone || now >= max || now - s.at > hold(p) + (s.n ? 0 : 2000))) { s.tied = tied = true; s.face.style.animation = ''; s.info.textContent = '🪢 noué'; }
+            if (open(s) && (p.gone || now >= max || now - s.at > hold(p) + (s.n ? 0 : 2000))) { s.tied = tied = true; fair.shake(p, false); fair.note(p, '🪢 noué'); }
           });
           if (tied) pads();
           if (![...st.values()].some(open)) break;
@@ -990,7 +985,7 @@ export default {
         st.forEach((s, p) => {
           const pts = s.pop ? 0 : Math.round((s.n / limit) * 100);
           score.set(p, (score.get(p) || 0) + pts);
-          s.info.textContent = s.pop ? '💥 0 pt' : `${s.n === limit ? '🎯 ' : ''}${s.n} → ${pts} pts`;
+          fair.note(p, s.pop ? '💥 0 pt' : `${s.n === limit ? '🎯 ' : ''}${s.n} → ${pts} pts`);
         });
         note.textContent = `La limite était de ${limit} pour tout le monde`;
         pause('Regarde l’écran'); sfx.ok();
@@ -1000,30 +995,17 @@ export default {
     }
 
     // 🚀 Course : premier à GOAL taps
-    let raceEl;
     async function raceGame() {
       players.forEach((p) => (p.pos = 0));
-      const finished = [];
-      raceEl = h('div', { style: { width: '100%', maxWidth: '1000px', display: 'grid', gap: '10px' } });
-      scene.replaceChildren(banner(`Tapez ! Premier à ${GOAL}`), raceEl, localPads());
-      paintRace(); padState({ phase: 'countdown' });
+      const finished = [], space = raceScene([...players.values()]);
+      scene.replaceChildren(banner(`Tapez ! Premier à ${GOAL}`), space.el, localPads());
+      padState({ phase: 'countdown' });
       await ctx.countdown(); if (!ctx.alive) return [];
       padState({ phase: 'play', label: '🚀 TAPE !' });
       return new Promise((res) => {
-        onTap = (p) => { if (finished.includes(p)) return; p.pos = Math.min(GOAL, p.pos + (p.help ? 1.6 : 1)); sfx.tick(); paintRace(); if (p.pos >= GOAL) { finished.push(p); if (finished.length === 1) { sfx.win(); ctx.timeout(done, 1500); } } };
+        onTap = (p) => { if (finished.includes(p)) return; p.pos = Math.min(GOAL, p.pos + (p.help ? 1.6 : 1)); sfx.tick(); space.set(p, p.pos / GOAL); if (p.pos >= GOAL) { finished.push(p); if (finished.length === 1) { sfx.win(); ctx.timeout(done, 1500); } } };
         const done = () => { onTap = null; res(fin((p) => (finished.includes(p) ? 1000 - finished.indexOf(p) : p.pos || null), (p) => (finished.includes(p) ? '🏁 arrivé' : `${Math.floor(p.pos)} / ${GOAL}`))); };
       });
-    }
-    function paintRace() {
-      if (!raceEl) return;
-      const thin = players.size >= CROWD;
-      raceEl.style.gap = thin ? '4px' : '10px';
-      raceEl.replaceChildren(...[...players.values()].map((p) => h('div', { style: { display: 'grid', gridTemplateColumns: 'clamp(110px,18vw,190px) 1fr', gap: '10px', alignItems: 'center' } },
-        h('b', { style: { color: p.color, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '8px' } }, avatar(p, thin ? 24 : 38), h('span', p.name)),
-        h('div', { style: { position: 'relative', height: thin ? '27px' : '54px', borderRadius: thin ? '9px' : '16px', background: 'rgba(255,255,255,.06)', overflow: 'hidden' } },
-          h('div', { style: { position: 'absolute', inset: '0 auto 0 0', width: `${(p.pos / GOAL) * 100}%`, background: `linear-gradient(90deg,transparent,${p.color}66)`, transition: 'width .08s' } }),
-          h('span', { style: { position: 'absolute', top: '50%', left: `calc(${(p.pos / GOAL) * 100}% - ${(p.pos / GOAL) * 40}px)`, transform: 'translateY(-50%) rotate(45deg)', fontSize: thin ? '20px' : '34px', transition: 'left .08s' } }, '🚀'),
-          h('span', { style: { position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', fontSize: thin ? '16px' : '24px' } }, '🏁')))));
     }
 
     // ⚡ Réflexe : 3 manches, le premier à taper après le vert gagne la manche
@@ -1031,14 +1013,14 @@ export default {
       const wins = new Map([...players.values()].map((p) => [p, 0])), bestMs = new Map(); let greenAt = 0;
       for (let r = 0; r < 3; r++) {
         const burnt = new Set(), tried = new Map(); let green = false, winner = null;
-        const pad = h('div', { style: { width: 'min(90vw,640px)', height: 'min(46vh,360px)', borderRadius: '28px', background: '#ff3d5a', display: 'grid', placeItems: 'center', fontSize: '40px', fontWeight: 900, transition: 'background .05s' } }, 'Attendez…');
+        const road = lightsScene([...players.values()]);
         const info = h('p.muted', `Manche ${r + 1} sur 3`);
-        scene.replaceChildren(banner('⚡ Réflexe'), pad, info, localPads());
+        scene.replaceChildren(banner('⚡ Réflexe'), road.el, info, localPads());
         padState({ phase: 'play', label: '⚡ Attends le VERT…' });
         await new Promise((res) => {
           onTap = (p) => {
             if (winner || burnt.has(p)) return;
-            if (!green) { burnt.add(p); info.replaceChildren(...mix('{0} {1} est grillé·e !', ...faceOf(p, 34))); sfx.bad(); if (allIn(burnt)) { winner = { none: true }; ctx.timeout(res, 1200); } return; }
+            if (!green) { burnt.add(p); road.burn(p); info.replaceChildren(...mix('{0} {1} est grillé·e !', ...faceOf(p, 34))); sfx.bad(); if (allIn(burnt)) { winner = { none: true }; ctx.timeout(res, 1200); } return; }
             const ms = performance.now() - greenAt, lead = tried.size === 0;
             if (tried.has(p)) return;
             tried.set(p, { ms, v: ms * (p.help ? 0.6 : 1) });
@@ -1049,9 +1031,9 @@ export default {
           };
           const settle = () => {
             const [p, { ms }] = [...tried].sort((a, b) => a[1].v - b[1].v)[0];
-            winner = p; wins.set(p, wins.get(p) + 1); bestMs.set(p, Math.min(bestMs.get(p) ?? 1e9, Math.round(ms))); pad.replaceChildren(h('div', { style: { display: 'grid', justifyItems: 'center', gap: '8px' } }, avatar(p, 130), h('span', { translate: 'no' }, `${p.name} !`))); pad.style.background = darker(p.color); sfx.ok(); ctx.timeout(res, 1500);
+            winner = p; wins.set(p, wins.get(p) + 1); bestMs.set(p, Math.min(bestMs.get(p) ?? 1e9, Math.round(ms))); road.win(p, avatar(p, 120), h('span', { translate: 'no' }, `${p.name} !`)); sfx.ok(); ctx.timeout(res, 1500);
           };
-          ctx.timeout(() => { if (winner) return; green = true; greenAt = performance.now(); pad.style.background = '#2ecc71'; pad.textContent = 'MAINTENANT !'; sfx.go(); padState({ phase: 'play', label: '⚡ TAPE !' }); }, 1800 + Math.random() * 3200);
+          ctx.timeout(() => { if (winner) return; green = true; greenAt = performance.now(); road.go('MAINTENANT !'); sfx.go(); padState({ phase: 'play', label: '⚡ TAPE !' }); }, 1800 + Math.random() * 3200);
         });
         onTap = null; if (!ctx.alive) return [];
       }
@@ -1070,8 +1052,7 @@ export default {
       let exact = 0;
       for (const [r, R] of ROUNDS.entries()) {
         const taps = new Map(everyone.map((p) => [p, 0])), free = Array(LANES).fill(0);
-        const field = h('div', { style: { position: 'relative', width: 'min(92vw,800px)', height: 'min(50vh,400px)', borderRadius: '28px', background: R.fog ? 'linear-gradient(#5f8f86,#3a665c)' : 'linear-gradient(#5ec576,#2f8f4e)', overflow: 'hidden' } });
-        if (R.fog) for (const left of [20, 58]) field.append(h('div', { style: { position: 'absolute', zIndex: 2, top: 0, bottom: 0, left: `${left}%`, width: '22%', background: 'linear-gradient(90deg,transparent,#dfe8ec 14%,#dfe8ec 86%,transparent)' } }));
+        const field = meadow(R.fog);
         scene.replaceChildren(h('p.faint', `🐑 Manche ${r + 1} sur ${ROUNDS.length}`), banner(R.name), field, h('p.muted', 'Un tap par 🐑, rien pour les autres. Un demi-tour ne compte qu’une fois !'), localPads());
         padState({ phase: 'countdown' });
         await ctx.countdown(); if (!ctx.alive) return [];
@@ -1119,17 +1100,14 @@ export default {
       const score = new Map(), ROUNDS = 5;
       for (let r = 0; r < ROUNDS; r++) {
         const zone = 0.22 - r * 0.035, speed = (1.3 + r * 0.25) / (slow() ? 1.8 : 1), hits = new Map();
-        const cursor = h('div', { style: { position: 'absolute', top: '-8px', bottom: '-8px', width: '8px', marginLeft: '-4px', borderRadius: '6px', background: '#fff', boxShadow: '0 0 18px #fff' } });
-        const marks = h('div', { style: { position: 'absolute', inset: 0 } });
-        const bar = h('div', { style: { position: 'relative', width: 'min(92vw,820px)', height: '70px', borderRadius: '20px', background: 'linear-gradient(90deg,#ff3d5a,#ffb547 35%,#ffb547 65%,#ff3d5a)' } },
-          h('div', { style: { position: 'absolute', top: 0, bottom: 0, left: `${(0.5 - zone / 2) * 100}%`, width: `${zone * 100}%`, background: VERT, boxShadow: '0 0 0 3px #fff', borderRadius: '10px' } }), marks, cursor);
-        scene.replaceChildren(h('p.faint', `🎯 Manche ${r + 1} sur ${ROUNDS} · zone verte de plus en plus petite`), banner('Tapez quand le curseur est dans le VERT'), bar, h('div', { style: { height: '20px' } }), localPads());
+        const gauge = gaugeScene(zone);
+        scene.replaceChildren(h('p.faint', `🎯 Manche ${r + 1} sur ${ROUNDS} · zone verte de plus en plus petite`), banner('Tapez quand le curseur est dans le VERT'), gauge.el, localPads());
         padState({ phase: 'play', label: '🎯 Tape dans le vert !' });
         const t0 = performance.now(); let raf = 0, x = 0;
-        const tick = () => { x = 0.5 - 0.5 * Math.cos(((performance.now() - t0) / 1000) * speed * Math.PI); cursor.style.left = `${x * 100}%`; raf = requestAnimationFrame(tick); };
+        const tick = () => { x = 0.5 - 0.5 * Math.cos(((performance.now() - t0) / 1000) * speed * Math.PI); gauge.set(x); raf = requestAnimationFrame(tick); };
         tick(); ctx.onCleanup(() => cancelAnimationFrame(raf));
         await new Promise((res) => {
-          onTap = (p) => { if (hits.has(p)) return; hits.set(p, x); sfx.tick(); marks.append(h('span', { style: { position: 'absolute', left: `${x * 100}%`, top: '-38px', transform: 'translateX(-50%)' } }, avatar(p, 34))); if (allIn(hits)) ctx.timeout(res, 500); };
+          onTap = (p) => { if (hits.has(p)) return; hits.set(p, x); sfx.tick(); gauge.pin(p, x); if (allIn(hits)) ctx.timeout(res, 500); };
           ctx.timeout(res, calm(6000));
         });
         cancelAnimationFrame(raf); onTap = null; if (!ctx.alive) return [];
@@ -1142,25 +1120,24 @@ export default {
     // 🙅 Ne tape PAS !
     async function simonGame() {
       const start = here(); let alive = [...start]; const out = new Map(); // joueur -> manche de son élimination
-      const sign = h('div', { style: { width: 'min(90vw,640px)', height: 'min(40vh,300px)', borderRadius: '28px', display: 'grid', placeItems: 'center', fontSize: 'clamp(36px,8vw,70px)', fontWeight: 900, background: 'rgba(255,255,255,.06)' } }, 'Prêts ?');
+      const robot = robotScene(start);
       const info = h('p.muted', '');
-      scene.replaceChildren(banner('🙅 Ne tape PAS !'), sign, info, localPads());
+      scene.replaceChildren(banner('🙅 Ne tape PAS !'), robot.el, info, localPads());
       padState({ phase: 'play', label: '🙅 Écoute bien l’écran…' });
       await ctx.wait(1500);
       for (let r = 0; r < 14 && alive.length > 1; r++) {
         const go = r < 2 ? true : Math.random() < 0.55;
         const win = calm(Math.max(650, 1300 - r * 45), 1.8), tapped = new Set();
-        sign.textContent = go ? 'TAPE !' : (Math.random() < 0.5 ? 'NE TAPE PAS !' : 'TAPE PAS !');
-        sign.style.background = go ? VERT : '#ff3d5a'; sfx.go();
+        robot.show(go, go ? 'TAPE !' : (Math.random() < 0.5 ? 'NE TAPE PAS !' : 'TAPE PAS !')); sfx.go();
         onTap = (p) => { if (!alive.includes(p) || tapped.has(p)) return; tapped.add(p); };
         await ctx.wait(win);
         // coup de pouce : un petit délai de plus pour taper, sans risque de faux départ
         if (go && alive.some((p) => p.help && !p.gone && !tapped.has(p))) { const late = onTap; onTap = (p) => { if (p.help) late(p); }; await ctx.wait(500); }
         onTap = null; if (!ctx.alive) return [];
         const bad = alive.filter((p) => (go ? !tapped.has(p) : tapped.has(p)));
-        if (bad.length && bad.length < alive.length) { alive = alive.filter((p) => !bad.includes(p)); bad.forEach((p) => { p.st.outs++; out.set(p, r + 1); }); sfx.bad(); info.replaceChildren(...mix('Éliminé{0} : {1}', bad.length > 1 ? 's' : '', faces(bad, 34, true))); }
+        if (bad.length && bad.length < alive.length) { alive = alive.filter((p) => !bad.includes(p)); bad.forEach((p) => { p.st.outs++; out.set(p, r + 1); }); robot.out(bad); sfx.bad(); info.replaceChildren(...mix('Éliminé{0} : {1}', bad.length > 1 ? 's' : '', faces(bad, 34, true))); }
         else if (bad.length) info.textContent = 'Tout le monde s’est trompé… on continue !';
-        sign.textContent = ''; sign.style.background = 'rgba(255,255,255,.06)';
+        robot.show(null);
         await ctx.wait(calm(500 + Math.random() * 900)); if (!ctx.alive) return [];
       }
       return fin((p) => (start.includes(p) ? out.get(p) ?? 100 : null), (p) => (out.has(p) ? `❌ manche ${out.get(p)}` : '✅ sans faute'));
@@ -1168,16 +1145,16 @@ export default {
     // 🥁 Dans le rythme : 8 temps montrés, 8 temps à l'aveugle
     async function rhythmGame() {
       const BEAT = calm(650, 1.3), taps = new Map([...players.values()].map((p) => [p, []]));
-      const dot = h('div', { style: { width: 'min(40vw,200px)', aspectRatio: '1', borderRadius: '50%', background: 'rgba(255,255,255,.08)', display: 'grid', placeItems: 'center', fontSize: '60px' } }, '🥁');
+      const stage = drumScene([...players.values()]); let blind = false;
       const info = h('p.muted', 'Écoutez le tempo…');
-      scene.replaceChildren(banner('🥁 Dans le rythme'), dot, info, localPads());
+      scene.replaceChildren(banner('🥁 Dans le rythme'), stage.el, info, localPads());
       padState({ phase: 'play', label: '🥁 Tape en rythme !' });
       await ctx.wait(800); if (!ctx.alive) return [];
       const t0 = performance.now();
-      onTap = (p) => { taps.get(p).push(performance.now() - t0); };
+      onTap = (p) => { taps.get(p).push(performance.now() - t0); if (!blind) stage.hop(p); }; // dans le noir, personne ne voit le rythme des autres
       for (let b = 0; b < 16; b++) {
-        if (b < 8) { sfx.count(); dot.animate([{ background: '#7c5cff', transform: 'scale(1.12)' }, { background: 'rgba(255,255,255,.08)', transform: 'scale(1)' }], { duration: 300 }); }
-        if (b === 8) info.textContent = '🤫 Continuez sans le son ni la lumière !';
+        if (b < 8) { sfx.count(); stage.beat(); }
+        if (b === 8) { blind = true; stage.dark(); info.textContent = '🤫 Continuez sans le son ni la lumière !'; }
         await ctx.wait(Math.max(0, t0 + (b + 1) * BEAT - performance.now())); if (!ctx.alive) return [];
       }
       await ctx.wait(300); onTap = null;
@@ -1187,7 +1164,7 @@ export default {
     // 🔢 Compteur aveugle
     async function blindCountGame() {
       const secs = slow() ? 16 : 10, target = rnd(20, 40), n = new Map([...players.values()].map((p) => [p, 0]));
-      scene.replaceChildren(banner(`Tapez exactement ${target} fois`), h('div', { style: { fontSize: '100px', fontWeight: 900 } }, target), h('p.muted', `En ${secs} secondes. Aucun compteur… comptez dans votre tête !`), timerBar(secs * 1000 + 3000), localPads());
+      scene.replaceChildren(banner(`Tapez exactement ${target} fois`), boardScene(target), h('p.muted', `En ${secs} secondes. Aucun compteur… comptez dans votre tête !`), timerBar(secs * 1000 + 3000), localPads());
       padState({ phase: 'countdown' });
       await ctx.countdown(); if (!ctx.alive) return [];
       padState({ phase: 'play', label: `🔢 Tape ${target} fois !` });
@@ -1198,17 +1175,17 @@ export default {
     // 😬 Nerfs d'acier : taper le plus tard possible avant l'explosion secrète
     async function nervesGame() {
       const end = 6000 + Math.random() * 9000, at = new Map();
-      const face = h('div', { style: { fontSize: 'min(36vw,180px)' } }, '💣');
+      const desert = nervesScene([...players.values()]);
       const info = h('p.muted', '');
-      scene.replaceChildren(banner('😬 Tapez le plus tard possible…'), face, info, localPads());
+      scene.replaceChildren(banner('😬 Tapez le plus tard possible…'), desert.el, info, localPads());
       padState({ phase: 'countdown' });
       await ctx.countdown(); if (!ctx.alive) return [];
       padState({ phase: 'play', label: '😬 Tape juste avant l’explosion !' });
       const t0 = performance.now();
-      const shake = ctx.interval(() => face.animate([{ transform: 'rotate(-6deg)' }, { transform: 'rotate(6deg)' }, { transform: 'rotate(0)' }], { duration: 200 }), 900);
-      onTap = (p) => { if (at.has(p)) return; at.set(p, performance.now() - t0); sfx.tick(); info.replaceChildren(...mix('{0} se sont mis à l’abri', faces([...at.keys()], 40))); };
+      const shake = ctx.interval(desert.tremble, 900);
+      onTap = (p) => { if (at.has(p)) return; at.set(p, performance.now() - t0); desert.hide(p); sfx.tick(); info.replaceChildren(...mix('{0} se sont mis à l’abri', faces([...at.keys()], 40))); };
       await ctx.wait(end); clearInterval(shake); onTap = null; if (!ctx.alive) return [];
-      face.textContent = '💥'; sfx.boom?.(); vibrate(200);
+      desert.boom(); sfx.boom?.(); vibrate(200);
       players.forEach((p) => { if (!at.has(p)) p.st.outs++; });
       pause('💥 BOUM ! Regarde l’écran');
       await ctx.wait(calm(1400));
@@ -1217,18 +1194,18 @@ export default {
     // 🃏 Plus ou moins
     async function higherGame() {
       const NAMES = ['', 'As', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'Valet', 'Dame', 'Roi'];
-      const card = (v) => h('div', { style: { width: '150px', height: '210px', borderRadius: '18px', background: '#fff', color: '#d0263e', display: 'grid', placeItems: 'center', fontSize: '46px', fontWeight: 900, boxShadow: '0 12px 40px rgba(0,0,0,.4)' } }, NAMES[v], h('div', { style: { fontSize: '30px' } }, '♥'));
       const start = here(); let alive = [...start]; const out = new Map();
+      const table = cardTable(NAMES, start);
       let cur = rnd(4, 10);
       for (let r = 0; r < 10 && alive.length > 0 && !(alive.length === 1 && start.length > 1); r++) {
         const choices = [{ t: 'Plus haut', s: '⬆️', c: VERT }, { t: 'Plus bas', s: '⬇️', c: ROUGE }];
-        const got = await ask({ label: `🃏 Après ${NAMES[cur]} ?`, choices, cols: 1, ms: 8000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', mix('🃏 Carte {0} · encore en jeu : {1}', String(r + 1), faces(alive))), card(cur), banner('La suivante sera plus haute ou plus basse ?'), bar, info, loc) });
+        const got = await ask({ label: `🃏 Après ${NAMES[cur]} ?`, choices, cols: 1, ms: 8000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', mix('🃏 Carte {0} · encore en jeu : {1}', String(r + 1), faces(alive))), table.draw(cur, null, alive), banner('La suivante sera plus haute ou plus basse ?'), bar, info, loc) });
         if (!ctx.alive) return [];
         let nxt = rnd(1, 13); while (nxt === cur) nxt = rnd(1, 13);
         const good = nxt > cur ? 0 : 1;
         const bad = alive.filter((p) => got.get(p)?.k !== good);
         pause('Regarde l’écran');
-        scene.replaceChildren(h('div', { style: { display: 'flex', gap: '20px', alignItems: 'center' } }, card(cur), h('span', { style: { fontSize: '40px' } }, '→'), card(nxt)), banner(good === 0 ? '⬆️ Plus haut !' : '⬇️ Plus bas !'), h('p', bad.length ? mix('Éliminé{0} : {1}', bad.length > 1 ? 's' : '', faces(bad, 34, true)) : 'Personne d’éliminé 👏'));
+        scene.replaceChildren(table.draw(cur, nxt, alive.filter((p) => !bad.includes(p))), banner(good === 0 ? '⬆️ Plus haut !' : '⬇️ Plus bas !'), h('p', bad.length ? mix('Éliminé{0} : {1}', bad.length > 1 ? 's' : '', faces(bad, 34, true)) : 'Personne d’éliminé 👏'));
         bad.length ? sfx.bad() : sfx.ok();
         bad.forEach((p) => { p.st.outs++; out.set(p, r + 1); });
         alive = alive.filter((p) => !bad.includes(p)); cur = nxt;
