@@ -26,6 +26,7 @@
  *
  * Personnages (data/personnages.js) : perso {id, e} demande un changement, l'écran répond welcome ; join {face} propose le préféré du téléphone.
  * faces {used: [[id, emoji]], pics: [id]} : personnages pris et joueurs avec photo ; part mini-… : vignettes des photos pour les téléphones.
+ * Emojis pour rigoler (fete-reactions.js) : manette → écran emo {id, e}.
  *
  * Photos des joueurs : gardées en mémoire seulement, effacées à la fin de la partie.
  * Chaque épreuve renvoie fin(valeur, détail, note) : valeurs égales = même place, valeur null = aucun point.
@@ -60,6 +61,7 @@ import { blobSender, blobReceiver, isImageData } from '../core/blobs.js';
 import { t as tr } from '../core/i18n.js';
 import { canParty, trialLeft } from '../core/premium.js';
 import { TEAMS, avatar, mix, faceOf, faces, persoGrid, thumb, chip, chips, names, withPlaces, endScene, standingsScene, newsOf, awards, podium, souvenir, shrink, souvenirCard, ptsTxt, say, bonusScene } from './fete-ui.js';
+import { reactionLayer, reactionBar } from './fete-reactions.js';
 
 const GOAL = 60;
 /** Joueurs au maximum. Le relais (FeteRoom, dépôt mmosports) doit accepter au moins autant de manettes, plus l'écran. */
@@ -100,7 +102,7 @@ const STATUS = {
 export const EPREUVES = [
   { id: 'race', icon: '🚀', name: 'Course de fusées', how: `Tapez comme des fous. Premier à ${GOAL} !` },
   { id: 'reflex', icon: '⚡', name: 'Réflexe', how: 'Tapez dès que l’écran devient VERT. Trop tôt = grillé ! 3 manches.' },
-  { id: 'count', icon: '🐑', name: 'Compte les moutons', how: 'Tapez une fois pour chaque 🐑 qui passe. Pas pour les 🐐 !' },
+  { id: 'count', icon: '🐑', name: 'Compte les moutons', how: '3 manches : tapez une fois pour chaque 🐑, jamais pour les autres animaux. Troupeaux, demi-tours et brouillard compliquent tout !' },
   { id: 'quiz', icon: '🧠', name: 'Quiz express', how: '5 questions. Répondez sur votre téléphone : juste ET rapide = plus de points.' },
   { id: 'fake', icon: '🕵️', name: 'Vrai ou Fake', how: '6 affirmations étonnantes. Vrai ou faux ? Plus vous êtes rapide, plus ça rapporte.' },
   { id: 'stroop', icon: '🎨', name: 'Couleur piège', how: 'Touchez la COULEUR de l’encre, pas le mot écrit. 8 manches éclair.' },
@@ -305,9 +307,11 @@ export default {
     const tap = (id) => { const p = players.get(id); if (p && onTap) { p.st.taps++; onTap(p); } };
     const pick = (id, k) => { const p = players.get(id); if (p && onPick) onPick(p, k); };
     const num = (id, v) => { const p = players.get(id); const n = Math.round(Number(v)); if (p && onNum && Number.isFinite(n)) onNum(p, Math.max(0, Math.min(99999, n))); };
+    const react = reactionLayer(ctx.stage);
     function onMessage(m) {
       if (m.type === 'join' && typeof m.id === 'string') addPlayer(m.id, String(m.name || ''), false, m.dev, !!m.auto, m.face);
       if (m.type === 'perso' && players.has(m.id)) setFace(players.get(m.id), m.e);
+      if (m.type === 'emo' && players.has(m.id)) react(players.get(m.id), m.e);
       if (m.type === 'leave') {
         late.delete(m.id);
         const p = players.get(m.id); if (p && (!m.dev || !p.dev || m.dev === p.dev)) setGone(p);
@@ -1026,25 +1030,59 @@ export default {
       return finScore(wins, (p, n) => (n ? `${n} manche${n > 1 ? 's' : ''} · ${bestMs.get(p)} ms` : '0 manche'));
     }
 
-    // 🐑 Compte les moutons : un tap par mouton, les chèvres sont des pièges
+    // 🐑 Compte les moutons : un tap par mouton, les autres animaux sont des pièges. Trois manches de plus en plus dures.
     async function countGame() {
-      const taps = new Map([...players.values()].map((p) => [p, 0]));
-      const field = h('div', { style: { position: 'relative', width: 'min(92vw,800px)', height: 'min(50vh,400px)', borderRadius: '28px', background: 'linear-gradient(#5ec576,#2f8f4e)', overflow: 'hidden' } });
-      scene.replaceChildren(banner('🐑 Comptez les moutons !'), field, localPads());
-      net.send({ type: 'state', phase: 'countdown' });
-      await ctx.countdown(); if (!ctx.alive) return [];
-      net.send({ type: 'state', phase: 'play', label: '🐑 Tape pour chaque mouton' });
-      onTap = (p) => { taps.set(p, taps.get(p) + 1); sfx.tick(); };
-      let sheep = 0; const total = 14 + Math.floor(Math.random() * 8);
-      for (let i = 0; i < total; i++) {
-        const goat = i > 2 && Math.random() < 0.3; if (!goat) sheep++;
-        const y = 10 + Math.random() * 70, dur = calm(1300 + Math.random() * 900);
-        const el = h('span', { style: { position: 'absolute', top: y + '%', left: '-12%', fontSize: '52px' } }, goat ? '🐐' : '🐑');
-        field.append(el); el.animate([{ left: '-12%' }, { left: '108%' }], { duration: dur, easing: 'linear' }).onfinish = () => el.remove();
-        await ctx.wait(calm(300 + Math.random() * 650)); if (!ctx.alive) return [];
+      const LANES = 7, TRAPS = ['🐐', '🐩', '🐇'];
+      const ROUNDS = [
+        { name: '🌼 Le pré : ils arrivent des deux côtés', n: 14, traps: 1, herd: 1, back: 0, gap: [350, 850] },
+        { name: '🐾 Le troupeau : par groupes, avec des demi-tours', n: 20, traps: 2, herd: 3, back: 0.2, gap: [650, 1100] },
+        { name: '🌫️ Le brouillard : on ne les voit pas toujours', n: 24, traps: 3, herd: 4, back: 0.25, gap: [600, 1000], fog: true },
+      ];
+      const everyone = [...players.values()], gaps = new Map(everyone.map((p) => [p, 0])), total = new Map(everyone.map((p) => [p, 0]));
+      let exact = 0;
+      for (const [r, R] of ROUNDS.entries()) {
+        const taps = new Map(everyone.map((p) => [p, 0])), free = Array(LANES).fill(0);
+        const field = h('div', { style: { position: 'relative', width: 'min(92vw,800px)', height: 'min(50vh,400px)', borderRadius: '28px', background: R.fog ? 'linear-gradient(#5f8f86,#3a665c)' : 'linear-gradient(#5ec576,#2f8f4e)', overflow: 'hidden' } });
+        if (R.fog) for (const left of [20, 58]) field.append(h('div', { style: { position: 'absolute', zIndex: 2, top: 0, bottom: 0, left: `${left}%`, width: '22%', background: 'linear-gradient(90deg,transparent,#dfe8ec 14%,#dfe8ec 86%,transparent)' } }));
+        scene.replaceChildren(h('p.faint', `🐑 Manche ${r + 1} sur ${ROUNDS.length}`), banner(R.name), field, h('p.muted', 'Un tap par 🐑, rien pour les autres. Un demi-tour ne compte qu’une fois !'), localPads());
+        padState({ phase: 'countdown' });
+        await ctx.countdown(); if (!ctx.alive) return [];
+        padState({ phase: 'play', label: '🐑 Tape pour chaque mouton' });
+        onTap = (p) => { taps.set(p, taps.get(p) + 1); sfx.tick(); };
+        let sheep = 0, last = 0;
+        const send = (emoji) => {
+          // un seul animal à la fois par couloir : on peut toujours les distinguer
+          const now = performance.now(), open = free.map((t, i) => i).filter((i) => free[i] <= now);
+          const lane = open.length ? pickN(open, 1)[0] : free.indexOf(Math.min(...free));
+          const right = Math.random() < 0.5, back = Math.random() < R.back, dur = calm(1500 + Math.random() * 900) * (back ? 1.25 : 1);
+          free[lane] = now + dur; last = Math.max(last, now + dur);
+          const from = right ? '-12%' : '108%', to = right ? '108%' : '-12%', turn = `${right ? rnd(40, 70) : rnd(25, 55)}%`;
+          const [ahead, behind] = right ? ['scaleX(-1)', 'scaleX(1)'] : ['scaleX(1)', 'scaleX(-1)']; // les emojis regardent à gauche
+          const el = h('span', { style: { position: 'absolute', top: `${3 + lane * 12.5}%`, left: from, fontSize: 'min(6vh,48px)', lineHeight: 1.1 } }, emoji);
+          field.append(el);
+          el.animate(back ? [{ left: from, transform: ahead }, { left: turn, transform: ahead, offset: 0.5 }, { left: turn, transform: behind, offset: 0.5 }, { left: from, transform: behind }]
+            : [{ left: from, transform: ahead }, { left: to, transform: ahead }], { duration: dur, easing: 'linear', fill: 'forwards' }).onfinish = () => el.remove();
+          if (emoji === '🐑') sheep++;
+        };
+        for (let i = 0; i < R.n;) {
+          const size = Math.min(R.n - i, rnd(1, R.herd));
+          for (let k = 0; k < size; k++, i++) {
+            send(i > 1 && Math.random() < 0.35 ? TRAPS[rnd(0, R.traps - 1)] : '🐑');
+            await ctx.wait(calm(160)); if (!ctx.alive) return [];
+          }
+          await ctx.wait(calm(rnd(...R.gap))); if (!ctx.alive) return [];
+        }
+        await ctx.wait(Math.max(0, last - performance.now()) + 700); onTap = null; if (!ctx.alive) return [];
+        const off = (p) => Math.abs(taps.get(p) - sheep);
+        // coup de pouce : une erreur pardonnée par manche
+        everyone.forEach((p) => { total.set(p, total.get(p) + taps.get(p)); gaps.set(p, gaps.get(p) + Math.max(0, off(p) - (p.help ? 1 : 0))); });
+        exact += sheep;
+        pause('Regarde l’écran'); sfx.ok();
+        const ranked = everyone.filter((p) => !p.gone).sort((a, b) => off(a) - off(b));
+        scene.replaceChildren(h('p.faint', `🐑 Manche ${r + 1} sur ${ROUNDS.length}`), banner(`Il y avait ${sheep} moutons 🐑`), rows(ranked, (p) => `${taps.get(p)} ${off(p) ? `(${taps.get(p) > sheep ? '+' : ''}${taps.get(p) - sheep})` : '🎯'}`));
+        await ctx.wait(calm(3800)); if (!ctx.alive) return [];
       }
-      await ctx.wait(calm(2200)); onTap = null; if (!ctx.alive) return [];
-      return fin((p) => (taps.get(p) ? -Math.abs(taps.get(p) - sheep) : null), (p) => `${taps.get(p)} ${taps.get(p) === sheep ? '🎯' : ''}`, `Il y avait ${sheep} moutons 🐑`);
+      return fin((p) => (total.get(p) ? -gaps.get(p) : null), (p) => (gaps.get(p) ? `${gaps.get(p)} d’écart` : 'sans faute 🎯'), `${exact} moutons en 3 manches · le plus petit écart gagne`);
     }
     // ——— Épreuves 14 à 30 ———
     /** Course de survie au gros bouton : renvoie le classement (derniers éliminés en premier). */
@@ -1296,7 +1334,8 @@ export default {
         scene.replaceChildren(h('p.faint', `👀 Manche ${r + 1} sur ${ROUNDS} · ${n} objets`), banner('Mémorisez !'), show(set), timerBar(calm(4500)));
         await ctx.wait(calm(4500)); if (!ctx.alive) return [];
         scene.replaceChildren(banner('🙈'), h('div', { style: { fontSize: '90px' } }, '🌫️')); await ctx.wait(900);
-        const opts = shuffle([gone, ...pickN(set.filter((s) => s !== gone), 3)]);
+        // Les leurres n'étaient pas dans la série : regarder l'écran ne permet pas de trouver par élimination.
+        const opts = shuffle([gone, ...pickN(ZOOM.filter((z) => !set.includes(z)), 3)]);
         const good = opts.indexOf(gone), choices = opts.map(([e, t], i) => ({ t, s: e, c: TILES[i].c, f: TILES[i].f }));
         const got = await ask({ label: '👀 Lequel a disparu ?', choices, good, ms: 10000, draw: (info, bar, loc) => scene.replaceChildren(banner('Lequel a disparu ?'), show(shuffle(set.filter((s) => s !== gone))), tilesGrid(choices), bar, info, loc) });
         if (!ctx.alive) return [];
@@ -1427,6 +1466,7 @@ export function controller(root, params) {
   const statusEl = h('p.faint', { style: { position: 'fixed', left: 0, right: 0, bottom: '12px', margin: 0, fontSize: '13px', textAlign: 'center', pointerEvents: 'none' } });
   const gameRoot = h('div', { style: { position: 'fixed', inset: 0, zIndex: 10, display: 'none' } });
   clear(root).append(wrap, statusEl, gameRoot);
+  const emos = reactionBar(root, (e) => net.send({ type: 'emo', id, e }));
   const STATUS_TXT = { signal: '⏳ Recherche du salon en ligne…', connecting: '⏳ Liaison directe avec l’écran…', blocked: '🟠 Le réseau bloque la liaison directe, nouvel essai…', online: '🟢 Connecté à l’écran', lost: '🟠 Connexion perdue, reconnexion…', noroom: `🔴 Aucun écran trouvé pour le salon ${room || '????'}`, offline: '🔴 Pas d’Internet, nouvel essai…' };
   function showStatus() { statusEl.textContent = STATUS_TXT[status] || ''; }
   showStatus();
@@ -1616,7 +1656,7 @@ export function controller(root, params) {
   };
   // Jeu solo du catalogue, lancé sur ce téléphone (même graine pour tous)
   let game = null;
-  const stopGame = () => { if (!game) return; game.unmount?.(); game = null; clear(gameRoot); gameRoot.style.display = 'none'; document.title = 'Manette · Minigames'; };
+  const stopGame = () => { if (!game) return; game.unmount?.(); game = null; emos.inGame(null); clear(gameRoot); gameRoot.style.display = 'none'; document.title = 'Manette · Minigames'; };
   const playSolo = async (m) => {
     if (game?.round === m.round) { if (game.sent) net.send(game.sent); return; }
     stopGame();
@@ -1632,6 +1672,7 @@ export function controller(root, params) {
       onEnd: (res, lower) => sendScore({ score: res.score ?? null, display: String(res.display ?? res.score ?? '—'), lower }),
       onQuit: () => { sendScore({ quit: true }); stopGame(); wrap.replaceChildren(h('div', { style: { fontSize: '70px' } }, '🏳️'), h('div.big-msg', 'Tu as abandonné'), h('p.muted', 'Regarde le grand écran, la suite arrive.')); },
     });
+    emos.inGame(gameRoot.querySelector('.game-header'));
   };
   /** Affiche l'état envoyé par le grand écran (null : accueil). */
   function show(m) {
@@ -1675,7 +1716,7 @@ export function controller(root, params) {
       if (left) return;
       saveSeat(room, id, m.name || name);
       if (m.photo) { photo ||= end?.photo; if (photo) { sender.clear(); sender.send('photo-' + Math.random().toString(36).slice(2, 8), photo); } }
-      const first = !me, helped = !!me?.help !== !!m.help, changed = me && me.emoji !== m.emoji; me = m; clearTimeout(waitTimer);
+      const first = !me, helped = !!me?.help !== !!m.help, changed = me && me.emoji !== m.emoji; me = m; clearTimeout(waitTimer); emos.show(true);
       if (first) { show(null); vibrate(30); }
       else if (changed && !stopCam && (!last || last.phase === 'lobby')) show(last);
       else if (helped) document.querySelector('.fete-help-pad')?.replaceWith(helpButton());
@@ -1710,7 +1751,7 @@ export function controller(root, params) {
       h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => { ask.remove(); } }, 'Continuer à jouer'), h('button.btn.btn-ghost', { onclick: () => { ask.remove(); quit(); } }, 'Quitter'))));
   };
   const gone = (ic, title, again) => {
-    left = true; stopCam?.(); stopGame(); prank(null); ask?.remove(); lock?.release();
+    left = true; emos.show(false); stopCam?.(); stopGame(); prank(null); ask?.remove(); lock?.release();
     wrap.replaceChildren(h('div', { style: { fontSize: '60px' } }, ic), h('div.big-msg', title), h('button.btn.btn-primary.btn-lg', { onclick: () => { me = null; enter(); } }, again));
   };
   const quit = () => { net.send({ type: 'leave', id, dev }); gone('👋', 'Tu as quitté la partie', 'Revenir dans la partie'); };
@@ -1723,5 +1764,5 @@ export function controller(root, params) {
   const page = document.documentElement, over = page.style.overscrollBehavior; page.style.overscrollBehavior = 'none';
   hello();
   join();
-  return () => { evs.forEach(([t, k, f]) => t.removeEventListener(k, f)); clearInterval(pulse); lock?.release(); page.style.overscrollBehavior = over; clearTimeout(waitTimer); stopCam?.(); pictures.clear(); sender.clear(); stopGame(); bye(); net.close(); };
+  return () => { evs.forEach(([t, k, f]) => t.removeEventListener(k, f)); clearInterval(pulse); lock?.release(); page.style.overscrollBehavior = over; clearTimeout(waitTimer); stopCam?.(); pictures.clear(); sender.clear(); stopGame(); emos.close(); bye(); net.close(); };
 }
