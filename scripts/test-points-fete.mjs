@@ -138,7 +138,7 @@ function referee({ ids, opt }) {
       if (E.id === 'corde') { E.win ??= rnd(2); bots.forEach((b) => { const t = m.per[b.id].includes('Bleue') ? 1 : 0; E.sc[b.i] = t === E.win ? 1 : 0; every(b, t === E.win ? 110 : 190, 120); }); }
       if (E.id === 'tour') bots.forEach((b) => every(b, 640 + b.i * 37, 45));
       if (E.id === 'chaises') {
-        if (L.includes('Attends')) { E.early = active[rnd(active.length)]; later(() => tap(E.early), 500); }
+        if (L.includes('Attends')) { E.early = active[rnd(active.length)]; later(() => tap(E.early), 2600); } // après le calcul de la chanson : avant, l'écran n'écoute pas encore
         else { const d = mix([200, 700, 1300, 1900]), t = (b) => d[b.i] + (b === E.early ? 900 : 0); active.forEach((b) => later(() => tap(b), d[b.i])); E.round++; E.out.set([...active].sort((a, b) => t(b) - t(a))[0], E.round); }
       }
       if (E.id === 'duel') {
