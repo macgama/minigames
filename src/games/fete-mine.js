@@ -93,10 +93,3 @@ export function mineScene(players) {
 
 /** Les 3 poutres en petit, pour la phrase au-dessus du décor. */
 export const beamMeter = (left) => h('span.mine-meter', { role: 'img', 'aria-label': `Poutres : ${left}/${BEAMS}` }, Array.from({ length: BEAMS }, (_, i) => h('i', { class: i < BEAMS - left ? 'ko' : '', html: i < BEAMS - left ? BEAM_KO : BEAM_OK })));
-
-/** Les règles en trois images. */
-export const mineRules = () => h('div.mine-rules', [
-  [h('span', '⛏️🪙'), 'Creuse : ton sac se remplit d’or'],
-  [beamMeter(1), 'Attention : 3e poutre cassée, tout s’écroule et ton sac est perdu'],
-  [h('span', '🏠🪙'), 'Rentre à temps : ton or est gardé'],
-].map(([pic, txt]) => h('div', h('div.pic', pic), h('span', txt))));

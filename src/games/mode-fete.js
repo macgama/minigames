@@ -65,11 +65,13 @@ import { tabSeat, knownSeats, saveSeat } from '../core/seat.js';
 import { blobSender, blobReceiver, isImageData } from '../core/blobs.js';
 import { t as tr } from '../core/i18n.js';
 import { canParty, trialLeft } from '../core/premium.js';
-import { TEAMS, avatar, mix, faceOf, faces, persoGrid, thumb, chip, chips, names, withPlaces, endScene, standingsScene, newsOf, awards, podium, souvenir, shrink, souvenirCard, ptsTxt, say, bonusScene } from './fete-ui.js';
+import { TEAMS, avatar, mix, faceOf, faces, persoGrid, thumb, chip, chips, names, withPlaces, endScene, newsOf, awards, podium, souvenir, shrink, souvenirCard, ptsTxt, say, bonusScene } from './fete-ui.js';
 import { EPREUVES_ACTION, epreuves } from './fete-epreuves.js';
 import { miniPad, motionBox } from './fete-manette.js';
 import { reactionLayer, reactionBar } from './fete-reactions.js';
-import { mineScene, beamMeter, mineRules, BEAMS } from './fete-mine.js';
+import { mineScene, beamMeter, BEAMS } from './fete-mine.js';
+import { drawnRules } from './fete-regles.js';
+import { standingsScene, finalScene } from './fete-parcours.js';
 import { raceScene, balloonScene, bombScene, nervesScene, watchScene, boardScene, drumScene, gaugeScene, lightsScene, robotScene, meadow, cardTable, guessField, shelf, lotto, showcase, player } from './fete-decors.js';
 
 const GOAL = 60;
@@ -144,7 +146,7 @@ export const EPREUVES = [
   { id: 'year', icon: '📅', name: 'En quelle année ?', how: 'Un événement historique : tapez l’année. Le plus proche gagne. 3 manches.' },
   { id: 'unique', icon: '🤫', name: 'Le nombre unique', how: 'Choisissez un nombre de 1 à 10. Le plus petit nombre choisi par une seule personne gagne !' },
   { id: 'who', icon: '🫵', name: 'Qui est le plus susceptible… ?', how: 'Votez pour un joueur. Ceux qui votent comme la majorité marquent.', min: 3 },
-  { id: 'mine', icon: '⛏️', name: 'La mine d’or', how: 'Creusez pour remplir votre sac d’or. 3 poutres tiennent le plafond : quand la dernière casse, ceux qui sont encore dedans perdent leur sac. Rentrez à temps ! 3 manches.', pics: mineRules },
+  { id: 'mine', icon: '⛏️', name: 'La mine d’or', how: 'Creusez pour remplir votre sac d’or. 3 poutres tiennent le plafond : quand la dernière casse, ceux qui sont encore dedans perdent leur sac. Rentrez à temps ! 3 manches.' },
   ...EPREUVES_ACTION,
 ];
 
@@ -507,6 +509,7 @@ export default {
     /** Règles : elles restent affichées jusqu'à ce que le joueur 1 lance l'épreuve. */
     async function readRules(G, head, final) {
       let b = boss();
+      const drawn = drawnRules(G.id, { players: [...players.values()], slow: slow() });
       const phones = [...players.values()].filter((p) => !p.local && !p.gone), played = h('div.fete-bonus-line');
       plays = []; bonusFor = bonusOn() && phones.length ? G : null;
       if (bonusFor) phones.forEach((p) => { p.fresh = null; });
@@ -519,8 +522,8 @@ export default {
       showBoss();
       // le joueur 1 a perdu son téléphone : le suivant prend le relais
       onGone = () => { if (b?.gone) { b = boss(); showBoss(); pad(b?.id); } };
-      scene.replaceChildren(h('p.faint', head), final ? h('div.fete-final', '🔥 MANCHE FINALE · points doublés') : '', h('div.anim-pop', { style: { fontSize: G.solo ? '60px' : '84px', lineHeight: 1.1 } }, G.icon), banner(G.name),
-        h('div.panel.fete-rules', G.pics ? G.pics() : h('div', G.how), G.solo ? h('ol', { style: { marginTop: '14px' } }, G.solo.rules.map((r) => h('li', r))) : ''), bonusFor ? played : '', hint, launch);
+      scene.replaceChildren(h('p.faint', head), final ? h('div.fete-final', '🔥 MANCHE FINALE · points doublés') : '', h('div.fete-title.anim-pop', h('span.ic', G.icon), banner(G.name), drawn?.tag ? h('span.chip', drawn.tag) : ''),
+        drawn ? drawn.el : h('div.panel.fete-rules', h('div', G.how), G.solo ? h('ol', { style: { marginTop: '14px' } }, G.solo.rules.map((r) => h('li', r))) : ''), bonusFor ? played : '', hint, launch);
       sfx.go(); pad(b?.id); if (bonusFor) phones.forEach(sendHand);
       let open = false, go;
       // le joueur 1 est parti chercher à boire : après 40 s, n'importe quel téléphone peut lancer
@@ -597,6 +600,7 @@ export default {
         const G = epreuve(id);
         const mins = Math.max(1, Math.round(left() / 60000));
         const head = manual ? (order.length > 1 ? `Épreuve ${done.length + 1} sur ${order.length}` : '') : double ? `Épreuve ${done.length + 1}` : `Épreuve ${done.length + 1} · encore ${mins} min environ`;
+        if (double) { await enterFinal(); if (!ctx.alive) return; }
         const hits = await readRules(G, head, double); if (!ctx.alive) return;
         const absent = away();
         let { entries, note } = await (G.solo ? soloGame(G.solo) : RUN[G.id]()); if (!ctx.alive) return;
@@ -633,6 +637,13 @@ export default {
         }
       }
       await finale(teams, done);
+    }
+    /** Rideau, projecteurs et joueurs en tête, juste avant la dernière épreuve. */
+    async function enterFinal() {
+      padState({ phase: 'pause', text: '🔥 Manche finale ! Regarde l’écran' });
+      scene.replaceChildren(finalScene(ranking())); scene.scrollTop = 0;
+      sfx.whoosh(); ctx.timeout(sfx.boom, 900);
+      await ctx.wait(calm(5600, 1.3));
     }
     /** Podium, titres drôles et image souvenir. */
     async function finale(teams, done) {

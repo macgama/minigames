@@ -73,24 +73,6 @@ export function bonusScene(lines) {
   })));
 }
 
-/** Classement de la soirée : chaque ligne glisse de son ancienne place vers la nouvelle. */
-export function standingsScene({ before, after, news, height, teams }) {
-  const cols = after.length > 8 ? 2 : 1, n = Math.ceil(after.length / cols), H = Math.max(42, Math.min(66, Math.floor(height / n)));
-  const box = h('div', { style: { position: 'relative', width: '100%', maxWidth: cols > 1 ? '1080px' : '680px', height: `${n * H}px` } });
-  after.forEach((e, i) => {
-    const old = before.find((b) => b.p === e.p), from = before.indexOf(old), up = before.some((b) => b.v) ? old.place - e.place : 0;
-    const pts = h('b', String(old.v));
-    const row = h('div.fete-row', { class: e.place === 1 ? 'top' : '', style: { position: 'absolute', left: cols > 1 && i >= n ? '50.6%' : 0, width: cols > 1 ? '49.4%' : '100%', top: `${(i % n) * H}px`, height: `${H - 8}px`, minHeight: 0 } },
-      h('span.rk', e.v ? medal(e.place) : `${e.place}.`), avatar(e.p, H - 18), nm(e.p),
-      h('span.mv', { style: { color: up > 0 ? '#3ddc97' : '#ff7a90' } }, up ? (up > 0 ? `▲ ${up}` : `▼ ${-up}`) : ''), pts, h('span.faint', 'pts'));
-    row.animate([{ transform: `translate(${(Math.floor(from / n) - Math.floor(i / n)) * 102.4}%, ${((from % n) - (i % n)) * H}px)` }, { transform: 'none' }], { duration: 800, delay: 700, easing: 'cubic-bezier(.3,1.3,.5,1)', fill: 'backwards' });
-    const d = e.v - old.v;
-    if (d < 0) setTimeout(() => { if (pts.isConnected) { pts.textContent = String(e.v); pts.style.color = '#ff7a90'; sfx.bad(); } }, 400); // points perdus à cause d'un bonus
-    for (let k = 1; k <= d; k++) setTimeout(() => { if (pts.isConnected) { pts.textContent = String(old.v + k); sfx.tick(); } }, 250 + k * Math.min(120, 500 / d));
-    box.append(row);
-  });
-  return [h('div.big-msg', { style: { fontSize: 'clamp(24px,3.4vw,40px)' } }, 'Classement de la soirée'), teams ? teamBar(teams) : '', box, news ? h('div.fete-news.anim-rise', { style: { animationDelay: '1.4s' } }, news) : ''];
-}
 export const teamBar = (teams) => h('div.fete-teams', teams.map((T) => h('div.fete-team', { style: { '--pc': T.color } }, h('span', T.label), h('b', T.v), h('div', { style: { display: 'flex', gap: '4px', flexWrap: 'wrap', justifyContent: 'center' } }, T.members.map((p) => avatar(p, 34))))));
 
 /** Une phrase sur ce qui vient de changer au classement. */
