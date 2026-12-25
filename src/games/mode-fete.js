@@ -107,7 +107,7 @@ export const EPREUVES = [
   { id: 'memo', icon: '🧩', name: 'Mémoire flash', how: 'Mémorisez la suite de couleurs puis refaites-la sur votre téléphone. 3 manches, de plus en plus longues.' },
   { id: 'bomb', icon: '💣', name: 'Patate chaude', how: 'Si tu as la bombe, TAPE pour la passer à quelqu’un d’autre ! Le dernier survivant gagne.', min: 2 },
   { id: 'chrono', icon: '⏱️', name: '10 secondes pile', how: 'Le chrono démarre puis disparaît. Tapez une seule fois quand vous pensez être à 10,00 s.' },
-  { id: 'balloon', icon: '🎈', name: 'Ballon gourmand', how: 'Chaque tap gonfle ton ballon. Le plus gros gagne… mais s’il éclate, tu as perdu. À toi de t’arrêter !' },
+  { id: 'balloon', icon: '🎈', name: 'Ballon gourmand', how: 'Chaque tap gonfle ton ballon, plus il est gros plus il rapporte. S’il éclate : 0 point ! La limite secrète est la même pour tous et le ballon tremble quand elle approche. Si tu arrêtes de taper un instant, il est noué. 3 manches.' },
   { id: 'gauge', icon: '🎯', name: 'Stop la jauge', how: 'Un curseur va et vient : tapez quand il est dans la zone verte, de plus en plus petite. 5 manches.' },
   { id: 'simon', icon: '🙅', name: 'Ne tape PAS !', how: 'TAPE ! = tapez vite. NE TAPE PAS ! = surtout pas. Une erreur et vous êtes éliminé.' },
   { id: 'rhythm', icon: '🥁', name: 'Dans le rythme', how: 'Tapez sur chaque temps du métronome… puis continuez quand il se tait. Le plus régulier gagne.' },
@@ -892,22 +892,59 @@ export default {
       const lower = [...res.values()].some((r) => r.lower) || !!g.lowerIsBetter;
       return fin((p) => { const v = res.get(p)?.score; return v == null ? null : lower ? -v : v; }, status);
     }
-    // 🎈 Ballon gourmand : gonfler sans dépasser son point d'éclatement secret
+    // 🎈 Ballon gourmand : 3 manches, le même point d'éclatement secret pour tout le monde (aucun ballon « malchanceux »).
+    // Le ballon tremble quand la limite approche. Sans tap pendant un moment, il est noué : inutile d'attendre que les autres éclatent.
     async function balloonGame() {
-      const st = new Map([...players.values()].map((p) => [p, { n: 0, limit: rnd(14, 44), pop: false, at: 0 }]));
-      const ms = calm(15000);
-      const lanes = h('div', { style: { display: 'flex', gap: '14px', justifyContent: 'center', alignItems: 'flex-end', flexWrap: 'wrap', minHeight: '260px', width: '100%', maxWidth: '1000px' } });
-      const paint = () => lanes.replaceChildren(...[...st].map(([p, s]) => h('div', { style: { display: 'grid', justifyItems: 'center', gap: '4px', width: '96px' } },
-        h('div', { style: { fontSize: s.pop ? '60px' : `${(36 + s.n * 3.4) * (st.size >= CROWD ? 0.5 : 1)}px`, lineHeight: 1, filter: s.pop ? 'grayscale(1)' : 'none', transition: 'font-size .08s' } }, s.pop ? '💥' : '🎈'),
-        h('b', { style: { color: p.color, fontSize: '14px' } }, `${p.emoji} ${p.name}`), h('span.faint', s.pop ? 'éclaté' : String(s.n)))));
-      scene.replaceChildren(banner('🎈 Gonflez… mais pas trop !'), lanes, timerBar(ms + 3000), localPads());
-      paint(); padState({ phase: 'countdown' });
-      await ctx.countdown(); if (!ctx.alive) return [];
-      padState({ phase: 'play', label: '🎈 Tape pour gonfler… arrête-toi à temps !' });
-      const t0 = performance.now();
-      onTap = (p) => { const s = st.get(p); if (s.pop) return; s.n++; s.at = performance.now() - t0; if (s.n > s.limit) { s.pop = true; p.st.outs++; sfx.bad(); } else sfx.tick(); paint(); };
-      await ctx.wait(ms); onTap = null; if (!ctx.alive) return [];
-      return fin((p) => (st.get(p).pop ? null : st.get(p).n), (p) => { const s = st.get(p); return s.pop ? `💥 éclaté à ${s.n} (limite ${s.limit})` : `${s.n} (limite ${s.limit})`; });
+      const ROUNDS = 3, score = new Map(), size = players.size >= CROWD ? 0.5 : 1;
+      for (let r = 0; r < ROUNDS; r++) {
+        const limit = rnd(12, 26), warn = limit - rnd(3, 6), max = calm(12000);
+        const hold = (p) => calm(p.help ? 3500 : 2200);
+        const st = new Map([...players.values()].map((p) => {
+          const face = h('div', { style: { fontSize: `${36 * size}px`, lineHeight: 1, transition: 'font-size .08s' } }, '🎈'), info = h('span.faint', '');
+          return [p, { n: 0, pop: false, tied: false, at: 0, face, info }];
+        }));
+        const open = (s) => !s.pop && !s.tied;
+        const lanes = h('div', { style: { display: 'flex', gap: '14px', justifyContent: 'center', alignItems: 'flex-end', flexWrap: 'wrap', minHeight: '260px', width: '100%', maxWidth: '1000px' } },
+          [...st].map(([p, s]) => h('div', { style: { display: 'grid', justifyItems: 'center', gap: '4px', width: '96px' } }, s.face, h('b', { style: { color: p.color, fontSize: '14px' } }, `${p.emoji} ${p.name}`), s.info)));
+        const note = h('p.muted', { style: { textAlign: 'center' } }, 'Même limite secrète pour tous. S’il tremble, il va bientôt éclater !');
+        const pads = () => padState({ phase: 'play', label: '🎈 Tape pour gonfler… arrête-toi à temps !', per: Object.fromEntries([...st].filter(([, s]) => !open(s)).map(([p, s]) => [p.id, s.pop ? '💥 Éclaté !' : '🪢 Ballon noué !'])) });
+        scene.replaceChildren(h('p.faint', `🎈 Manche ${r + 1} sur ${ROUNDS}`), banner('🎈 Gonflez… mais pas trop !'), lanes, note, localPads());
+        padState({ phase: 'countdown' });
+        await ctx.countdown(); if (!ctx.alive) return [];
+        pads();
+        const t0 = performance.now();
+        onTap = (p) => {
+          const s = st.get(p); if (!s || !open(s)) return;
+          s.n++; s.at = performance.now() - t0;
+          if (s.n > limit) {
+            s.pop = true; p.st.outs++; s.face.textContent = '💥'; s.face.style.fontSize = `${60 * size}px`; s.face.style.animation = ''; s.info.textContent = 'éclaté'; sfx.bad(); pads();
+          } else {
+            s.face.style.fontSize = `${(36 + s.n * 4.5) * size}px`; sfx.tick();
+            if (s.n >= warn) s.face.style.animation = 'shake .4s linear infinite';
+          }
+        };
+        for (;;) {
+          await ctx.wait(100); if (!ctx.alive) return [];
+          const now = performance.now() - t0; let tied = false;
+          st.forEach((s, p) => {
+            // premier tap : un peu plus de temps pour se lancer
+            if (open(s) && (p.gone || now >= max || now - s.at > hold(p) + (s.n ? 0 : 2000))) { s.tied = tied = true; s.face.style.animation = ''; s.info.textContent = '🪢 noué'; }
+          });
+          if (tied) pads();
+          if (![...st.values()].some(open)) break;
+        }
+        onTap = null;
+        // la taille n'est révélée qu'ici ; chaque manche vaut 100 points au plus
+        st.forEach((s, p) => {
+          const pts = s.pop ? 0 : Math.round((s.n / limit) * 100);
+          score.set(p, (score.get(p) || 0) + pts);
+          s.info.textContent = s.pop ? '💥 0 pt' : `${s.n === limit ? '🎯 ' : ''}${s.n} → ${pts} pts`;
+        });
+        note.textContent = `La limite était de ${limit} pour tout le monde`;
+        pause('Regarde l’écran'); sfx.ok();
+        await ctx.wait(calm(3000)); if (!ctx.alive) return [];
+      }
+      return finScore(score);
     }
 
     // 🚀 Course : premier à GOAL taps
