@@ -24,6 +24,8 @@
  *
  * Bonus (fete-bonus.js) : écran → manette hand {to, hand, …} et fx {fx} (farces) ; manette → écran bonus {id, b, to}.
  *
+ * Emojis pour rigoler (fete-reactions.js) : manette → écran emo {id, e}.
+ *
  * Photos des joueurs : gardées en mémoire seulement, effacées à la fin de la partie.
  * Chaque épreuve renvoie fin(valeur, détail, note) : valeurs égales = même place, valeur null = aucun point.
  */
@@ -55,6 +57,7 @@ import { tabSeat, knownSeats, saveSeat } from '../core/seat.js';
 import { blobSender, blobReceiver, isImageData } from '../core/blobs.js';
 import { t as tr } from '../core/i18n.js';
 import { canParty, trialLeft } from '../core/premium.js';
+import { reactionLayer, reactionBar } from './fete-reactions.js';
 import { TEAMS, avatar, chip, chips, names, withPlaces, endScene, standingsScene, newsOf, awards, podium, souvenir, shrink, souvenirCard, ptsTxt, say, bonusScene } from './fete-ui.js';
 
 const GOAL = 60;
@@ -285,7 +288,9 @@ export default {
     const tap = (id) => { const p = players.get(id); if (p && onTap) { p.st.taps++; onTap(p); } };
     const pick = (id, k) => { const p = players.get(id); if (p && onPick) onPick(p, k); };
     const num = (id, v) => { const p = players.get(id); const n = Math.round(Number(v)); if (p && onNum && Number.isFinite(n)) onNum(p, Math.max(0, Math.min(99999, n))); };
+    const react = reactionLayer(ctx.stage);
     function onMessage(m) {
+      if (m.type === 'emo' && players.has(m.id)) react(players.get(m.id), m.e);
       if (m.type === 'join' && typeof m.id === 'string') addPlayer(m.id, String(m.name || ''), false, m.dev, !!m.auto);
       if (m.type === 'leave') {
         late.delete(m.id);
@@ -1365,6 +1370,7 @@ export function controller(root, params) {
   const statusEl = h('p.faint', { style: { position: 'fixed', left: 0, right: 0, bottom: '12px', margin: 0, fontSize: '13px', textAlign: 'center', pointerEvents: 'none' } });
   const gameRoot = h('div', { style: { position: 'fixed', inset: 0, zIndex: 10, display: 'none' } });
   clear(root).append(wrap, statusEl, gameRoot);
+  const emos = reactionBar(root, (e) => net.send({ type: 'emo', id, e }));
   const STATUS_TXT = { signal: '⏳ Recherche du salon en ligne…', connecting: '⏳ Liaison directe avec l’écran…', blocked: '🟠 Le réseau bloque la liaison directe, nouvel essai…', online: '🟢 Connecté à l’écran', lost: '🟠 Connexion perdue, reconnexion…', noroom: `🔴 Aucun écran trouvé pour le salon ${room || '????'}`, offline: '🔴 Pas d’Internet, nouvel essai…' };
   function showStatus() { statusEl.textContent = STATUS_TXT[status] || ''; }
   showStatus();
@@ -1539,7 +1545,7 @@ export function controller(root, params) {
   };
   // Jeu solo du catalogue, lancé sur ce téléphone (même graine pour tous)
   let game = null;
-  const stopGame = () => { if (!game) return; game.unmount?.(); game = null; clear(gameRoot); gameRoot.style.display = 'none'; document.title = 'Manette · Minigames'; };
+  const stopGame = () => { if (!game) return; game.unmount?.(); game = null; emos.inGame(null); clear(gameRoot); gameRoot.style.display = 'none'; document.title = 'Manette · Minigames'; };
   const playSolo = async (m) => {
     if (game?.round === m.round) { if (game.sent) net.send(game.sent); return; }
     stopGame();
@@ -1555,6 +1561,7 @@ export function controller(root, params) {
       onEnd: (res, lower) => sendScore({ score: res.score ?? null, display: String(res.display ?? res.score ?? '—'), lower }),
       onQuit: () => { sendScore({ quit: true }); stopGame(); wrap.replaceChildren(h('div', { style: { fontSize: '70px' } }, '🏳️'), h('div.big-msg', 'Tu as abandonné'), h('p.muted', 'Regarde le grand écran, la suite arrive.')); },
     });
+    emos.inGame(gameRoot.querySelector('.game-header'));
   };
   /** Affiche l'état envoyé par le grand écran (null : accueil). */
   function show(m) {
@@ -1598,7 +1605,7 @@ export function controller(root, params) {
       if (left) return;
       saveSeat(room, id, m.name || name);
       if (m.photo) { photo ||= end?.photo; if (photo) { sender.clear(); sender.send('photo-' + Math.random().toString(36).slice(2, 8), photo); } }
-      const first = !me, helped = !!me?.help !== !!m.help; me = m; clearTimeout(waitTimer);
+      const first = !me, helped = !!me?.help !== !!m.help; me = m; clearTimeout(waitTimer); emos.show(true);
       if (first) { show(null); vibrate(30); }
       else if (helped) document.querySelector('.fete-help-pad')?.replaceWith(helpButton());
     }
@@ -1627,7 +1634,7 @@ export function controller(root, params) {
       h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => { ask.remove(); } }, 'Continuer à jouer'), h('button.btn.btn-ghost', { onclick: () => { ask.remove(); quit(); } }, 'Quitter'))));
   };
   const gone = (ic, title, again) => {
-    left = true; stopCam?.(); stopGame(); prank(null); ask?.remove(); lock?.release();
+    left = true; emos.show(false); stopCam?.(); stopGame(); prank(null); ask?.remove(); lock?.release();
     wrap.replaceChildren(h('div', { style: { fontSize: '60px' } }, ic), h('div.big-msg', title), h('button.btn.btn-primary.btn-lg', { onclick: () => { me = null; enter(); } }, again));
   };
   const quit = () => { net.send({ type: 'leave', id, dev }); gone('👋', 'Tu as quitté la partie', 'Revenir dans la partie'); };
@@ -1640,5 +1647,5 @@ export function controller(root, params) {
   const page = document.documentElement, over = page.style.overscrollBehavior; page.style.overscrollBehavior = 'none';
   hello();
   join();
-  return () => { evs.forEach(([t, k, f]) => t.removeEventListener(k, f)); clearInterval(pulse); lock?.release(); page.style.overscrollBehavior = over; clearTimeout(waitTimer); stopCam?.(); pictures.clear(); sender.clear(); stopGame(); bye(); net.close(); };
+  return () => { evs.forEach(([t, k, f]) => t.removeEventListener(k, f)); clearInterval(pulse); lock?.release(); page.style.overscrollBehavior = over; clearTimeout(waitTimer); stopCam?.(); pictures.clear(); sender.clear(); stopGame(); emos.close(); bye(); net.close(); };
 }

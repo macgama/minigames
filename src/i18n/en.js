@@ -15354,4 +15354,5 @@ export default {
   "SON {0}/{1}": "SOUND {0}/{1}", "🎵 Quel est cet air ?": "🎵 What’s this tune?", "👂 Quel est ce bruit ?": "👂 What’s that noise?",
   "Oreille d’or": "Golden ear", "Fine oreille": "Sharp ears", "Tends encore l’oreille": "Keep listening",
   "{0}/{1} sons trouvés · {2} éclair{3}": "{0}/{1} sounds found · {2} lightning answer{3}", "🔊 Monte le son !": "🔊 Turn the sound up!",
+  "Emojis": "Emojis", "Plus d’emojis": "More emojis", "Envoyer un emoji": "Send an emoji",
 };
