@@ -199,6 +199,18 @@
 .fete-leave .btn-danger { background: #c62845; color: #fff; }
 @media (max-width: 560px) { .fete-door-btn > span { display: none; } }
 
+/* Personnages : photos et prénoms dans les phrases, grille de choix */
+.fete-faces { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 6px; vertical-align: middle; }
+.fete-faces .one { display: inline-flex; align-items: center; gap: 6px; margin: 0 4px; font-weight: 700; }
+.fete-persos { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; width: min(90vw, 400px); }
+.fete-persos button { aspect-ratio: 1; min-width: 0; padding: 0; border: 3px solid transparent; border-radius: 16px; background: rgba(255, 255, 255, 0.08); color: inherit; font-size: clamp(24px, 7.5vw, 34px); line-height: 1; cursor: pointer; touch-action: manipulation; }
+.fete-persos button[aria-pressed='true'] { border-color: var(--pc); background: color-mix(in srgb, var(--pc) 28%, transparent); }
+.fete-persos button:disabled { opacity: 0.2; filter: grayscale(1); cursor: default; }
+.fete-leave .fete-persos-panel { width: min(100%, 640px); max-height: 100%; overflow: auto; }
+.fete-persos-panel .fete-persos { grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); width: 100%; }
+.fete-av-btn { position: relative; flex: none; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; line-height: 0; }
+.fete-av-btn::after { content: '✏️'; position: absolute; right: -5px; bottom: -3px; font-size: 14px; line-height: 1; }
+
 /* Emojis envoyés depuis les téléphones : bords du grand écran, barre en bas de la manette */
 .fete-emos { position: absolute; inset: 0; z-index: 20; overflow: hidden; pointer-events: none; }
 .fete-emo { position: absolute; bottom: 8px; display: grid; justify-items: center; gap: 2px; will-change: transform, opacity; }
@@ -214,3 +226,7 @@
 .fete-emo-mini { font-size: 22px; flex: none; }
 .has-emos > .fete-pad { bottom: 92px; }
 @media (max-width: 560px) { .game-header:has(.fete-emo-mini) .title { overflow: hidden; } .game-header:has(.fete-emo-mini) .title .emoji { display: none; } }
+
+/* Repère affiché sous une question d'estimation */
+.fete-hint { display: flex; align-items: center; justify-content: center; gap: 4px 12px; flex-wrap: wrap; max-width: 900px; padding: 10px 20px; border-radius: 18px; background: rgba(255, 210, 63, 0.14); font-size: clamp(17px, 2.6vw, 24px); text-align: center; }
+.fete-hint b { color: #ffd23f; white-space: nowrap; }

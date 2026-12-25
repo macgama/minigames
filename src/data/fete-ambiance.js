@@ -2,7 +2,7 @@
 
 /** Familles d'épreuves du salon, pour les choisir d'un coup. Chaque épreuve du grand écran est dans une seule famille. */
 export const FAMILIES = [
-  ['🧠 Quiz et culture', ['quiz', 'fake', 'calc', 'capital', 'film', 'compare', 'price', 'year']],
+  ['🧠 Quiz et culture', ['quiz', 'fake', 'calc', 'capital', 'film', 'compare', 'price', 'measure', 'year']],
   ['⚡ Vitesse et réflexes', ['race', 'reflex', 'stroop', 'count', 'gauge', 'simon', 'rhythm', 'chrono', 'blind']],
   ['👀 Œil, oreille et mémoire', ['memo', 'missing', 'zoom', 'odd', 'guess', 'airs', 'bruit']],
   ['😈 Bluff et chance', ['poll', 'who', 'unique', 'mine', 'higher', 'bomb', 'nerves', 'balloon']],
@@ -13,7 +13,7 @@ export const NOT_FAMILY = ['year', 'price', 'capital'];
 /** Épreuves de bluff et de fous rires : elles sortent deux fois plus souvent entre amis. */
 export const FRIENDS_BOOST = ['who', 'poll', 'bomb', 'nerves', 'mine', 'unique'];
 /** Épreuves à questions : pas plus de deux dans un même vote. */
-export const QUIZ_LIKE = ['quiz', 'fake', 'calc', 'capital', 'film', 'compare', 'price', 'year'];
+export const QUIZ_LIKE = ['quiz', 'fake', 'calc', 'capital', 'film', 'compare', 'price', 'measure', 'year'];
 
 // « Qui est le plus susceptible… » entre amis
 export const WHO_FRIENDS = [

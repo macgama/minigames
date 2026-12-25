@@ -11,7 +11,7 @@
  *   state {phase:'result', rows, tie, boss}        place et points de chacun ; {phase:'end', …} fin de soirée
  *   state {phase:'lobby'}                          retour au salon
  *   part {to:'pads', key…}                         image souvenir par morceaux (core/blobs.js)
- * Messages manettes → écran : join, leave, hello, tap {id}, pick {id,k}, num {id,v}, go {id}, help {id,on}, part (photo), need.
+ * Messages manettes → écran : join, leave, hello, tap {id}, pick {id,k}, num {id,v}, go {id}, help {id,on}, part (photo), need, perso {id, e}.
  *
  * Rythme « Tranquille » (session.pace) : plus de temps partout, et la vitesse ne rapporte plus de points.
  * Coup de pouce (p.help) : avantage choisi par un joueur dans les épreuves de vitesse, visible de tous dans le salon.
@@ -24,6 +24,8 @@
  *
  * Bonus (fete-bonus.js) : écran → manette hand {to, hand, …} et fx {fx} (farces) ; manette → écran bonus {id, b, to}.
  *
+ * Personnages (data/personnages.js) : perso {id, e} demande un changement, l'écran répond welcome ; join {face} propose le préféré du téléphone.
+ * faces {used: [[id, emoji]], pics: [id]} : personnages pris et joueurs avec photo ; part mini-… : vignettes des photos pour les téléphones.
  * Emojis pour rigoler (fete-reactions.js) : manette → écran emo {id, e}.
  *
  * Photos des joueurs : gardées en mémoire seulement, effacées à la fin de la partie.
@@ -32,7 +34,8 @@
 import qrcode from 'qrcode-generator';
 import { h, clear } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
-import { PCOLORS, PEMOJI } from '../core/players.js';
+import { PCOLORS } from '../core/players.js';
+import { PERSOS } from '../data/personnages.js';
 import { confetti, toast } from '../core/fx.js';
 import { icon } from '../icons.js';
 import { ONE, kbd } from '../core/keys.js';
@@ -51,15 +54,16 @@ import { bonusOf, START_HAND, MAX_HAND, usable, drawBonus, defend, applyBonus } 
 import { INKS, ROUGE, BLEU, VERT, JAUNE, SUR_JAUNE } from '../data/encres.js';
 import { AIRS, FAMILLES } from '../data/airs.js';
 import { BRUITS, pickDecoys } from '../data/bruits.js';
+import { MESURES, UNITES } from '../data/mesures.js';
 import { tuneSound, noiseSound, playSound, stopSound } from '../core/synth.js';
 import { savedParty, saveParty, stopParty } from '../core/party-save.js';
 import { tabSeat, knownSeats, saveSeat } from '../core/seat.js';
 import { blobSender, blobReceiver, isImageData } from '../core/blobs.js';
 import { t as tr } from '../core/i18n.js';
 import { canParty, trialLeft } from '../core/premium.js';
+import { TEAMS, avatar, mix, faceOf, faces, persoGrid, thumb, chip, chips, names, withPlaces, endScene, standingsScene, newsOf, awards, podium, souvenir, shrink, souvenirCard, ptsTxt, say, bonusScene } from './fete-ui.js';
 import { reactionLayer, reactionBar } from './fete-reactions.js';
 import { mineScene, beamMeter, mineRules, BEAMS } from './fete-mine.js';
-import { TEAMS, avatar, chip, chips, names, withPlaces, endScene, standingsScene, newsOf, awards, podium, souvenir, shrink, souvenirCard, ptsTxt, say, bonusScene } from './fete-ui.js';
 
 const GOAL = 60;
 /** Joueurs au maximum. Le relais (FeteRoom, dépôt mmosports) doit accepter au moins autant de manettes, plus l'écran. */
@@ -67,7 +71,6 @@ export const MAX_PLAYERS = 16;
 /** À partir de là, les listes passent sur deux colonnes et les 5 premiers marquent au lieu de 3. */
 const CROWD = 9;
 const COLORS = [...PCOLORS, '#999999', '#3377dd', '#a67c52', '#c9b3ff', '#e0368c', '#99993a', '#b8f5ea', '#ffc9a3'];
-const ANIMALS = [...PEMOJI, '🐰', '🐻', '🐮', '🐷', '🦄', '🐲', '🦉', '🐧'];
 /** Couleur assombrie : un texte blanc reste lisible dessus. */
 const darker = (hex) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.66).toString(16).padStart(2, '0')).join('');
 const DURATIONS = [10, 20, 40]; // minutes
@@ -101,7 +104,7 @@ const STATUS = {
 export const EPREUVES = [
   { id: 'race', icon: '🚀', name: 'Course de fusées', how: `Tapez comme des fous. Premier à ${GOAL} !` },
   { id: 'reflex', icon: '⚡', name: 'Réflexe', how: 'Tapez dès que l’écran devient VERT. Trop tôt = grillé ! 3 manches.' },
-  { id: 'count', icon: '🐑', name: 'Compte les moutons', how: 'Tapez une fois pour chaque 🐑 qui passe. Pas pour les 🐐 !' },
+  { id: 'count', icon: '🐑', name: 'Compte les moutons', how: '3 manches : tapez une fois pour chaque 🐑, jamais pour les autres animaux. Troupeaux, demi-tours et brouillard compliquent tout !' },
   { id: 'quiz', icon: '🧠', name: 'Quiz express', how: '5 questions. Répondez sur votre téléphone : juste ET rapide = plus de points.' },
   { id: 'fake', icon: '🕵️', name: 'Vrai ou Fake', how: '6 affirmations étonnantes. Vrai ou faux ? Plus vous êtes rapide, plus ça rapporte.' },
   { id: 'stroop', icon: '🎨', name: 'Couleur piège', how: 'Touchez la COULEUR de l’encre, pas le mot écrit. 8 manches éclair.' },
@@ -126,7 +129,8 @@ export const EPREUVES = [
   { id: 'airs', icon: '🎵', name: 'Blind test', how: 'Montez le son ! Un air connu se joue sur le grand écran : trouvez son titre le plus vite possible. 5 airs.', sound: true },
   { id: 'bruit', icon: '👂', name: 'Quel est ce bruit ?', how: 'Montez le son ! Animal, machine, objet… Écoutez bien et trouvez d’où vient le bruit. 6 bruits.', sound: true },
   { id: 'missing', icon: '👀', name: 'Qu’est-ce qui a disparu ?', how: 'Mémorisez les objets : l’un d’eux va disparaître. Lequel ?' },
-  { id: 'price', icon: '💰', name: 'Le juste prix', how: 'Le prix d’un objet en francs suisses. Le plus proche gagne. 3 manches.' },
+  { id: 'price', icon: '💰', name: 'Le juste prix', how: 'Un prix en francs suisses à deviner, avec celui d’un autre objet comme repère. À 15 % près, c’est gagné. 3 manches.' },
+  { id: 'measure', icon: '📏', name: 'À vue de nez', how: 'Hauteur, poids, longueur, durée… Aidez-vous du repère affiché et tapez votre estimation. Le plus proche gagne. 3 manches.' },
   { id: 'year', icon: '📅', name: 'En quelle année ?', how: 'Un événement historique : tapez l’année. Le plus proche gagne. 3 manches.' },
   { id: 'unique', icon: '🤫', name: 'Le nombre unique', how: 'Choisissez un nombre de 1 à 10. Le plus petit nombre choisi par une seule personne gagne !' },
   { id: 'who', icon: '🫵', name: 'Qui est le plus susceptible… ?', how: 'Votez pour un joueur. Ceux qui votent comme la majorité marquent.', min: 3 },
@@ -168,7 +172,7 @@ export default {
     session.sender ||= blobSender((m) => session.net?.send(m), { to: 'pads' });
     const photos = blobReceiver((m, data) => {
       const p = players.get(m.from);
-      if (p && !p.local && data.length < 60000 && isImageData(data)) { p.photo = data; p.wantPhoto = false; sfx.pop(); lobby(); }
+      if (p && !p.local && data.length < 60000 && isImageData(data)) { p.photo = data; p.wantPhoto = false; sfx.pop(); lobby(); shareFace(p); }
     }, (need, m) => net.send({ type: 'need', to: m.from, ...need }));
     // Dernier écran envoyé aux manettes : renvoyé à un téléphone qui se reconnecte en pleine partie.
     let lastPad = null;
@@ -182,8 +186,24 @@ export default {
 
     const newStats = () => ({ right: 0, time: 0, taps: 0, outs: 0, hits: 0, places: [], ranks: [], climb: 0 });
     const welcome = (p) => net.send({ type: 'welcome', id: p.id, name: p.name, color: p.color, emoji: p.emoji, help: !!p.help, photo: p.wantPhoto ? 1 : 0, room: session.room });
+    // ——— Personnages : un par joueur, au choix ; les photos sont aussi montrées en petit sur les téléphones ———
+    const tellFaces = () => net.send({ type: 'faces', used: [...players.values()].map((p) => [p.id, p.emoji]), pics: [...players.values()].filter((p) => p.photo).map((p) => p.id) });
+    const sendMini = (p) => { if (p.mini) session.sender.send(p.mini.key, p.mini.data); };
+    async function shareFace(p) {
+      const src = p.photo, data = await thumb(src);
+      if (!data || p.photo !== src || !ctx.alive) return;
+      p.mini = { key: `mini-${p.id}-${Date.now()}`, data }; tellFaces(); sendMini(p);
+    }
+    const freeFace = (e, me = null) => PERSOS.includes(e) && ![...players.values()].some((q) => q !== me && q.emoji === e);
+    const setFace = (p, e) => { if (freeFace(e, p)) p.emoji = e; welcome(p); tellFaces(); lobby(); };
+    /** Joueur sur cet écran : son personnage se choisit ici. */
+    function chooseFace(p) {
+      const box = h('div.fete-leave', { onclick: (e) => { if (e.target === box) box.remove(); } }, h('div.panel.fete-persos-panel', h('h2', 'Choisis ton personnage'),
+        persoGrid(p, [...players.values()].filter((q) => q !== p).map((q) => q.emoji), (e) => { sfx.pop(); box.remove(); setFace(p, e); }), h('button.btn', { onclick: () => box.remove() }, 'Annuler')));
+      sfx.click(); ctx.stage.append(box);
+    }
     const late = session.late = new Map(); // arrivés en pleine épreuve : ils entrent à la suivante
-    const addPlayer = (id, name, local = false, dev = null, auto = false) => {
+    const addPlayer = (id, name, local = false, dev = null, auto = false, fav = null) => {
       if (players.has(id)) {
         const q = players.get(id), other = q.dev && dev && q.dev !== dev;
         // reconnexion automatique d'un téléphone remplacé, ou dont l'organisateur a libéré la place : refusée
@@ -191,19 +211,19 @@ export default {
         if (other) net.send({ type: 'freed', id, dev: q.dev });
         q.freed = false; q.dev = dev || q.dev;
         // il reprend sa place : même nom, points, bonus et équipe, et l'écran en cours sur son téléphone
-        const p = players.get(id), was = p.gone; p.gone = false; p.seen = Date.now(); welcome(p); if (lastPad) net.send(lastPad); sendHand(p);
+        const p = players.get(id), was = p.gone; p.gone = false; p.seen = Date.now(); welcome(p); tellFaces(); players.forEach(sendMini); if (lastPad) net.send(lastPad); sendHand(p);
         if (was || other) { if (p.photo) session.sender.send('face-' + id + '-' + Date.now(), p.photo); if (!away().length) door = false; presence(); if (phase !== 'lobby') { sfx.ok(); toast(`👋 ${p.name} est de retour !`); } }
         return;
       }
       // salon plein : au salon, une place abandonnée est donnée au nouveau
       if (phase === 'lobby' && players.size >= MAX_PLAYERS) { const free = [...players.values()].find((p) => p.gone); if (free) players.delete(free.id); }
       if (players.size + late.size >= MAX_PLAYERS) { net.send({ type: 'late', id, full: true }); return; }
-      if (phase === 'play') { late.set(id, [name, dev]); net.send({ type: 'late', id }); return; }
+      if (phase === 'play') { late.set(id, [name, dev, fav]); net.send({ type: 'late', id }); return; }
       const used = [...players.values()].map((p) => p.color);
       const i = Math.max(0, COLORS.findIndex((c) => !used.includes(c)));
       const teamSize = (k) => [...players.values()].filter((p) => p.team === k).length;
-      const p = { id, name: (name || `Joueur ${i + 1}`).slice(0, 14), color: COLORS[i], emoji: ANIMALS[i], pos: 0, local, dev, seen: local ? 0 : Date.now(), pts: 0, st: newStats(), team: teamSize(1) < teamSize(0) ? 1 : 0 };
-      players.set(id, p); welcome(p);
+      const p = { id, name: (name || `Joueur ${i + 1}`).slice(0, 14), color: COLORS[i], emoji: [fav, PERSOS[i], ...PERSOS].find((e) => freeFace(e)), pos: 0, local, dev, seen: local ? 0 : Date.now(), pts: 0, st: newStats(), team: teamSize(1) < teamSize(0) ? 1 : 0 };
+      players.set(id, p); welcome(p); tellFaces(); if (!local) players.forEach(sendMini);
       sfx.pop(); lobby();
     };
     // ——— Bonus : une carte par épreuve et par joueur, jouée sur le téléphone pendant les règles ———
@@ -280,7 +300,7 @@ export default {
         snap?.game?.done.length ? h('button.btn.btn-block', { onclick: () => { snap.stage = 'over'; const s = snap; refresh(true); ctx.restart(s); } }, '🏆 Finir avec le podium') : '',
         h('button.btn.btn-danger.btn-block', { onclick: () => { stopParty(snap); ctx.restart(savedParty()); } }, 'Oui, arrêter la partie')));
     }
-    const letIn = () => { const list = [...late]; late.clear(); const keep = phase; phase = 'between'; list.forEach(([id, [name, dev]]) => addPlayer(id, name, false, dev)); phase = keep; };
+    const letIn = () => { const list = [...late]; late.clear(); const keep = phase; phase = 'between'; list.forEach(([id, [name, dev, fav]]) => addPlayer(id, name, false, dev, false, fav)); phase = keep; };
     /** Joueurs encore là (une manette fermée en pleine partie ne bloque plus les autres). */
     const present = () => [...players.values()].filter((p) => !p.gone).length || 1;
     /** Joueur 1 : le premier téléphone encore là, sinon le premier joueur sur cet écran. */
@@ -292,8 +312,9 @@ export default {
     const num = (id, v) => { const p = players.get(id); const n = Math.round(Number(v)); if (p && onNum && Number.isFinite(n)) onNum(p, Math.max(0, Math.min(99999, n))); };
     const react = reactionLayer(ctx.stage);
     function onMessage(m) {
+      if (m.type === 'join' && typeof m.id === 'string') addPlayer(m.id, String(m.name || ''), false, m.dev, !!m.auto, m.face);
+      if (m.type === 'perso' && players.has(m.id)) setFace(players.get(m.id), m.e);
       if (m.type === 'emo' && players.has(m.id)) react(players.get(m.id), m.e);
-      if (m.type === 'join' && typeof m.id === 'string') addPlayer(m.id, String(m.name || ''), false, m.dev, !!m.auto);
       if (m.type === 'leave') {
         late.delete(m.id);
         const p = players.get(m.id); if (p && (!m.dev || !p.dev || m.dev === p.dev)) setGone(p);
@@ -304,7 +325,7 @@ export default {
       if (m.type === 'bonus' && players.has(m.id)) playBonus(players.get(m.id), m.b, m.to);
       if (m.type === 'help' && players.has(m.id)) setHelp(players.get(m.id), !!m.on);
       if (m.type === 'part' && players.has(m.from)) photos.part(m);
-      if (m.type === 'nophoto' && players.has(m.id)) { players.get(m.id).photo = null; lobby(); }
+      if (m.type === 'nophoto' && players.has(m.id)) { const p = players.get(m.id); p.photo = p.mini = null; tellFaces(); lobby(); }
       if (m.type === 'tap') tap(m.id);
       if (m.type === 'pick') pick(m.id, m.k);
       if (m.type === 'num') num(m.id, m.v);
@@ -320,7 +341,7 @@ export default {
     if (!back) players.forEach((p) => { if (p.gone) players.delete(p.id); });
     if (!back && players.size) padState({ phase: 'lobby' });
     session.onStatus = () => lobby();
-    ctx.onCleanup(() => { unsub?.(); photos.clear(); session.onStatus = null; players.forEach((p) => { p.photo = null; }); });
+    ctx.onCleanup(() => { unsub?.(); photos.clear(); session.onStatus = null; players.forEach((p) => { p.photo = p.mini = null; }); });
     const locals = () => [...players.values()].filter((p) => p.local);
     // Joueurs sur cet écran : les 4 premiers ont aussi une touche du clavier (S, L, V, P)
     const keyOf = (p) => ONE[locals().indexOf(p)];
@@ -328,7 +349,7 @@ export default {
     // Réponses des joueurs sur cet écran (souris / doigt)
     const localChoices = (choices, only = null) => h('div', { style: { display: 'grid', gap: '6px', width: '100%', maxWidth: '760px' } }, locals().filter((p) => !only || only.includes(p)).map((p) => h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' } },
       h('b', { style: { color: p.color, minWidth: '90px' } }, `${p.emoji} ${p.name}`),
-      choices.map((c) => h('button.btn.btn-sm', { style: { background: c.c, color: c.f || '#fff', borderColor: c.c, minWidth: '54px' }, onclick: () => pick(p.id, c.k) }, c.s || c.t)))));
+      choices.map((c) => h('button.btn.btn-sm', { style: { background: c.c, color: c.f || '#fff', borderColor: c.c, minWidth: '54px' }, onclick: () => pick(p.id, c.k) }, c.p && players.get(c.p)?.photo ? avatar(players.get(c.p), 28) : c.s || c.t)))));
     const localNumbers = () => h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center' } }, locals().map((p) => {
       const inp = h('input.input', { type: 'number', inputMode: 'numeric', min: 0, placeholder: '?', style: { width: '90px', textAlign: 'center' } });
       const send = () => { if (inp.value !== '') { num(p.id, inp.value); inp.disabled = true; } };
@@ -386,7 +407,7 @@ export default {
             h('button.btn.btn-sm', { onclick: () => window.open(url, '_blank'), html: icon('share', 16) + ' Ouvrir une manette (nouvel onglet)' })),
           h('div.panel', { style: { padding: '22px', display: 'grid', gap: '14px' } },
             h('h2', { style: { fontSize: '24px' } }, `Joueurs (${list.length}/${MAX_PLAYERS})`),
-            list.length ? h('div.players-list', { class: `${list.length > 4 ? 'fete-two' : ''} ${list.length >= CROWD ? 'fete-dense' : ''}` }, list.map((p) => h('div.player-row', { class: p.gone ? 'gone' : '', style: teamed ? { cursor: 'pointer' } : {}, onclick: () => { if (teamed) { p.team = 1 - p.team; sfx.tick(); lobby(); } } }, avatar(p, list.length >= CROWD ? 30 : 44), h('b', { style: { color: p.color, flex: 1, textAlign: 'left' } }, p.name), teamed ? h('span', { style: { fontSize: '20px' } }, TEAMS[p.team].e) : '', h('button.fete-help', { type: 'button', 'aria-pressed': String(!!p.help), 'aria-label': 'Coup de pouce', title: 'Coup de pouce : un avantage dans les épreuves de vitesse', onclick: (e) => { e.stopPropagation(); sfx.tick(); setHelp(p, !p.help); } }, '⏳'), p.gone ? h('button.btn.btn-sm', { onclick: (e) => { e.stopPropagation(); players.delete(p.id); lobby(); } }, '📵 Retirer') : h('span.chip', list.length > 4 ? (p.local ? '🖥️' : '📱') : p.local ? 'sur cet écran' : '📱 manette', p.local && keyOf(p) ? kbd(keyOf(p)[0]) : ''))))
+            list.length ? h('div.players-list', { class: `${list.length > 4 ? 'fete-two' : ''} ${list.length >= CROWD ? 'fete-dense' : ''}` }, list.map((p) => h('div.player-row', { class: p.gone ? 'gone' : '', style: teamed ? { cursor: 'pointer' } : {}, onclick: () => { if (teamed) { p.team = 1 - p.team; sfx.tick(); lobby(); } } }, p.local ? h('button.fete-av-btn', { type: 'button', 'aria-label': 'Changer de personnage', title: 'Changer de personnage', onclick: (e) => { e.stopPropagation(); chooseFace(p); } }, avatar(p, list.length >= CROWD ? 30 : 44)) : avatar(p, list.length >= CROWD ? 30 : 44), h('b', { style: { color: p.color, flex: 1, textAlign: 'left' } }, p.name), teamed ? h('span', { style: { fontSize: '20px' } }, TEAMS[p.team].e) : '', h('button.fete-help', { type: 'button', 'aria-pressed': String(!!p.help), 'aria-label': 'Coup de pouce', title: 'Coup de pouce : un avantage dans les épreuves de vitesse', onclick: (e) => { e.stopPropagation(); sfx.tick(); setHelp(p, !p.help); } }, '⏳'), p.gone ? h('button.btn.btn-sm', { onclick: (e) => { e.stopPropagation(); players.delete(p.id); tellFaces(); lobby(); } }, '📵 Retirer') : h('span.chip', list.length > 4 ? (p.local ? '🖥️' : '📱') : p.local ? 'sur cet écran' : '📱 manette', p.local && keyOf(p) ? kbd(keyOf(p)[0]) : ''))))
               : h('p.muted', 'En attente des manettes… Scanne le QR code avec un téléphone, ou ajoute des joueurs sur cet écran pour tester.'),
             h('button.btn', { onclick: () => addPlayer('local-' + players.size, null, true), disabled: players.size >= MAX_PLAYERS }, '+ Joueur sur cet écran'),
             settings,
@@ -452,7 +473,7 @@ export default {
     }
 
     const RUN = { race: raceGame, reflex: reflexGame, count: countGame, quiz: quizGame, fake: fakeGame, stroop: stroopGame, calc: calcGame, poll: pollGame, guess: guessGame, memo: memoGame, bomb: bombGame, chrono: chronoGame, balloon: balloonGame,
-      gauge: gaugeGame, simon: simonGame, rhythm: rhythmGame, blind: blindCountGame, nerves: nervesGame, higher: higherGame, capital: capitalGame, film: emojiFilmGame, compare: compareGame, odd: oddGame, zoom: zoomGame, airs: airsGame, bruit: bruitGame, missing: missingGame, price: priceGame, year: yearGame, unique: uniqueGame, who: whoGame, mine: mineGame };
+      gauge: gaugeGame, simon: simonGame, rhythm: rhythmGame, blind: blindCountGame, nerves: nervesGame, higher: higherGame, capital: capitalGame, film: emojiFilmGame, compare: compareGame, odd: oddGame, zoom: zoomGame, airs: airsGame, bruit: bruitGame, missing: missingGame, price: priceGame, measure: measureGame, year: yearGame, unique: uniqueGame, who: whoGame, mine: mineGame };
     const banner = (txt) => h('div.big-msg', { style: { textAlign: 'center' } }, txt);
 
     /** Attend ms, ou que le joueur 1 (ou le bouton de l'écran) passe à la suite. */
@@ -521,7 +542,7 @@ export default {
       if (from) { await regroup(); if (!ctx.alive) return; } else players.forEach((p) => { if (p.gone) players.delete(p.id); });
       if (!players.size) { phase = 'lobby'; presence(); return; }
       const teams = from ? from.teams : session.teams && players.size >= 4;
-      session.sender.clear();
+      session.sender.clear(); players.forEach(sendMini); // vignettes pas encore arrivées
       if (from) { order = from.order; pool = from.pool; }
       else {
         players.forEach((p) => { p.pts = 0; p.st = newStats(); p.hand = p.fresh = null; });
@@ -610,7 +631,7 @@ export default {
       padState({ phase: 'end', rows, phrase, who, won: winners.map((p) => p.id) });
       for (const [p, a] of titles) { list.append(h('div.fete-award', avatar(p, 50), h('div', h('b', a.title), h('small', { translate: 'no', style: { color: p.color, fontWeight: 800 } }, p.name), h('small', ' · '), h('small', a.desc)), h('span.ic', a.icon))); sfx.pop(); await ctx.wait(Math.min(700, 5600 / titles.size)); if (!ctx.alive) return; }
       await pic; if (!ctx.alive) return;
-      const finish = () => { stopParty(snap); snap = null; ctx.end({ emoji: teams && top.length === 1 ? (top[0].label === TEAMS[0].name ? '🔴' : '🔵') : winners[0].emoji, title: headline, display: '🏆', label: `${players.size} joueur${players.size > 1 ? 's' : ''} · ${done.length} épreuve${done.length > 1 ? 's' : ''}`, win: true, multi: true, extra: url ? souvenirCard(url) : null }); };
+      const finish = () => { stopParty(snap); snap = null; ctx.end({ emoji: teams && top.length === 1 ? (top[0].label === TEAMS[0].name ? '🔴' : '🔵') : winners[0].photo ? avatar(winners[0], 88) : winners[0].emoji, title: headline, display: '🏆', label: `${players.size} joueur${players.size > 1 ? 's' : ''} · ${done.length} épreuve${done.length > 1 ? 's' : ''}`, win: true, multi: true, extra: url ? souvenirCard(url) : null }); };
       bar.append(h('button.btn.btn-primary.btn-lg', { onclick: finish }, '📸 Image souvenir et suite'));
     }
     /** Résultat d'une épreuve. val(p) : plus grand = mieux, égal = ex æquo, null = aucun point ; detail(p) : texte affiché. */
@@ -644,7 +665,7 @@ export default {
         const got = new Map(), seqs = new Map(), t0 = performance.now();
         const info = answered(got, due());
         draw(info, timerBar(ms), localChoices(choices.map((c, i) => ({ ...c, s: c.s || c.t, k: c.k ?? i })), only));
-        padState({ phase: 'choose', label, out, count, cols, slow: slow(), cut: jokers(choices.length, good), choices: choices.map((c, i) => ({ k: c.k ?? i, t: c.t, c: c.c, f: c.f, s: c.s })) });
+        padState({ phase: 'choose', label, out, count, cols, slow: slow(), cut: jokers(choices.length, good), choices: choices.map((c, i) => ({ k: c.k ?? i, t: c.t, c: c.c, f: c.f, s: c.s, p: c.p })) });
         let over = false;
         const finish = () => { if (over) return; over = true; onPick = null; res(got); };
         onPick = (p, k) => {
@@ -825,8 +846,8 @@ export default {
         const face = h('div', { style: { fontSize: 'min(40vw,200px)', transition: 'transform .1s' } }, '💣');
         const who = h('div.big-msg', { style: { textAlign: 'center' } });
         const sendPad = () => padState({ phase: 'play', label: '😅 Ouf, pas toi… pour l’instant', per: { [holder.id]: '💣 TU AS LA BOMBE ! TAPE !' } });
-        const paint = () => { who.textContent = `${holder.emoji} ${holder.name} a la bombe !`; who.style.color = holder.color; face.animate([{ transform: 'scale(1.2) rotate(-10deg)' }, { transform: 'scale(1)' }], { duration: 200 }); };
-        scene.replaceChildren(h('p.faint', `💣 Encore ${alive.length} en jeu${out.length ? ' · éliminés : ' + out.map((p) => p.emoji).join(' ') : ''}`), face, who, localPads());
+        const paint = () => { who.replaceChildren(...mix('{0} {1} a la bombe !', ...faceOf(holder, 72))); who.style.color = holder.color; face.animate([{ transform: 'scale(1.2) rotate(-10deg)' }, { transform: 'scale(1)' }], { duration: 200 }); };
+        scene.replaceChildren(h('p.faint', `💣 Encore ${alive.length} en jeu`, out.length ? [' · éliminés : ', faces(out)] : ''), face, who, localPads());
         paint(); sendPad();
         // à beaucoup de joueurs, les mèches sont plus courtes pour que l'épreuve ne traîne pas
         let got = 0; // instant où le porteur actuel a reçu la bombe
@@ -843,7 +864,7 @@ export default {
         onTap = null; if (!ctx.alive) return [];
         out.push(holder); alive = alive.filter((q) => q !== holder);
         sfx.bad(); vibrate(200); pause(`💥 ${holder.name} a explosé !`);
-        holder.st.outs++; face.textContent = '💥'; who.textContent = `${holder.emoji} ${holder.name} a explosé !`;
+        holder.st.outs++; face.textContent = '💥'; who.replaceChildren(...mix('{0} {1} a explosé !', ...faceOf(holder, 72)));
         await ctx.wait(alive.length >= 6 ? 1500 : 2400); if (!ctx.alive) return [];
       }
       return fin((p) => (alive.includes(p) ? 100 : out.indexOf(p) + 1), (p) => (alive.includes(p) ? '🛡️ survivant' : `💥 explosion n° ${out.indexOf(p) + 1}`));
@@ -913,7 +934,7 @@ export default {
         }));
         const open = (s) => !s.pop && !s.tied;
         const lanes = h('div', { style: { display: 'flex', gap: '14px', justifyContent: 'center', alignItems: 'flex-end', flexWrap: 'wrap', minHeight: '260px', width: '100%', maxWidth: '1000px' } },
-          [...st].map(([p, s]) => h('div', { style: { display: 'grid', justifyItems: 'center', gap: '4px', width: '96px' } }, s.face, h('b', { style: { color: p.color, fontSize: '14px' } }, `${p.emoji} ${p.name}`), s.info)));
+          [...st].map(([p, s]) => h('div', { style: { display: 'grid', justifyItems: 'center', gap: '4px', width: '96px' } }, s.face, h('b', { style: { color: p.color, fontSize: '14px', display: 'grid', justifyItems: 'center', gap: '2px', maxWidth: '100%' } }, avatar(p, size < 1 ? 34 : 48), h('span', { translate: 'no' }, p.name)), s.info)));
         const note = h('p.muted', { style: { textAlign: 'center' } }, 'Même limite secrète pour tous. S’il tremble, il va bientôt éclater !');
         const pads = () => padState({ phase: 'play', label: '🎈 Tape pour gonfler… arrête-toi à temps !', per: Object.fromEntries([...st].filter(([, s]) => !open(s)).map(([p, s]) => [p.id, s.pop ? '💥 Éclaté !' : '🪢 Ballon noué !'])) });
         scene.replaceChildren(h('p.faint', `🎈 Manche ${r + 1} sur ${ROUNDS}`), banner('🎈 Gonflez… mais pas trop !'), lanes, note, localPads());
@@ -994,7 +1015,7 @@ export default {
         await new Promise((res) => {
           onTap = (p) => {
             if (winner || burnt.has(p)) return;
-            if (!green) { burnt.add(p); info.textContent = `${p.emoji} ${p.name} est grillé·e !`; sfx.bad(); if (burnt.size >= present()) { winner = { none: true }; ctx.timeout(res, 1200); } return; }
+            if (!green) { burnt.add(p); info.replaceChildren(...mix('{0} {1} est grillé·e !', ...faceOf(p, 34))); sfx.bad(); if (burnt.size >= present()) { winner = { none: true }; ctx.timeout(res, 1200); } return; }
             const ms = performance.now() - greenAt, lead = tried.size === 0;
             if (tried.has(p)) return;
             tried.set(p, { ms, v: ms * (p.help ? 0.6 : 1) });
@@ -1005,7 +1026,7 @@ export default {
           };
           const settle = () => {
             const [p, { ms }] = [...tried].sort((a, b) => a[1].v - b[1].v)[0];
-            winner = p; wins.set(p, wins.get(p) + 1); bestMs.set(p, Math.min(bestMs.get(p) ?? 1e9, Math.round(ms))); pad.textContent = `${p.emoji} ${p.name} !`; pad.style.background = p.color; sfx.ok(); ctx.timeout(res, 1500);
+            winner = p; wins.set(p, wins.get(p) + 1); bestMs.set(p, Math.min(bestMs.get(p) ?? 1e9, Math.round(ms))); pad.replaceChildren(h('div', { style: { display: 'grid', justifyItems: 'center', gap: '8px' } }, avatar(p, 130), h('span', { translate: 'no' }, `${p.name} !`))); pad.style.background = darker(p.color); sfx.ok(); ctx.timeout(res, 1500);
           };
           ctx.timeout(() => { if (winner) return; green = true; greenAt = performance.now(); pad.style.background = '#2ecc71'; pad.textContent = 'MAINTENANT !'; sfx.go(); net.send({ type: 'state', phase: 'play', label: '⚡ TAPE !' }); }, 1800 + Math.random() * 3200);
         });
@@ -1014,25 +1035,59 @@ export default {
       return finScore(wins, (p, n) => (n ? `${n} manche${n > 1 ? 's' : ''} · ${bestMs.get(p)} ms` : '0 manche'));
     }
 
-    // 🐑 Compte les moutons : un tap par mouton, les chèvres sont des pièges
+    // 🐑 Compte les moutons : un tap par mouton, les autres animaux sont des pièges. Trois manches de plus en plus dures.
     async function countGame() {
-      const taps = new Map([...players.values()].map((p) => [p, 0]));
-      const field = h('div', { style: { position: 'relative', width: 'min(92vw,800px)', height: 'min(50vh,400px)', borderRadius: '28px', background: 'linear-gradient(#5ec576,#2f8f4e)', overflow: 'hidden' } });
-      scene.replaceChildren(banner('🐑 Comptez les moutons !'), field, localPads());
-      net.send({ type: 'state', phase: 'countdown' });
-      await ctx.countdown(); if (!ctx.alive) return [];
-      net.send({ type: 'state', phase: 'play', label: '🐑 Tape pour chaque mouton' });
-      onTap = (p) => { taps.set(p, taps.get(p) + 1); sfx.tick(); };
-      let sheep = 0; const total = 14 + Math.floor(Math.random() * 8);
-      for (let i = 0; i < total; i++) {
-        const goat = i > 2 && Math.random() < 0.3; if (!goat) sheep++;
-        const y = 10 + Math.random() * 70, dur = calm(1300 + Math.random() * 900);
-        const el = h('span', { style: { position: 'absolute', top: y + '%', left: '-12%', fontSize: '52px' } }, goat ? '🐐' : '🐑');
-        field.append(el); el.animate([{ left: '-12%' }, { left: '108%' }], { duration: dur, easing: 'linear' }).onfinish = () => el.remove();
-        await ctx.wait(calm(300 + Math.random() * 650)); if (!ctx.alive) return [];
+      const LANES = 7, TRAPS = ['🐐', '🐩', '🐇'];
+      const ROUNDS = [
+        { name: '🌼 Le pré : ils arrivent des deux côtés', n: 14, traps: 1, herd: 1, back: 0, gap: [350, 850] },
+        { name: '🐾 Le troupeau : par groupes, avec des demi-tours', n: 20, traps: 2, herd: 3, back: 0.2, gap: [650, 1100] },
+        { name: '🌫️ Le brouillard : on ne les voit pas toujours', n: 24, traps: 3, herd: 4, back: 0.25, gap: [600, 1000], fog: true },
+      ];
+      const everyone = [...players.values()], gaps = new Map(everyone.map((p) => [p, 0])), total = new Map(everyone.map((p) => [p, 0]));
+      let exact = 0;
+      for (const [r, R] of ROUNDS.entries()) {
+        const taps = new Map(everyone.map((p) => [p, 0])), free = Array(LANES).fill(0);
+        const field = h('div', { style: { position: 'relative', width: 'min(92vw,800px)', height: 'min(50vh,400px)', borderRadius: '28px', background: R.fog ? 'linear-gradient(#5f8f86,#3a665c)' : 'linear-gradient(#5ec576,#2f8f4e)', overflow: 'hidden' } });
+        if (R.fog) for (const left of [20, 58]) field.append(h('div', { style: { position: 'absolute', zIndex: 2, top: 0, bottom: 0, left: `${left}%`, width: '22%', background: 'linear-gradient(90deg,transparent,#dfe8ec 14%,#dfe8ec 86%,transparent)' } }));
+        scene.replaceChildren(h('p.faint', `🐑 Manche ${r + 1} sur ${ROUNDS.length}`), banner(R.name), field, h('p.muted', 'Un tap par 🐑, rien pour les autres. Un demi-tour ne compte qu’une fois !'), localPads());
+        padState({ phase: 'countdown' });
+        await ctx.countdown(); if (!ctx.alive) return [];
+        padState({ phase: 'play', label: '🐑 Tape pour chaque mouton' });
+        onTap = (p) => { taps.set(p, taps.get(p) + 1); sfx.tick(); };
+        let sheep = 0, last = 0;
+        const send = (emoji) => {
+          // un seul animal à la fois par couloir : on peut toujours les distinguer
+          const now = performance.now(), open = free.map((t, i) => i).filter((i) => free[i] <= now);
+          const lane = open.length ? pickN(open, 1)[0] : free.indexOf(Math.min(...free));
+          const right = Math.random() < 0.5, back = Math.random() < R.back, dur = calm(1500 + Math.random() * 900) * (back ? 1.25 : 1);
+          free[lane] = now + dur; last = Math.max(last, now + dur);
+          const from = right ? '-12%' : '108%', to = right ? '108%' : '-12%', turn = `${right ? rnd(40, 70) : rnd(25, 55)}%`;
+          const [ahead, behind] = right ? ['scaleX(-1)', 'scaleX(1)'] : ['scaleX(1)', 'scaleX(-1)']; // les emojis regardent à gauche
+          const el = h('span', { style: { position: 'absolute', top: `${3 + lane * 12.5}%`, left: from, fontSize: 'min(6vh,48px)', lineHeight: 1.1 } }, emoji);
+          field.append(el);
+          el.animate(back ? [{ left: from, transform: ahead }, { left: turn, transform: ahead, offset: 0.5 }, { left: turn, transform: behind, offset: 0.5 }, { left: from, transform: behind }]
+            : [{ left: from, transform: ahead }, { left: to, transform: ahead }], { duration: dur, easing: 'linear', fill: 'forwards' }).onfinish = () => el.remove();
+          if (emoji === '🐑') sheep++;
+        };
+        for (let i = 0; i < R.n;) {
+          const size = Math.min(R.n - i, rnd(1, R.herd));
+          for (let k = 0; k < size; k++, i++) {
+            send(i > 1 && Math.random() < 0.35 ? TRAPS[rnd(0, R.traps - 1)] : '🐑');
+            await ctx.wait(calm(160)); if (!ctx.alive) return [];
+          }
+          await ctx.wait(calm(rnd(...R.gap))); if (!ctx.alive) return [];
+        }
+        await ctx.wait(Math.max(0, last - performance.now()) + 700); onTap = null; if (!ctx.alive) return [];
+        const off = (p) => Math.abs(taps.get(p) - sheep);
+        // coup de pouce : une erreur pardonnée par manche
+        everyone.forEach((p) => { total.set(p, total.get(p) + taps.get(p)); gaps.set(p, gaps.get(p) + Math.max(0, off(p) - (p.help ? 1 : 0))); });
+        exact += sheep;
+        pause('Regarde l’écran'); sfx.ok();
+        const ranked = everyone.filter((p) => !p.gone).sort((a, b) => off(a) - off(b));
+        scene.replaceChildren(h('p.faint', `🐑 Manche ${r + 1} sur ${ROUNDS.length}`), banner(`Il y avait ${sheep} moutons 🐑`), rows(ranked, (p) => `${taps.get(p)} ${off(p) ? `(${taps.get(p) > sheep ? '+' : ''}${taps.get(p) - sheep})` : '🎯'}`));
+        await ctx.wait(calm(3800)); if (!ctx.alive) return [];
       }
-      await ctx.wait(calm(2200)); onTap = null; if (!ctx.alive) return [];
-      return fin((p) => (taps.get(p) ? -Math.abs(taps.get(p) - sheep) : null), (p) => `${taps.get(p)} ${taps.get(p) === sheep ? '🎯' : ''}`, `Il y avait ${sheep} moutons 🐑`);
+      return fin((p) => (total.get(p) ? -gaps.get(p) : null), (p) => (gaps.get(p) ? `${gaps.get(p)} d’écart` : 'sans faute 🎯'), `${exact} moutons en 3 manches · le plus petit écart gagne`);
     }
     // ——— Épreuves 14 à 30 ———
     /** Course de survie au gros bouton : renvoie le classement (derniers éliminés en premier). */
@@ -1051,7 +1106,7 @@ export default {
         const tick = () => { x = 0.5 - 0.5 * Math.cos(((performance.now() - t0) / 1000) * speed * Math.PI); cursor.style.left = `${x * 100}%`; raf = requestAnimationFrame(tick); };
         tick(); ctx.onCleanup(() => cancelAnimationFrame(raf));
         await new Promise((res) => {
-          onTap = (p) => { if (hits.has(p)) return; hits.set(p, x); sfx.tick(); marks.append(h('span', { style: { position: 'absolute', left: `${x * 100}%`, top: '-34px', transform: 'translateX(-50%)', fontSize: '24px' } }, p.emoji)); if (hits.size >= present()) ctx.timeout(res, 500); };
+          onTap = (p) => { if (hits.has(p)) return; hits.set(p, x); sfx.tick(); marks.append(h('span', { style: { position: 'absolute', left: `${x * 100}%`, top: '-38px', transform: 'translateX(-50%)' } }, avatar(p, 34))); if (hits.size >= present()) ctx.timeout(res, 500); };
           ctx.timeout(res, calm(6000));
         });
         cancelAnimationFrame(raf); onTap = null; if (!ctx.alive) return [];
@@ -1080,7 +1135,7 @@ export default {
         if (go && alive.some((p) => p.help && !p.gone && !tapped.has(p))) { const late = onTap; onTap = (p) => { if (p.help) late(p); }; await ctx.wait(500); }
         onTap = null; if (!ctx.alive) return [];
         const bad = alive.filter((p) => (go ? !tapped.has(p) : tapped.has(p)));
-        if (bad.length && bad.length < alive.length) { alive = alive.filter((p) => !bad.includes(p)); bad.forEach((p) => { p.st.outs++; out.set(p, r + 1); }); sfx.bad(); info.textContent = `Éliminé${bad.length > 1 ? 's' : ''} : ${bad.map((p) => p.emoji + ' ' + p.name).join(', ')}`; }
+        if (bad.length && bad.length < alive.length) { alive = alive.filter((p) => !bad.includes(p)); bad.forEach((p) => { p.st.outs++; out.set(p, r + 1); }); sfx.bad(); info.replaceChildren(...mix('Éliminé{0} : {1}', bad.length > 1 ? 's' : '', faces(bad, 34, true))); }
         else if (bad.length) info.textContent = 'Tout le monde s’est trompé… on continue !';
         sign.textContent = ''; sign.style.background = 'rgba(255,255,255,.06)';
         await ctx.wait(calm(500 + Math.random() * 900)); if (!ctx.alive) return [];
@@ -1128,7 +1183,7 @@ export default {
       padState({ phase: 'play', label: '😬 Tape juste avant l’explosion !' });
       const t0 = performance.now();
       const shake = ctx.interval(() => face.animate([{ transform: 'rotate(-6deg)' }, { transform: 'rotate(6deg)' }, { transform: 'rotate(0)' }], { duration: 200 }), 900);
-      onTap = (p) => { if (at.has(p)) return; at.set(p, performance.now() - t0); sfx.tick(); info.textContent = `${[...at.keys()].map((q) => q.emoji).join(' ')} se sont mis à l’abri`; };
+      onTap = (p) => { if (at.has(p)) return; at.set(p, performance.now() - t0); sfx.tick(); info.replaceChildren(...mix('{0} se sont mis à l’abri', faces([...at.keys()], 40))); };
       await ctx.wait(end); clearInterval(shake); onTap = null; if (!ctx.alive) return [];
       face.textContent = '💥'; sfx.boom?.(); vibrate(200);
       players.forEach((p) => { if (!at.has(p)) p.st.outs++; });
@@ -1144,13 +1199,13 @@ export default {
       let cur = rnd(4, 10);
       for (let r = 0; r < 10 && alive.length > 0 && !(alive.length === 1 && players.size > 1); r++) {
         const choices = [{ t: 'Plus haut', s: '⬆️', c: VERT }, { t: 'Plus bas', s: '⬇️', c: ROUGE }];
-        const got = await ask({ label: `🃏 Après ${NAMES[cur]} ?`, choices, cols: 1, ms: 8000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🃏 Carte ${r + 1} · encore en jeu : ${alive.map((p) => p.emoji).join(' ')}`), card(cur), banner('La suivante sera plus haute ou plus basse ?'), bar, info, loc) });
+        const got = await ask({ label: `🃏 Après ${NAMES[cur]} ?`, choices, cols: 1, ms: 8000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', mix('🃏 Carte {0} · encore en jeu : {1}', String(r + 1), faces(alive))), card(cur), banner('La suivante sera plus haute ou plus basse ?'), bar, info, loc) });
         if (!ctx.alive) return [];
         let nxt = rnd(1, 13); while (nxt === cur) nxt = rnd(1, 13);
         const good = nxt > cur ? 0 : 1;
         const bad = alive.filter((p) => got.get(p)?.k !== good);
         pause('Regarde l’écran');
-        scene.replaceChildren(h('div', { style: { display: 'flex', gap: '20px', alignItems: 'center' } }, card(cur), h('span', { style: { fontSize: '40px' } }, '→'), card(nxt)), banner(good === 0 ? '⬆️ Plus haut !' : '⬇️ Plus bas !'), h('p', bad.length ? `Éliminé${bad.length > 1 ? 's' : ''} : ${bad.map((p) => p.emoji + ' ' + p.name).join(', ')}` : 'Personne d’éliminé 👏'));
+        scene.replaceChildren(h('div', { style: { display: 'flex', gap: '20px', alignItems: 'center' } }, card(cur), h('span', { style: { fontSize: '40px' } }, '→'), card(nxt)), banner(good === 0 ? '⬆️ Plus haut !' : '⬇️ Plus bas !'), h('p', bad.length ? mix('Éliminé{0} : {1}', bad.length > 1 ? 's' : '', faces(bad, 34, true)) : 'Personne d’éliminé 👏'));
         bad.length ? sfx.bad() : sfx.ok();
         bad.forEach((p) => { p.st.outs++; out.set(p, r + 1); });
         alive = alive.filter((p) => !bad.includes(p)); cur = nxt;
@@ -1284,7 +1339,8 @@ export default {
         scene.replaceChildren(h('p.faint', `👀 Manche ${r + 1} sur ${ROUNDS} · ${n} objets`), banner('Mémorisez !'), show(set), timerBar(calm(4500)));
         await ctx.wait(calm(4500)); if (!ctx.alive) return [];
         scene.replaceChildren(banner('🙈'), h('div', { style: { fontSize: '90px' } }, '🌫️')); await ctx.wait(900);
-        const opts = shuffle([gone, ...pickN(set.filter((s) => s !== gone), 3)]);
+        // Les leurres n'étaient pas dans la série : regarder l'écran ne permet pas de trouver par élimination.
+        const opts = shuffle([gone, ...pickN(ZOOM.filter((z) => !set.includes(z)), 3)]);
         const good = opts.indexOf(gone), choices = opts.map(([e, t], i) => ({ t, s: e, c: TILES[i].c, f: TILES[i].f }));
         const got = await ask({ label: '👀 Lequel a disparu ?', choices, good, ms: 10000, draw: (info, bar, loc) => scene.replaceChildren(banner('Lequel a disparu ?'), show(shuffle(set.filter((s) => s !== gone))), tilesGrid(choices), bar, info, loc) });
         if (!ctx.alive) return [];
@@ -1296,25 +1352,44 @@ export default {
       }
       return finScore(score);
     }
-    /** Estimations au pavé numérique : le plus proche +3, puis +2, +1, pile juste +2. */
-    async function estimateRounds({ title, items, unit = '', fmtV = String }) {
+    /**
+     * Estimations au pavé numérique : le plus proche +3, puis +2, +1, dans le mille +2. À égalité d'écart, mêmes points.
+     * items : { emoji, q, label, answer, unit?, hint? (repère affiché), lo?, hi? (marge acceptée comme juste), note? }
+     */
+    async function estimateRounds({ title, items }) {
       const score = new Map();
       for (let r = 0; r < items.length; r++) {
-        const it = items[r];
-        const got = await askNumber({ label: it.label, ms: 20000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `${title} · ${r + 1} sur ${items.length}`), h('div', { style: { fontSize: '90px' } }, it.emoji), qText(it.q, 38), bar, info, loc) });
+        const it = items[r], { unit = '', lo = it.answer, hi = it.answer } = it;
+        const off = (v) => (v >= lo && v <= hi ? 0 : Math.abs(v - it.answer));
+        const got = await askNumber({ label: it.label, ms: 20000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `${title} · ${r + 1} sur ${items.length}`), h('div', { style: { fontSize: '90px' } }, it.emoji), qText(it.q, 38), it.hint ? h('div.fete-hint', h('b', '💡 Repère'), h('span', it.hint)) : '', bar, info, loc) });
         if (!ctx.alive) return [];
-        const ranked = [...got].sort((a, b) => Math.abs(a[1] - it.answer) - Math.abs(b[1] - it.answer));
-        ranked.forEach(([p, v], i) => score.set(p, (score.get(p) || 0) + Math.max(0, 3 - i) + (v === it.answer ? 2 : 0)));
+        const ranked = [...got].sort((a, b) => off(a[1]) - off(b[1]));
+        ranked.forEach(([p, v]) => { const ahead = ranked.filter(([, w]) => off(w) < off(v)).length; score.set(p, (score.get(p) || 0) + Math.max(0, 3 - ahead) + (off(v) === 0 ? 2 : 0)); });
         pause('Regarde l’écran'); sfx.ok();
-        scene.replaceChildren(h('div', { style: { fontSize: '70px' } }, it.emoji), qText(it.q, 26), banner(`Réponse : ${fmtV(it.answer)}${unit}`), ranked.length ? '' : h('p.muted', 'Personne n’a répondu 😅'), rows(ranked.map(([p]) => p), (p) => `${fmtV(got.get(p))}${unit} ${got.get(p) === it.answer ? '🎯' : ''}`));
+        scene.replaceChildren(h('div', { style: { fontSize: '70px' } }, it.emoji), qText(it.q, 26), banner(`Réponse : ${it.answer}${unit}`), it.note ? h('p.muted', it.note) : '', ranked.length ? '' : h('p.muted', 'Personne n’a répondu 😅'), rows(ranked.map(([p]) => p), (p) => `${off(got.get(p)) === 0 ? '🎯 ' : ''}${got.get(p)}${unit}`));
         await ctx.wait(calm(3800)); if (!ctx.alive) return [];
       }
       return finScore(score);
     }
-    // 💰 Le juste prix (arrondi au franc)
+    // 💰 Le juste prix (arrondi au franc) : un autre prix sert de repère, et la marge absorbe les écarts d'un magasin à l'autre
     async function priceGame() {
-      const items = pickNew('fete:prix', ITEMS.filter((i) => i[2] >= 3 && i[2] <= 9999), 3).map(([emoji, name, price]) => ({ emoji, q: `${name} : combien de francs ?`, label: '💰 Prix en CHF ?', answer: Math.round(price) }));
-      return estimateRounds({ title: '💰 Le juste prix', items, unit: ' CHF' });
+      const pool = ITEMS.filter((i) => i[2] >= 3 && i[2] <= 9999), picked = pickNew('fete:prix', pool, 3);
+      const items = picked.map(([emoji, name, price]) => {
+        const answer = Math.round(price), margin = Math.max(1, answer * 0.15), step = answer >= 1000 ? 50 : answer >= 100 ? 5 : 1;
+        const lo = Math.round((answer - margin) / step) * step, hi = Math.round((answer + margin) / step) * step;
+        // repère du même ordre de grandeur, plus cher ou moins cher au hasard, sinon le plus voisin
+        const others = pool.filter((o) => !picked.includes(o)), gap = (o) => Math.abs(Math.log(o[2] / price));
+        const near = others.filter((o) => gap(o) >= Math.log(1.4) && gap(o) <= Math.log(4));
+        const side = shuffle([true, false]).map((up) => near.filter((o) => o[2] > price === up)).find((l) => l.length);
+        const ref = side ? pickN(side, 1)[0] : others.filter((o) => gap(o) >= Math.log(1.4)).sort((a, b) => gap(a) - gap(b))[0];
+        return { emoji, q: `${name} : combien de francs ?`, label: '💰 Prix en CHF ?', answer, unit: ' CHF', lo, hi, hint: `${ref[1]} : environ ${Math.round(ref[2])} CHF`, note: `De ${lo} à ${hi} CHF, c’est gagné 🎯` };
+      });
+      return estimateRounds({ title: '💰 Le juste prix', items });
+    }
+    // 📏 À vue de nez : des mesures vérifiables, avec un repère (à 2 % près, c'est dans le mille)
+    async function measureGame() {
+      const items = pickNew('fete:mesures', MESURES, 3).map(([emoji, q, answer, u, hint]) => ({ emoji, q, hint, answer, label: `📏 ${UNITES[u][0]}`, unit: UNITES[u][1], lo: Math.ceil(answer * 0.98), hi: Math.floor(answer * 1.02) }));
+      return estimateRounds({ title: '📏 À vue de nez', items });
     }
     // 📅 En quelle année ?
     async function yearGame() {
@@ -1333,8 +1408,8 @@ export default {
         const winner = uniq.length ? [...v].find(([, n]) => n === uniq[0])[0] : null;
         if (winner) score.set(winner, (score.get(winner) || 0) + 3);
         pause('Regarde l’écran'); winner ? sfx.win() : sfx.bad();
-        scene.replaceChildren(banner(winner ? `${winner.emoji} ${winner.name} gagne avec le ${uniq[0]} !` : 'Aucun nombre unique 😅'),
-          h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center', maxWidth: '760px' } }, Array.from({ length: 10 }, (_, i) => i + 1).map((n) => h('div', { style: { minWidth: '62px', padding: '8px', borderRadius: '14px', textAlign: 'center', background: n === uniq[0] ? VERT : (counts.get(n) || 0) > 1 ? 'rgba(255,61,90,.35)' : 'rgba(255,255,255,.06)' } }, h('b', { style: { fontSize: '24px' } }, n), h('div', { style: { fontSize: '18px', minHeight: '22px' } }, [...v].filter(([, m]) => m === n).map(([p]) => p.emoji).join(''))))));
+        scene.replaceChildren(banner(winner ? mix('{0} {1} gagne avec le {2} !', ...faceOf(winner, 72), String(uniq[0])) : 'Aucun nombre unique 😅'),
+          h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center', maxWidth: '760px' } }, Array.from({ length: 10 }, (_, i) => i + 1).map((n) => h('div', { style: { minWidth: '62px', padding: '8px', borderRadius: '14px', textAlign: 'center', background: n === uniq[0] ? VERT : (counts.get(n) || 0) > 1 ? 'rgba(255,61,90,.35)' : 'rgba(255,255,255,.06)' } }, h('b', { style: { fontSize: '24px' } }, n), h('div', { style: { minHeight: '30px' } }, faces([...v].filter(([, m]) => m === n).map(([p]) => p), 30))))));
         await ctx.wait(calm(3600)); if (!ctx.alive) return [];
       }
       return finScore(score);
@@ -1344,7 +1419,7 @@ export default {
       const score = new Map(), list = [...players.values()];
       const qs = session.mood === 'friends' ? shuffle([...pickNew('fete:qui-amis', WHO_FRIENDS, 3), ...pickNew('fete:qui', WHO, 1)]) : pickNew('fete:qui', WHO, 4);
       for (let r = 0; r < qs.length; r++) {
-        const choices = list.map((p, i) => ({ k: i, t: p.name, s: p.emoji, c: darker(p.color) }));
+        const choices = list.map((p, i) => ({ k: i, t: p.name, s: p.emoji, c: darker(p.color), p: p.id }));
         const got = await ask({ label: `Qui est le plus susceptible ${qs[r]} ?`, choices, ms: 15000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🫵 Question ${r + 1} sur ${qs.length} · votez comme la majorité !`), qText(`Qui est le plus susceptible ${qs[r]} ?`, 40), tilesGrid(choices.map((c, i) => (list[i].photo ? { ...c, s: '' } : c)), null, list.map((p) => (p.photo ? [p] : []))), bar, info, loc) });
         if (!ctx.alive) return [];
         const votes = list.map((_, i) => [...got.values()].filter((a) => a.k === i).length), top = Math.max(0, ...votes);
@@ -1417,6 +1492,10 @@ export default {
   },
 };
 
+/** Personnage préféré de ce téléphone, reproposé à la partie suivante. */
+const FAV = 'manigames:fete-perso';
+const favFace = () => { try { return localStorage.getItem(FAV); } catch { return null; } };
+
 /** Écran manette (ouvert via le QR code). */
 export function controller(root, params) {
   const room = (params.get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
@@ -1424,7 +1503,7 @@ export function controller(root, params) {
   const dev = Math.random().toString(36).slice(2, 10); // ce téléphone, pour qu'une place n'en ait qu'un
   let left = false, beatAt = 0, renewAt = 0, wait = 10000, seats = [], lock = null;
   let me = null, name = '', joined = false, photo = null, last = null, end = null, stopCam = null, waitTimer = null, status = 'signal';
-  const net = padNet(room, (st) => { status = st; showStatus(); if (st === 'online' && joined && !left) net.send({ type: 'join', id, name, dev, auto: !!me }); });
+  const net = padNet(room, (st) => { status = st; showStatus(); if (st === 'online' && joined && !left) net.send({ type: 'join', id, name, dev, auto: !!me, face: favFace() }); });
   document.title = 'Manette · Minigames';
   const wrap = h('div.fete-pad');
   const statusEl = h('p.faint', { style: { position: 'fixed', left: 0, right: 0, bottom: '12px', margin: 0, fontSize: '13px', textAlign: 'center', pointerEvents: 'none' } });
@@ -1449,7 +1528,7 @@ export function controller(root, params) {
       seatBox, input,
       h('button.btn.btn-primary.btn-lg.btn-block', { style: { maxWidth: '340px' }, onclick: go }, 'Rejoindre'));
   };
-  const enter = () => { joined = true; left = false; newSender(); net.send({ type: 'join', id, name, dev }); guard(); stayAwake(); waiting(); };
+  const enter = () => { joined = true; left = false; newSender(); net.send({ type: 'join', id, name, dev, face: favFace() }); guard(); stayAwake(); waiting(); };
   const waiting = () => {
     wrap.replaceChildren(h('div.spinner', { style: { fontSize: '48px' } }, '📡'), h('p.muted', 'Connexion à l’écran…'));
     clearTimeout(waitTimer);
@@ -1462,12 +1541,25 @@ export function controller(root, params) {
         : status === 'blocked' || status === 'connecting'
           ? 'Le salon est trouvé, mais le réseau (box Wi-Fi ou pare-feu) empêche ce téléphone de se relier directement à l’écran. Essaie avec ce téléphone en 4G/5G (Wi-Fi coupé), puis réessaie.'
           : 'Vérifie que ce téléphone et le grand écran ont Internet, puis réessaie.'),
-      h('button.btn.btn-primary.btn-lg', { onclick: () => { net.retry(); net.send({ type: 'join', id, name, dev }); waiting(); } }, 'Réessayer'));
+      h('button.btn.btn-primary.btn-lg', { onclick: () => { net.retry(); net.send({ type: 'join', id, name, dev, face: favFace() }); waiting(); } }, 'Réessayer'));
   };
   // ——— Photo de profil : prise dans la page (ou avec l'appareil photo du téléphone), gardée en mémoire seulement ———
   let sender; const newSender = () => { sender?.clear(); sender = blobSender((m) => net.send(m), { from: id }); };
   newSender();
   const mine = (size) => avatar({ ...me, photo }, size);
+  const minis = new Map(); let taken = []; // vignettes des autres joueurs ; personnages déjà pris
+  const other = (pid, emoji, color, size) => avatar({ emoji, color, photo: minis.get(pid) }, size);
+  /** Choix du personnage, pour qui ne veut pas de photo. */
+  let paintPersos = null;
+  const choosePerso = () => {
+    stopCam?.(); const box = h('div');
+    paintPersos = () => box.replaceChildren(persoGrid(me, taken, (e) => {
+      try { localStorage.setItem(FAV, e); } catch { /* stockage bloqué */ }
+      me = { ...me, emoji: e }; net.send({ type: 'perso', id, e }); vibrate(14); show(last);
+    }));
+    paintPersos();
+    wrap.replaceChildren(h('div.big-msg', { style: { fontSize: '26px' } }, 'Choisis ton personnage'), box, h('button.btn', { onclick: () => show(last) }, 'Annuler'));
+  };
   /** Recadre au carré et réduit : quelques ko suffisent pour le grand écran. */
   const usePhoto = (src, w, hgt, mirror) => {
     const c = document.createElement('canvas'); c.width = c.height = 240;
@@ -1503,8 +1595,9 @@ export function controller(root, params) {
   };
   const photoButtons = () => [
     h('button.btn.btn-lg', { class: photo ? '' : 'btn-primary', onclick: camera }, photo ? '📸 Refaire la photo' : '📸 Prendre ma photo'),
+    photo ? '' : h('button.btn', { onclick: choosePerso }, '🎭 Changer de personnage'),
     photo ? h('button.btn.btn-sm.btn-ghost', { onclick: () => { photo = null; sender.clear(); net.send({ type: 'nophoto', id }); show(last); } }, 'Retirer la photo') : '',
-    h('p.faint', { style: { maxWidth: '330px', fontSize: '13px', margin: 0 } }, 'Facultatif. Ta photo s’affiche sur le grand écran et sur l’image souvenir, puis elle est effacée à la fin de la partie.'),
+    h('p.faint', { style: { maxWidth: '330px', fontSize: '13px', margin: 0 } }, 'Facultatif. Ta photo remplace ton personnage sur le grand écran, les téléphones des joueurs et l’image souvenir, puis elle est effacée à la fin de la partie.'),
   ];
   /** Coup de pouce : chacun peut le demander ou l'enlever sur son téléphone, à l'accueil et pendant les règles. */
   const helpButton = () => h('button.btn.btn-sm.fete-help-pad', { 'aria-pressed': String(!!me.help), onclick: () => { net.send({ type: 'help', id, on: !me.help }); vibrate(10); } }, me.help ? '⏳ Coup de pouce activé' : '⏳ Trop rapide ? Coup de pouce');
@@ -1534,7 +1627,7 @@ export function controller(root, params) {
   };
   const target = (B) => {
     const list = hand.who.filter((q) => B.target === 'any' || q[4]);
-    bonusBox.replaceChildren(h('b', B.target === 'any' ? `${B.icon} Qui va gagner ?` : `${B.icon} Contre qui ?`), h('div.fete-targets', list.map(([to, n, emoji, color, , help]) => h('button', { disabled: !!(B.prank && help), style: { '--pc': color }, onclick: () => sendBonus(B.id, to) }, h('span', emoji), h('b', { translate: 'no' }, n)))),
+    bonusBox.replaceChildren(h('b', B.target === 'any' ? `${B.icon} Qui va gagner ?` : `${B.icon} Contre qui ?`), h('div.fete-targets', list.map(([to, n, emoji, color, , help]) => h('button', { disabled: !!(B.prank && help), style: { '--pc': color }, onclick: () => sendBonus(B.id, to) }, other(to, emoji, color, 36), h('b', { translate: 'no' }, n)))),
       B.prank && list.some((q) => q[5]) ? h('small.faint', 'Pas de farce contre un joueur avec coup de pouce ⏳') : '', h('button.btn.btn-sm.btn-ghost', { onclick: paintBonus }, 'Annuler'));
   };
   /** Farce reçue : retourne ou brouille l'écran jusqu'à la fin de l'épreuve. */
@@ -1568,6 +1661,7 @@ export function controller(root, params) {
       ...(end.lobby ? [h('p.muted', 'Une nouvelle partie se prépare !'), ...photoButtons()] : []));
   };
   const pictures = blobReceiver((m, data) => {
+    if (m.key.startsWith('mini-')) { const who = m.key.slice(5, m.key.lastIndexOf('-')); if (isImageData(data) && last?.phase !== 'end') minis.set(who, data); return; }
     if (m.key.startsWith('face-')) { if (m.key.startsWith(`face-${id}-`) && isImageData(data) && !photo) { photo = data; if (!stopCam && (!last || last.phase === 'lobby')) show(last); } return; }
     if (end && isImageData(data)) { end.pic = data; if (last?.phase === 'end' || last?.phase === 'lobby') { if (!stopCam) ending(); } } }, (need) => net.send({ type: 'need', to: 'host', ...need }));
   const pad = (msg) => {
@@ -1587,9 +1681,9 @@ export function controller(root, params) {
         n++; net.send({ type: 'pick', id, k: c.k }); vibrate(10);
         e.currentTarget.animate([{ transform: 'scale(.92)' }, { transform: 'scale(1)' }], { duration: 140 });
         if (need > 1) prog.textContent = `${n} / ${need}  ${'●'.repeat(n)}`;
-        if (n >= need) wrap.replaceChildren(h('div', { style: { fontSize: '70px' } }, need > 1 ? '🧩' : (c.s && c.s.length <= 2 ? c.s : '✔️')), h('div.big-msg', 'Réponse envoyée !'), need > 1 ? '' : h('p', { style: { fontWeight: 700 } }, c.t), h('p.muted', 'Regarde le grand écran.'));
+        if (n >= need) wrap.replaceChildren(c.p ? other(c.p, c.s, '#fff', 110) : h('div', { style: { fontSize: '70px' } }, need > 1 ? '🧩' : (c.s && c.s.length <= 2 ? c.s : '✔️')), h('div.big-msg', 'Réponse envoyée !'), need > 1 ? '' : h('p', { style: { fontWeight: 700 } }, c.t), h('p.muted', 'Regarde le grand écran.'));
       },
-    }, c.s && c.s !== c.t ? h('div.s', c.s) : '', c.t)));
+    }, c.p && minis.has(c.p) ? h('div', other(c.p, c.s, '#fff', 44)) : c.s && c.s !== c.t ? h('div.s', c.s) : '', c.t)));
     wrap.replaceChildren(h('div.big-msg', { style: { fontSize: '22px' } }, m.label || 'Choisis !'), grid, prog);
   };
   // Pavé numérique (estimations)
@@ -1626,7 +1720,7 @@ export function controller(root, params) {
   const hold = (text) => wrap.replaceChildren(mine(110), h('div.big-msg', text), h('p.muted', 'Garde ce téléphone en main.'));
   /** Affiche l'état envoyé par le grand écran (null : accueil). */
   function show(m) {
-    stopCam?.(); last = m;
+    stopCam?.(); last = m; paintPersos = null;
     if (['ready', 'result', 'lobby', 'end'].includes(m?.phase)) prank(null);
     if (m?.phase === 'solo') { playSolo(m); return; }
     stopGame();
@@ -1638,7 +1732,7 @@ export function controller(root, params) {
     if (m.phase === 'number') numberPad(m);
     if (m.phase === 'ready') ready(m);
     if (m.phase === 'result') result(m);
-    if (m.phase === 'end') { if (!end) { end = { ...m, photo: null }; end.photo = photo; photo = null; sender.clear(); } ending(); }
+    if (m.phase === 'end') { if (!end) { end = { ...m, photo: null }; end.photo = photo; photo = null; sender.clear(); minis.clear(); } ending(); }
     if (m.phase === 'countdown') wrap.replaceChildren(h('div.countdown', '3…'));
     if (m.phase === 'pause') hold(m.per?.[id] || m.text || 'Regarde l’écran');
   }
@@ -1652,11 +1746,11 @@ export function controller(root, params) {
       if (back) { id = back[0]; name = back[1]; enter(); } else paintSeats();
     }
     if (m.type === 'beat' && !joined) hello();
-    if (m.type === 'roll' && joined && !left) net.send({ type: 'join', id, name, dev, auto: !!me });
+    if (m.type === 'roll' && joined && !left) net.send({ type: 'join', id, name, dev, auto: !!me, face: favFace() });
     if (m.type === 'freed' && m.id === id && m.dev === dev && joined && !left) gone('📱', 'Ta place est libre pour un autre téléphone', 'Reprendre ma place ici');
     if (m.type === 'beat' && joined && !left) {
       beatAt = Date.now(); wait = 10000;
-      if (!(m.ids || []).includes(id)) net.send({ type: 'join', id, name, dev, auto: !!me });
+      if (!(m.ids || []).includes(id)) net.send({ type: 'join', id, name, dev, auto: !!me, face: favFace() });
     }
     if (m.type === 'late' && m.id === id && !me) {
       clearTimeout(waitTimer);
@@ -1666,13 +1760,19 @@ export function controller(root, params) {
       if (left) return;
       saveSeat(room, id, m.name || name);
       if (m.photo) { photo ||= end?.photo; if (photo) { sender.clear(); sender.send('photo-' + Math.random().toString(36).slice(2, 8), photo); } }
-      const first = !me, helped = !!me?.help !== !!m.help; me = m; clearTimeout(waitTimer); emos.show(true);
+      const first = !me, helped = !!me?.help !== !!m.help, changed = me && me.emoji !== m.emoji; me = m; clearTimeout(waitTimer); emos.show(true);
       if (first) { show(null); vibrate(30); }
+      else if (changed && !stopCam && (!last || last.phase === 'lobby')) show(last);
       else if (helped) document.querySelector('.fete-help-pad')?.replaceWith(helpButton());
     }
     if (!me || left) return;
     if (m.type === 'need' && m.to === id) sender.onNeed(m);
     if (m.type === 'part' && m.to === 'pads') pictures.part(m);
+    if (m.type === 'faces') {
+      taken = (m.used || []).filter((x) => x[0] !== id).map((x) => x[1]);
+      minis.forEach((_, k) => { if (!(m.pics || []).includes(k)) minis.delete(k); });
+      paintPersos?.();
+    }
     if (m.type === 'hand' && m.to === id) { hand = m; paintBonus(); }
     if (m.type === 'fx') prank(m.fx?.[id]);
     if (m.type === 'state') show(m);
