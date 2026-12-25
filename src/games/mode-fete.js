@@ -71,6 +71,7 @@ import { miniPad, motionBox } from './fete-manette.js';
 import { reactionLayer, reactionBar } from './fete-reactions.js';
 import { mineScene, beamMeter, BEAMS } from './fete-mine.js';
 import { drawnRules } from './fete-regles.js';
+import { music, drumRoll, say as speak, hush, hasVoice, onVoices, openSound, sound } from './fete-son.js';
 import { standingsScene, finalScene } from './fete-parcours.js';
 import { raceScene, balloonScene, bombScene, nervesScene, watchScene, boardScene, drumScene, gaugeScene, lightsScene, robotScene, meadow, cardTable, guessField, shelf, lotto, showcase, player } from './fete-decors.js';
 
@@ -313,6 +314,10 @@ export default {
         snap?.game?.done.length ? h('button.btn.btn-block', { onclick: () => { snap.stage = 'over'; const s = snap; refresh(true); ctx.restart(s); } }, '🏆 Finir avec le podium') : '',
         h('button.btn.btn-danger.btn-block', { onclick: () => { stopParty(snap); ctx.restart(savedParty()); } }, 'Oui, arrêter la partie')));
     }
+    // ——— Musique et voix : deux boutons en haut de l'écran, et les mêmes dans les réglages du salon ———
+    const soundBtn = (cls, key, txt) => h(cls, { 'aria-label': txt.slice(txt.indexOf(' ') + 1), title: txt.slice(txt.indexOf(' ') + 1), onclick: () => { key === 'music' ? sound.setMusic(!sound.music) : sound.setVoice(!sound.voice); sfx.click(); paintSound(); lobby(); } }, txt);
+    const MUSIC = '🎵 Musique', VOICE = '🗣️ Voix', musicBtn = soundBtn('button.btn.btn-sm.fete-sound', 'music', MUSIC), voiceBtn = soundBtn('button.btn.btn-sm.fete-sound', 'voice', VOICE);
+    function paintSound() { musicBtn.setAttribute('aria-pressed', String(sound.music)); voiceBtn.setAttribute('aria-pressed', String(sound.voice)); voiceBtn.hidden = !hasVoice(); }
     const letIn = () => { const list = [...late]; late.clear(); const keep = phase; phase = 'between'; list.forEach(([id, [name, dev, fav]]) => addPlayer(id, name, false, dev, false, fav)); phase = keep; };
     /** Joueurs encore là (une manette fermée en pleine partie ne bloque plus les autres). */
     /** Tous les joueurs encore là sont dans cette liste (les réponses d'un joueur parti ne comptent pas à la place des autres). */
@@ -351,8 +356,9 @@ export default {
       if (m.type === 'score' && onScore && players.has(m.id)) onScore(players.get(m.id), m);
       if (m.type === 'hello') { const known = Array.isArray(m.known) ? m.known : []; net.send({ type: 'seats', to: m.id, list: [...players.values()].filter((p) => !p.local && (p.gone || known.includes(p.id))).map((p) => [p.id, p.name, p.emoji, p.color, p.gone ? 1 : 0]) }); }
     }
-    ctx.stage.append(card, panel, stopBox); ctx.stage.parentElement.querySelector('.game-header').lastElementChild.before(doorBtn, stopBtn);
-    ctx.onCleanup(() => { doorBtn.remove(); stopBtn.remove(); });
+    ctx.stage.append(card, panel, stopBox); ctx.stage.parentElement.querySelector('.game-header').lastElementChild.before(musicBtn, voiceBtn, doorBtn, stopBtn);
+    ctx.onCleanup(openSound()); ctx.onCleanup(onVoices(() => { paintSound(); lobby(); })); paintSound();
+    ctx.onCleanup(() => { [musicBtn, voiceBtn, doorBtn, stopBtn].forEach((b) => b.remove()); });
     if (!session.net) openRoom();
     listen();
     // Nouvelle partie dans le même salon : on oublie les absents et les manettes reviennent à l'accueil
@@ -379,6 +385,7 @@ export default {
 
     function lobby() {
       if (phase !== 'lobby') return;
+      music('lobby');
       if (players.size) keepGame('lobby');
       const room = session.room, url = roomUrl();
       const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
@@ -413,6 +420,7 @@ export default {
         picked.length && !mix ? '' : seg('Durée', 'mins', DURATIONS.map((d) => [d, `${d} min`])),
         picked.length && !mix ? '' : seg('Épreuve suivante', 'vote', [[true, '🗳️ Vote'], [false, '🎲 Hasard']]),
         list.length > 1 ? seg('Bonus', 'bonus', [[true, '🎁 Avec'], [false, 'Sans']]) : '',
+        h('div.fete-set', h('b', 'Son'), h('div.seg.fete-toggles', { role: 'group', 'aria-label': 'Son' }, [['music', MUSIC, sound.music], hasVoice() && ['voice', VOICE, sound.voice]].filter(Boolean).map(([key, txt, on]) => { const b = soundBtn('button', key, txt); b.setAttribute('aria-pressed', String(on)); return b; }))),
         teamOk ? seg('Équipes', 'teams', [[false, 'Chacun pour soi'], [true, '🔴 🔵 2 équipes']]) : '',
         teamOk && session.teams ? h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } }, h('button.btn.btn-sm', { onclick: () => { shuffle(list).forEach((p, i) => { p.team = i % 2; }); sfx.pop(); lobby(); } }, '🔀 Mélanger les équipes'), h('span.faint', { style: { fontSize: '13px' } }, 'Touche un joueur pour le changer d’équipe.')) : '',
       ];
@@ -484,6 +492,7 @@ export default {
     async function voteNext(done, final) {
       const opts = proposals(4, done).map(epreuve);
       if (opts.length < 2) return opts[0].id;
+      music('rules');
       const choices = opts.map((E, i) => ({ t: E.name, s: E.icon, c: TILES[i].c, f: TILES[i].f }));
       const got = await ask({ label: '🗳️ On joue à quoi ?', choices, ms: 15000, fixed: true, draw: (info, bar, loc) => scene.replaceChildren(final ? h('div.fete-final', '🔥 MANCHE FINALE · points doublés') : h('p.faint', '🗳️ Votez sur votre téléphone'), banner('On joue à quoi ?'), tilesGrid(choices), bar, info, loc) });
       if (!ctx.alive) return null;
@@ -525,11 +534,12 @@ export default {
       scene.replaceChildren(h('p.faint', head), final ? h('div.fete-final', '🔥 MANCHE FINALE · points doublés') : '', h('div.fete-title.anim-pop', h('span.ic', G.icon), banner(G.name), drawn?.tag ? h('span.chip', drawn.tag) : ''),
         drawn ? drawn.el : h('div.panel.fete-rules', h('div', G.how), G.solo ? h('ol', { style: { marginTop: '14px' } }, G.solo.rules.map((r) => h('li', r))) : ''), bonusFor ? played : '', hint, launch);
       sfx.go(); pad(b?.id); if (bonusFor) phones.forEach(sendHand);
+      music('rules'); speak([G.name, ...(drawn ? drawn.lines : [G.how])]);
       let open = false, go;
       // le joueur 1 est parti chercher à boire : après 40 s, n'importe quel téléphone peut lancer
       ctx.timeout(() => { if (onGo !== go) return; open = true; hint.replaceChildren(h('span', '📱 Tout le monde peut lancer l’épreuve !')); pad('*'); }, 40000);
       await new Promise((res) => { go = onGo = (p) => { if (p && p !== b && !open) return; onGo = null; res(); }; });
-      bonusFor = onBonus = onGone = null;
+      bonusFor = onBonus = onGone = null; music(null, 0.3); hush();
       const { hits, refund } = defend(plays);
       refund.forEach((x) => { x.p.hand.push(x.id); });
       plays = plays.filter((x) => !refund.includes(x));
@@ -564,7 +574,7 @@ export default {
       if (ctx.alive) await ctx.wait(600);
     }
     async function soiree(order, mix, from = null) {
-      phase = 'play'; presence();
+      phase = 'play'; presence(); music(null);
       if (from) { await regroup(); if (!ctx.alive) return; } else players.forEach((p) => { if (p.gone) players.delete(p.id); });
       if (!players.size) { phase = 'lobby'; presence(); return; }
       const teams = from ? from.teams : session.teams && players.size >= 4;
@@ -621,6 +631,7 @@ export default {
         players.forEach(sendHand); sendResult(ranking());
         scene.replaceChildren(endScene({ G, entries, note, double })); scene.scrollTop = 0;
         won.length ? (sfx.win(), confetti()) : sfx.lose();
+        speak([won.length === 1 ? `${won[0].name} gagne l’épreuve !` : won.length ? say('Ex æquo ! {0} gagnent l’épreuve !', names(won)) : 'Personne ne marque cette fois'], { named: won.length > 0 });
         await waitGo(calm(5000 + Math.min(entries.length, 10) * 450)); if (!ctx.alive) return;
         if (bonus) {
           bonus.delta.forEach((d, p) => { p.pts = Math.max(0, p.pts + d); });
@@ -642,12 +653,12 @@ export default {
     async function enterFinal() {
       padState({ phase: 'pause', text: '🔥 Manche finale ! Regarde l’écran' });
       scene.replaceChildren(finalScene(ranking())); scene.scrollTop = 0;
-      sfx.whoosh(); ctx.timeout(sfx.boom, 900);
+      music(null, 0.3); drumRoll(); ctx.timeout(() => speak(['Manche finale !', 'Points doublés !']), 1300);
       await ctx.wait(calm(5600, 1.3));
     }
     /** Podium, titres drôles et image souvenir. */
     async function finale(teams, done) {
-      phase = 'over'; presence(); keepGame('over', { order: [], pool: null, done, teams, next: null, spent: 0 }); onLive = onTap = onPick = onNum = onScore = null;
+      phase = 'over'; presence(); music(null); hush(); keepGame('over', { order: [], pool: null, done, teams, next: null, spent: 0 }); onLive = onTap = onPick = onNum = onScore = null;
       const solo = ranking().map((e) => ({ ...e, members: [e.p] }));
       const all = teams ? teamRanking() : solo;
       const groups = all.some((g) => g.v) ? all.filter((g) => g.v || teams) : all; // pas de podium à zéro point
@@ -660,7 +671,7 @@ export default {
       const head = banner('🏆 Et le podium est…');
       scene.replaceChildren(head, box); scene.scrollTop = 0;
       await ctx.wait(900); await reveal(); if (!ctx.alive) return;
-      head.textContent = headline;
+      head.textContent = headline; music('podium'); speak([headline], { named: true });
       const list = h('div.fete-awards'); const bar = h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center' } });
       scene.append(bar, list);
       let url = null;
