@@ -10,6 +10,7 @@
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { AIRS } from '../data/airs.js';
+import { pickFresh } from '../core/fresh.js';
 import { ROUGE, BLEU, VERT, JAUNE, SUR_JAUNE } from '../data/encres.js';
 import { tuneSound, playSound, stopSound } from '../core/synth.js';
 import { TEAMS, avatar, chip, chips, faces, mix, names, say } from './fete-ui.js';
@@ -216,7 +217,7 @@ export function epreuves(k) {
   // 🪑 Chaises musicales : les plus lents à l'arrêt de la musique sortent
   async function chaises() {
     const start = here(), out = new Map(); let alive = [...start];
-    const airs = shuffle(AIRS).slice(0, 12), song = (r) => tuneSound(airs[r % airs.length], 13).catch(() => null);
+    const airs = pickFresh(null, { shuffle }, 'fete:chaises', AIRS, 16), song = (r) => tuneSound(airs[r % airs.length], 13).catch(() => null);
     ctx.onCleanup(stopSound); let next = song(0);
     for (let r = 1; alive.length > 1 && r <= 16; r++) {
       const n = alive.length, k0 = n > 10 ? 3 : n > 6 ? 2 : 1, seats = n - k0, size = n > 8 ? 46 : 64;

@@ -180,7 +180,7 @@ export const Q_PLUS = [
   ['L’aspirateur, tu le passes…', ['📅 Une fois par semaine', '✨ Tous les deux jours', '👀 Avant les invités', '🤖 C’est un robot']], ['La pièce préférée de la maison ?', ['🛋️ Le salon', '🍳 La cuisine', '🛏️ La chambre', '🛁 La salle de bain']],
   ['Aux toilettes, le papier ?', ['⬆️ Feuille devant', '⬇️ Feuille derrière', '🤷 On s’en fiche']], ['Le dentifrice, tu le presses…', ['⬇️ Par le bas', '🎯 Au milieu', '🌀 N’importe où']],
   ['Sous la douche, tu…', ['🎤 Chantes', '💭 Réfléchis', '⏱️ Fais vite', '🌊 Vides le ballon d’eau']], ['Bain ou douche ?', ['🛁 Bain', '🚿 Douche']],
-  ['Montagne : tu y vas…', ['❄️ En hiver', '☀️ En été', '📆 Toute l’année', '🙅 Jamais']], ['Le lac ou la mer ?', ['🏞️ Le lac', '🌊 La mer']],
+  ['Montagne : tu y vas…', ['❄️ En hiver', '☀️ En été', '📆 Toute l’année', '🙅 Jamais']],
   ['Le jour ou la nuit ?', ['🌞 Le jour', '🌚 La nuit']], ['Le nombre porte-bonheur ?', ['3️⃣ Trois', '7️⃣ Sept', '1️⃣3️⃣ Treize', '🤷 Aucun']],
   ['Vendredi 13 ?', ['🍀 Jour de chance', '😨 Je fais attention', '🎟️ Je joue au loto', '🤷 Un jour normal']], ['Ton porte-bonheur ?', ['🍀 Un trèfle', '💍 Un bijou', '🧦 Des chaussettes', '🙅 Je n’y crois pas']],
   ['L’horoscope ?', ['🔮 J’y crois', '😂 Pour rire', '🙅 Jamais']], ['Pile ou face ?', ['🪙 Pile', '🙂 Face']],

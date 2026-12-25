@@ -781,7 +781,6 @@ export const QS_PLUS = [
   ['Combien font 50 % de 60 ?', '30', '50', '10', '45'],
   ['Combien de côtés a un pentagone ?', '5', '6', '7', '8'],
   ['Combien de côtés a un octogone ?', '8', '6', '7', '10'],
-  ['Combien de faces a un cube ?', '6', '4', '8', '12'],
   ['Combien d’arêtes a un cube ?', '12', '6', '8', '10'],
   ['Combien de degrés dans un cercle complet ?', '360', '180', '90', '100'],
   ['Quelle est la somme des angles d’un triangle ?', '180°', '90°', '360°', '270°'],
