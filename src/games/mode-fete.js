@@ -3,9 +3,10 @@
  * Liaison : WebRTC entre appareils (PeerJS) + relais + BroadcastChannel entre onglets, voir core/party-net.js.
  *
  * Messages écran → manettes :
- *   state {phase:'play', label, per?}            gros bouton TAPE (per : texte propre à certains joueurs)
+ *   state {phase:'play', label, per?, out?}      gros bouton TAPE (per : texte propre à certains joueurs ; out : comme pour choose)
  *   state {phase:'choose', q, label, choices, count?, out?} boutons de réponse (count : nombre de touches avant verrouillage ; out : texte des joueurs qui ne répondent pas)
  *   state {phase:'number', q, label}              pavé numérique
+ *   state {phase:'mini', game, r, …}              mini-jeu sur le téléphone (fete-manette.js) ; r : manche
  *   state {phase:'pause'|'countdown', text, per?} (per : texte propre à certains joueurs)
  *   state {phase:'ready', boss, name, icon, how}   règles ; le joueur 1 (boss) lance l'épreuve
  *   state {phase:'result', rows, tie, boss}        place et points de chacun ; {phase:'end', …} fin de soirée
@@ -13,7 +14,8 @@
  *   part {to:'pads', key…}                         image souvenir par morceaux (core/blobs.js)
  * q : numéro de la question, renvoyé avec la réponse ; une réponse arrivée trop tard ne compte pas pour la question suivante.
  * to : état destiné à un seul téléphone (celui qui vient de se reconnecter) ; les autres l'ignorent.
- * Messages manettes → écran : join, leave, hello, tap {id}, pick {id,q,k,i} (i : rang dans la suite), num {id,q,v}, go {id}, help {id,on}, part (photo), need, perso {id, e}.
+ *   note {to, text, buzz}                         change le texte d'un seul téléphone, sans toucher à ses boutons
+ * Messages manettes → écran : live {id, r, v…} (avancement d'un mini-jeu), join, leave, hello, tap {id}, pick {id,q,k,i} (i : rang dans la suite), num {id,q,v}, go {id}, help {id,on}, part (photo), need, perso {id, e}.
  *
  * Rythme « Tranquille » (session.pace) : plus de temps partout, et la vitesse ne rapporte plus de points.
  * Coup de pouce (p.help) : avantage choisi par un joueur dans les épreuves de vitesse, visible de tous dans le salon.
@@ -64,6 +66,8 @@ import { blobSender, blobReceiver, isImageData } from '../core/blobs.js';
 import { t as tr } from '../core/i18n.js';
 import { canParty, trialLeft } from '../core/premium.js';
 import { TEAMS, avatar, mix, faceOf, faces, persoGrid, thumb, chip, chips, names, withPlaces, endScene, standingsScene, newsOf, awards, podium, souvenir, shrink, souvenirCard, ptsTxt, say, bonusScene } from './fete-ui.js';
+import { EPREUVES_ACTION, epreuves } from './fete-epreuves.js';
+import { miniPad, motionBox } from './fete-manette.js';
 import { reactionLayer, reactionBar } from './fete-reactions.js';
 import { mineScene, beamMeter, mineRules, BEAMS } from './fete-mine.js';
 
@@ -137,6 +141,7 @@ export const EPREUVES = [
   { id: 'unique', icon: '🤫', name: 'Le nombre unique', how: 'Choisissez un nombre de 1 à 10. Le plus petit nombre choisi par une seule personne gagne !' },
   { id: 'who', icon: '🫵', name: 'Qui est le plus susceptible… ?', how: 'Votez pour un joueur. Ceux qui votent comme la majorité marquent.', min: 3 },
   { id: 'mine', icon: '⛏️', name: 'La mine d’or', how: 'Creusez pour remplir votre sac d’or. 3 poutres tiennent le plafond : quand la dernière casse, ceux qui sont encore dedans perdent leur sac. Rentrez à temps ! 3 manches.', pics: mineRules },
+  ...EPREUVES_ACTION,
 ];
 
 /** Une épreuve du programme : maison ('quiz') ou jeu solo du catalogue ('solo:<id>'). */
@@ -312,7 +317,7 @@ export default {
     /** Joueur 1 : le premier téléphone encore là, sinon le premier joueur sur cet écran. */
     const boss = () => { const ps = [...players.values()].filter((p) => !p.gone); return ps.find((p) => !p.local) || ps[0]; };
     // Gestionnaires de l'épreuve en cours
-    let onTap = null, onPick = null, onNum = null, onScore = null, onGo = null;
+    let onLive = null, onTap = null, onPick = null, onNum = null, onScore = null, onGo = null;
     const tap = (id) => { const p = players.get(id); if (p && onTap) { p.st.taps++; onTap(p); } };
     const pick = (id, k, i) => { const p = players.get(id); if (p && onPick) onPick(p, k, i); };
     const num = (id, v) => { const p = players.get(id); const n = Math.round(Number(v)); if (p && onNum && Number.isFinite(n)) onNum(p, Math.max(0, Math.min(99999, n))); };
@@ -336,6 +341,7 @@ export default {
       const stale = m.q != null && m.q !== qNow; // réponse à une question déjà close
       if (m.type === 'pick' && !stale) pick(m.id, m.k, m.i);
       if (m.type === 'num' && !stale) num(m.id, m.v);
+      if (m.type === 'live' && onLive && m.r === lastPad?.r && players.has(m.id)) onLive(players.get(m.id), m);
       if (m.type === 'score' && onScore && players.has(m.id)) onScore(players.get(m.id), m);
       if (m.type === 'hello') { const known = Array.isArray(m.known) ? m.known : []; net.send({ type: 'seats', to: m.id, list: [...players.values()].filter((p) => !p.local && (p.gone || known.includes(p.id))).map((p) => [p.id, p.name, p.emoji, p.color, p.gone ? 1 : 0]) }); }
     }
@@ -440,7 +446,7 @@ export default {
     /** Épreuves possibles pour la suite, tirées selon l'ambiance, sans reprendre celles déjà jouées. */
     function proposals(n, done) {
       const remote = [...players.values()].some((p) => !p.local && !p.gone);
-      const friends = session.mood === 'friends', can = (E) => (!E.sound || !sfx.muted) && (!E.min || present() >= E.min);
+      const friends = session.mood === 'friends', can = (E) => (!E.sound || !sfx.muted) && (!E.min || present() >= E.min) && (!E.phone || remote);
       const fresh = (list) => list.filter((id) => !done.includes(id));
       let ids = EPREUVES.filter((E) => can(E) && (pool ? pool.includes(E.id) : friends || !NOT_FAMILY.includes(E.id))).map((E) => E.id);
       let solos = !remote ? [] : pool ? pool.filter((id) => id.startsWith('solo:')) : soloGames().filter((g) => durMs(g) <= 60000).map((g) => 'solo:' + g.id);
@@ -496,7 +502,7 @@ export default {
       if (bonusFor) phones.forEach((p) => { p.fresh = null; });
       onBonus = () => played.replaceChildren(...(plays.length ? [h('span', plays.length > 1 ? `🤫 ${plays.length} bonus joués en secret` : '🤫 1 bonus joué en secret'), ...plays.map((x) => avatar(x.p, 34))] : [h('span', '🎁 Un bonus à jouer ? Choisis-le sur ton téléphone avant le départ.')]));
       if (bonusFor) onBonus();
-      const pad = (who) => padState({ phase: 'ready', boss: who, bossName: b?.name, icon: G.icon, name: G.name, how: G.how, final });
+      const pad = (who) => padState({ phase: 'ready', boss: who, bossName: b?.name, icon: G.icon, name: G.name, how: G.how, final, motion: G.motion });
       const hint = h('div.fete-boss');
       const launch = h('button.btn.btn-primary.btn-lg', { onclick: () => onGo?.(null) }, '▶ Lancer l’épreuve');
       const showBoss = () => hint.replaceChildren(...(b && !b.local ? [avatar(b, 56), h('span', `📱 ${b.name}, lance l’épreuve quand tout le monde a lu !`)] : [h('span', 'Tout le monde a lu ? C’est parti !')]));
@@ -579,7 +585,7 @@ export default {
         const hits = await readRules(G, head, double); if (!ctx.alive) return;
         const absent = away();
         let { entries, note } = await (G.solo ? soloGame(G.solo) : RUN[G.id]()); if (!ctx.alive) return;
-        onTap = onPick = onNum = onScore = null;
+        onLive = onTap = onPick = onNum = onScore = null;
         // parti avant le départ et jamais revenu : il ne marque pas
         entries = withPlaces(entries.map((e) => (absent.includes(e.p) && e.p.gone ? { ...e, v: null, detail: '📵 Absent' } : e)));
         const before = ranking();
@@ -615,7 +621,7 @@ export default {
     }
     /** Podium, titres drôles et image souvenir. */
     async function finale(teams, done) {
-      phase = 'over'; presence(); keepGame('over', { order: [], pool: null, done, teams, next: null, spent: 0 }); onTap = onPick = onNum = onScore = null;
+      phase = 'over'; presence(); keepGame('over', { order: [], pool: null, done, teams, next: null, spent: 0 }); onLive = onTap = onPick = onNum = onScore = null;
       const solo = ranking().map((e) => ({ ...e, members: [e.p] }));
       const all = teams ? teamRanking() : solo;
       const groups = all.some((g) => g.v) ? all.filter((g) => g.v || teams) : all; // pas de podium à zéro point
@@ -668,7 +674,9 @@ export default {
      */
     /** Joker : numéros de mauvaises réponses à cacher sur le téléphone du joueur, { idJoueur: [k, k] }. */
     const jokers = (n, good) => (good == null || n < 4 ? {} : Object.fromEntries(plays.filter((x) => x.id === 'joker').map((x) => [x.p.id, shuffle([...Array(n).keys()].filter((k) => k !== good)).slice(0, 2)])));
-    function ask({ label, choices, ms, count = 1, cols = 2, fixed = false, good = null, only = null, out, draw }) {
+    /** Texte des téléphones qui ne jouent pas ce tour : { id: texte } pour tous sauf list. */
+    const except = (list, text = 'Regarde l’écran') => Object.fromEntries([...players.values()].filter((p) => !list.includes(p)).map((p) => [p.id, text]));
+    function ask({ label, choices, ms, count = 1, cols = 2, fixed = false, good = null, only = null, out = only ? except(only) : undefined, draw }) {
       ms = fixed ? calm(ms) : paced(ms);
       const due = () => (only || [...players.values()]).filter((p) => !p.gone); // ceux dont on attend la réponse
       return new Promise((res) => {
@@ -1503,6 +1511,9 @@ export default {
       }
       return finScore(bank, (p, n) => `${n} 🪙`);
     }
+    Object.assign(RUN, epreuves({ ctx, scene, players, padState, pause, banner, localPads, fin, finScore, calm, paced, slow, timerBar, tilesGrid, byChoice, found, nailed, ask, except, rows,
+      teams: () => session.teams && players.size >= 4, tap: (f) => { onTap = f; }, live: (f) => { onLive = f; },
+      note: (p, text, buzz) => { if (!p.local) net.send({ type: 'note', to: p.id, text, buzz }); } }));
     if (back) soiree(null, false, back.game); else lobby();
   },
 };
@@ -1651,7 +1662,7 @@ export function controller(root, params) {
   const ready = (m) => {
     const mineToGo = m.boss === id || m.boss === '*';
     wrap.replaceChildren(m.final ? h('div.fete-final', '🔥 POINTS DOUBLÉS') : '', h('div', { style: { fontSize: '60px', lineHeight: 1.1 } }, m.icon), h('div.big-msg', { style: { fontSize: '28px' } }, m.name),
-      h('div.panel', { style: { padding: '16px 18px', fontSize: '18px', lineHeight: 1.4, maxWidth: '420px' } }, m.how),
+      h('div.panel', { style: { padding: '16px 18px', fontSize: '18px', lineHeight: 1.4, maxWidth: '420px' } }, m.how), m.motion ? motionBox() : '',
       mineToGo ? goBtn('▶ Lancer l’épreuve') : h('p.muted', `Lis bien les règles ! ${m.bossName || '…'} lance l’épreuve.`),
       mineToGo ? h('p.faint', { style: { margin: 0 } }, 'Attends que tout le monde ait lu les règles.') : '', bonusBox, helpButton(), m.boss === id ? qrButton() : '');
     paintBonus();
@@ -1713,7 +1724,8 @@ export function controller(root, params) {
         key('⌫', () => { v = v.slice(0, -1); }), key('0', () => { if (v && v.length < 4) v += '0'; }), key('OK', send, { background: 'linear-gradient(135deg,#7c5cff,#00d1b2)', color: '#fff' })));
   };
   // Jeu solo du catalogue, lancé sur ce téléphone (même graine pour tous)
-  let game = null;
+  let game = null, mini = null; // mini : { r, stop }, mini-jeu en cours (fete-manette.js)
+  const stopMini = () => { mini?.stop(); mini = null; };
   const stopGame = () => { if (!game) return; game.unmount?.(); game = null; emos.inGame(null); clear(gameRoot); gameRoot.style.display = 'none'; document.title = 'Manette · Minigames'; };
   const playSolo = async (m) => {
     if (game?.round === m.round) { if (game.sent) net.send(game.sent); return; }
@@ -1735,14 +1747,16 @@ export function controller(root, params) {
   const hold = (text) => wrap.replaceChildren(mine(110), h('div.big-msg', text), h('p.muted', 'Garde ce téléphone en main.'));
   /** Affiche l'état envoyé par le grand écran (null : accueil). */
   function show(m) {
-    stopCam?.(); last = m; paintPersos = null;
+    if (m?.phase === 'mini' && mini?.r === m.r) return; // manette reconnectée : le mini-jeu continue
+    stopCam?.(); stopMini(); last = m; paintPersos = null;
     if (['ready', 'result', 'lobby', 'end'].includes(m?.phase)) prank(null);
     if (m?.phase === 'solo') { playSolo(m); return; }
     stopGame();
     if (m && !['end', 'lobby'].includes(m.phase)) end = null;
     if (!m) return home();
     if (m.phase === 'lobby') { if (end) { end.lobby = true; ending(); } else home(); }
-    if (m.phase === 'play') pad((m.per && m.per[id]) || m.label || 'GO !');
+    if (m.phase === 'mini') mini = { r: m.r, stop: miniPad(wrap, m, me, (x) => net.send({ type: 'live', id, r: m.r, ...x })) };
+    if (m.phase === 'play') { if (m.out?.[id]) hold(m.out[id]); else pad((m.per && m.per[id]) || m.label || 'GO !'); }
     if (m.phase === 'choose') { if (m.out?.[id]) hold(m.out[id]); else choose(m); }
     if (m.phase === 'number') numberPad(m);
     if (m.phase === 'ready') ready(m);
@@ -1788,6 +1802,7 @@ export function controller(root, params) {
       minis.forEach((_, k) => { if (!(m.pics || []).includes(k)) minis.delete(k); });
       paintPersos?.();
     }
+    if (m.type === 'note' && m.to === id && last?.phase === 'play') { const t = wrap.querySelector('.big-msg'); if (t) t.textContent = m.text; if (m.buzz) vibrate(m.buzz); }
     if (m.type === 'hand' && m.to === id) { hand = m; paintBonus(); }
     if (m.type === 'fx') prank(m.fx?.[id]);
     if (m.type === 'state' && (!m.to || m.to === id)) show(m);
@@ -1810,7 +1825,7 @@ export function controller(root, params) {
       h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => { ask.remove(); } }, 'Continuer à jouer'), h('button.btn.btn-ghost', { onclick: () => { ask.remove(); quit(); } }, 'Quitter'))));
   };
   const gone = (ic, title, again) => {
-    left = true; emos.show(false); stopCam?.(); stopGame(); prank(null); ask?.remove(); lock?.release();
+    left = true; emos.show(false); stopCam?.(); stopGame(); stopMini(); prank(null); ask?.remove(); lock?.release();
     wrap.replaceChildren(h('div', { style: { fontSize: '60px' } }, ic), h('div.big-msg', title), h('button.btn.btn-primary.btn-lg', { onclick: () => { me = null; enter(); } }, again));
   };
   const quit = () => { net.send({ type: 'leave', id, dev }); gone('👋', 'Tu as quitté la partie', 'Revenir dans la partie'); };
@@ -1823,5 +1838,5 @@ export function controller(root, params) {
   const page = document.documentElement, over = page.style.overscrollBehavior; page.style.overscrollBehavior = 'none';
   hello();
   join();
-  return () => { evs.forEach(([t, k, f]) => t.removeEventListener(k, f)); clearInterval(pulse); lock?.release(); page.style.overscrollBehavior = over; clearTimeout(waitTimer); stopCam?.(); pictures.clear(); sender.clear(); stopGame(); emos.close(); bye(); net.close(); };
+  return () => { evs.forEach(([t, k, f]) => t.removeEventListener(k, f)); clearInterval(pulse); lock?.release(); page.style.overscrollBehavior = over; clearTimeout(waitTimer); stopCam?.(); pictures.clear(); sender.clear(); stopGame(); stopMini(); emos.close(); bye(); net.close(); };
 }

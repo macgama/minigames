@@ -1,0 +1,106 @@
+/**
+ * Mode Fête : mini-jeux affichés sur le téléphone (secouer, garder à plat, taupes).
+ * miniPad() les lance ; ils envoient leur avancement au grand écran avec send({ v }), send({ x, y }) ou send({ out: 1 }).
+ * Sans capteur de mouvement (refusé, absent), chaque jeu a une version au doigt.
+ */
+import { h } from '../core/dom.js';
+import { sfx, vibrate } from '../core/sfx.js';
+import { onMotion, hasMotion, askMotion, mustAsk } from '../core/motion.js';
+import { moles, TAUPE, TAUPE_MS } from './fete-taupes.js';
+
+/** Pendant les règles : bouton d'autorisation du capteur sur iPhone, rien ailleurs ou si c'est déjà fait. */
+export function motionBox() {
+  const box = h('div.fete-motion');
+  if (mustAsk()) hasMotion().then((ok) => {
+    if (ok) return;
+    const b = h('button.btn.btn-lg', { onclick: async () => { const yes = await askMotion(); box.replaceChildren(h('b', yes ? '✅ Mouvements autorisés' : '👆 Pas de souci : tu joueras au doigt')); } }, '📳 Autoriser les mouvements');
+    box.replaceChildren(b, h('small.faint', 'Ton téléphone doit te demander l’accord avant de sentir les mouvements.'));
+  });
+  return box;
+}
+
+export function miniPad(wrap, m, me, send) {
+  let on = true, raf = 0, last = 0, wait = null; const offs = [];
+  const stop = () => { on = false; cancelAnimationFrame(raf); clearTimeout(wait); offs.forEach((f) => f()); };
+  const loop = (fn) => { let t0 = performance.now(); const f = (t) => { if (!on) return; const n = performance.now(); fn(n, Math.min(0.1, (n - t0) / 1000)); t0 = n; raf = requestAnimationFrame(f); }; raf = requestAnimationFrame(f); };
+  /** Envoi limité à 6 messages par seconde ; le dernier état part toujours. */
+  const push = (msg, now = false) => {
+    clearTimeout(wait); const t = performance.now(), go = () => { last = performance.now(); if (on || now) send(msg); };
+    if (now || t - last > 160) go(); else wait = setTimeout(go, 160 - (t - last));
+  };
+  ({ bouteille, oeuf, taupe })[m.game]?.();
+  return stop;
+
+  async function bouteille() {
+    let v = 0; const bar = h('i'), ic = h('div.fete-shake', '🍾'), title = h('div.big-msg', '🍾 SECOUE !');
+    const add = (n) => { if (!on || v >= 100) return; v = Math.min(100, v + n * (me.help ? 1.4 : 1)); bar.style.height = `${v}%`; ic.style.transform = `rotate(${(Math.random() - 0.5) * 30}deg)`; push({ v: Math.round(v * 10) / 10 }, v >= 100); if (v >= 100) { title.textContent = '🍾 POP !'; ic.textContent = '💦'; sfx.boom(); vibrate([60, 40, 120]); } };
+    wrap.replaceChildren(title, h('div.fete-shakebox', ic, h('div.bar', bar)), h('p.muted', 'Tiens bien ton téléphone !'));
+    // la pesanteur est lissée puis retirée : il reste la force des secousses, plafonnée pour que la vitesse compte plus que la violence
+    let g = null, seen = false;
+    offs.push(onMotion((a) => { seen = true; g ||= { ...a }; const q = Math.min(1, a.dt * 2); for (const c of ['x', 'y', 'z']) g[c] += (a[c] - g[c]) * q; const f = Math.min(20, Math.hypot(a.x - g.x, a.y - g.y, a.z - g.z)) - 4; if (f > 0) add(f * a.dt); }));
+    await new Promise((r) => setTimeout(r, 500));
+    if (!on || seen) return;
+    title.textContent = '🍾 TAPE VITE !';
+    wrap.replaceChildren(title, h('button.fete-tap', { style: { '--pc': me.color }, 'aria-label': 'Tape ici', onpointerdown: (e) => { e.preventDefault(); add(1.7); vibrate(8); } }, ic), h('div.fete-shakebox.flat', h('div.bar', bar)));
+  }
+
+  async function oeuf() {
+    const egg = h('span.egg', '🥚'), ring = h('div.fete-spoon', egg), title = h('div.big-msg', '🥚 Garde l’équilibre !'), hint = h('p.muted', 'Garde le téléphone à plat, écran vers le haut.');
+    wrap.replaceChildren(title, ring, hint);
+    const t0 = performance.now(), age = () => (performance.now() - t0) / 1000, ease = (m.slow ? 1.5 : 1) * (me.help ? 1.4 : 1);
+    const smash = () => { if (!on) return; push({ out: 1 }, true); stop(); vibrate([80, 40, 160]); sfx.bad(); wrap.replaceChildren(h('div', { style: { fontSize: '110px' } }, '🍳'), h('div.big-msg', 'Cassé !'), h('p.muted', 'Regarde le grand écran.')); };
+    const show = (x, y) => { egg.style.transform = `translate(${x * 95}px, ${y * 95}px)`; ring.classList.toggle('danger', Math.hypot(x, y) > 0.65); push({ x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 }); };
+    if (await hasMotion(600)) {
+      if (!on) return;
+      let x = 0, y = 0, sx = null, still = 0;
+      offs.push(onMotion((a) => {
+        const s = a.z < 0 ? -1 : 1, g = Math.hypot(a.x, a.y, a.z) || 9.8; // iPhone et Android donnent des signes opposés
+        // l'inclinaison permise passe de 26° à 8° en 40 s, la secousse permise de 7 à 3 m/s²
+        const k = Math.min(1, age() / 40), lim = Math.sin(((26 - 18 * k) * Math.PI) / 180) * ease, q = Math.min(1, a.dt * 7);
+        x += ((-a.x * s) / g / lim - x) * q; y += ((a.y * s) / g / lim - y) * q;
+        sx ||= { ...a }; for (const c of ['x', 'y', 'z']) sx[c] += (a[c] - sx[c]) * Math.min(1, a.dt * 4);
+        const jolt = Math.hypot(a.x - sx.x, a.y - sx.y, a.z - sx.z);
+        // immobile comme sur une table : on prévient, puis l'œuf roule
+        still = jolt < 0.012 ? still + a.dt : 0;
+        hint.textContent = still > 2.5 ? '✋ Tiens-le dans ta main, pas sur la table !' : 'Garde le téléphone à plat, écran vers le haut.';
+        if (age() < 2.5) { show(Math.max(-0.9, Math.min(0.9, x)), Math.max(-0.9, Math.min(0.9, y))); return; } // le temps de se mettre à plat
+        if (Math.hypot(x, y) > 1 || jolt > (7 - 4 * k) * ease || still > 6) smash(); else show(x, y);
+      }));
+      return;
+    }
+    if (!on) return;
+    // au doigt : l'œuf se promène, il faut garder le doigt dessus
+    title.textContent = '🥚 Garde le doigt sur l’œuf !'; hint.textContent = 'Il bouge de plus en plus vite.';
+    let fx = 0, fy = 0, down = false, bad = 0, a = 0;
+    const box = h('div.fete-eggroom', { onpointerdown: (e) => { down = true; move(e); box.setPointerCapture(e.pointerId); }, onpointermove: (e) => move(e), onpointerup: () => { down = false; }, onpointercancel: () => { down = false; } }, egg);
+    const move = (e) => { const r = box.getBoundingClientRect(); fx = e.clientX - r.left - r.width / 2; fy = e.clientY - r.top - r.height / 2; };
+    ring.replaceWith(box);
+    loop((n, dt) => {
+      const w = box.clientWidth / 2 - 45, hh = box.clientHeight / 2 - 45; a += dt * (0.7 + age() * 0.055) / ease;
+      const ex = Math.sin(a * 1.3) * w * 0.9, ey = Math.sin(a * 1.9 + 0.6) * hh * 0.9; egg.style.transform = `translate(${ex}px, ${ey}px)`;
+      const d = down ? Math.hypot(fx - ex, fy - ey) : 999; bad = d > 62 ? bad + dt : 0; box.classList.toggle('danger', bad > 0.1);
+      push({ x: Math.min(1, bad * 1.4), y: 0 });
+      if (age() > 3 && bad > 0.6 * ease) smash();
+    });
+  }
+
+  function taupe() {
+    let v = 0; const seq = moles(m.seed, m.slow).map((x) => ({ ...x, up: x.up * (me.help ? 1.4 : 1) })), t0 = performance.now();
+    const score = h('div.big-msg', '0'), holes = Array.from({ length: 9 }, (_, i) => h('button.hole', { 'aria-label': `Trou ${i + 1}`, onpointerdown: (e) => { e.preventDefault(); hit(i); } }, h('span')));
+    const hit = (i) => {
+      const x = holes[i].mole; if (!x || x.hit) return;
+      x.hit = true; const [, n] = TAUPE[x.kind]; v += n; score.textContent = String(v); push({ v });
+      holes[i].firstChild.textContent = n > 0 ? '💥' : '🔥'; holes[i].classList.add(n > 0 ? 'ok' : 'ko'); n > 0 ? sfx.pop() : sfx.boom(); vibrate(n > 0 ? 15 : 150);
+    };
+    wrap.replaceChildren(h('p.muted', { style: { margin: 0 } }, '🐹 +1   👑 +3   💣 −2'), score, h('div.fete-holes', holes)); push({ v: 0 });
+    loop((n) => {
+      const e = n - t0;
+      holes.forEach((el, i) => {
+        const x = seq.find((y) => y.hole === i && e >= y.at && e < (y.hit ? Math.min(y.at + y.up, (y.gone ||= e + 220)) : y.at + y.up)) || null;
+        if (x !== el.mole) { el.mole = x; el.classList.remove('ok', 'ko'); if (x) el.firstChild.textContent = TAUPE[x.kind][0]; }
+        el.classList.toggle('up', !!x);
+      });
+      if (e > TAUPE_MS) { push({ v }, true); stop(); wrap.replaceChildren(h('div', { style: { fontSize: '90px' } }, '🔨'), h('div.big-msg', `Score : ${v}`), h('p.muted', 'Regarde le grand écran.')); }
+    });
+  }
+}
