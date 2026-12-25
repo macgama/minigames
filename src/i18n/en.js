@@ -4424,6 +4424,7 @@ export default {
   "Les téléphones se reconnectent tout seuls.": "Phones reconnect by themselves.",
   "Continuer sans attendre": "Continue without waiting",
   "{0} épreuve{1} déjà jouée{2}. Les points et les bonus sont gardés.": "{0} challenge{1} already played. Points and bonuses are kept.",
+  "🔀 Tout jouer, ordre mélangé": "🔀 Play them all, shuffled",
   "ROUGE": "RED",
   "BLEU": "BLUE",
   "VERT": "GREEN",
