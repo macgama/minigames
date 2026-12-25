@@ -69,7 +69,7 @@ function referee({ ids, opt }) {
     function play(m) {
       const L = m.label;
       if (m.phase === 'choose') {
-        E.picks = new Map(); E.cash = E.id === 'mine'; const t0 = now(), slots = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
+        E.picks = new Map(); const t0 = now(), slots = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
         bots.forEach((b) => {
           if (Math.random() < 0.08) return;
           const at = 250 + slots[b.i] * 450;
@@ -144,7 +144,7 @@ function referee({ ids, opt }) {
     const phase = (m) => {
       const old = S; S = m;
       if (m.phase === 'ready') {
-        if (!E || E.done) { ep++; E = { id: ids[ep], sc: {}, picks: new Map(), seen: [], boom: [], out: new Map(), alive: [...bots], round: 0, bank: [0, 0, 0, 0], bag: [0, 0, 0, 0], inside: null }; }
+        if (!E || E.done) { ep++; E = { id: ids[ep], sc: {}, picks: new Map(), seen: [], boom: [], out: new Map(), alive: [...bots], round: 0, bank: [0, 0, 0, 0], bag: 0, next: 0, inside: null }; }
         if (opt.ghost && ep === 0) send({ type: 'leave', id: ghost.id });
         const boss = m.boss === '*' ? bots[0].id : m.boss;
         setTimeout(() => { if (opt.bonus) bots.forEach((b) => { const h = b.hand; if (!h?.open || !h.hand.length || Math.random() < 0.3) return; const ok = h.hand.filter((x) => !h.no.includes(x)); const c = ok[rnd(ok.length)]; const foes = h.who.filter((w) => w[4]); if (c) send({ type: 'bonus', id: b.id, b: c, to: foes[rnd(foes.length)]?.[0] }); }); }, 400);
@@ -158,6 +158,7 @@ function referee({ ids, opt }) {
         over = true; done({ checks, errors, log }); return;
       }
       if (!E || E.done) return;
+      if (E.id === 'mine') mine(m, old);
       if (m.phase === 'pause') {
         if (m.text.startsWith('💥') && E.id === 'bomb') E.boom.push(bots.find((b) => m.text.includes(` ${b.name} `)));
         if (old?.phase === 'choose') setTimeout(() => reveal(old), 20);
@@ -169,7 +170,7 @@ function referee({ ids, opt }) {
       }
       play(m);
     };
-    // lecture de l'écran en continu : suite de couleurs, panneaux « tape », mine
+    // lecture de l'écran en continu : suite de couleurs, panneaux « tape »
     let lastTxt = '';
     new MutationObserver(() => {
       if (!E || E.done || !scene()) return; const t = scene().textContent; if (t === lastTxt) return; const old = lastTxt; lastTxt = t;
@@ -181,15 +182,18 @@ function referee({ ids, opt }) {
         if (b && b !== a) { E.round++; E.sign = b; E.tapped = new Set(); E.alive.forEach((x) => { const err = Math.random() < 0.15; if ((b === 'go') !== err) { E.tapped.add(x); later(() => tap(x), 60 + rnd(200)); } }); }
         if (!b && a) { const bad = E.alive.filter((x) => (E.sign === 'go') !== E.tapped.has(x)); if (bad.length < E.alive.length) bad.forEach((x) => { E.out.set(x, E.round); E.alive = E.alive.filter((y) => y !== x); }); }
       }
-      if (E.id === 'mine') {
-        if (E.cash && !t.includes('Creuser encore ou encaisser')) cash();
-        const plus = /\+(\d+) pépites/.exec(t);
-        if (/galerie 1On creuse|galerie 1⛏️/.test(t) && !E.inside?.fresh) { E.inside = new Set(bots); E.inside.fresh = true; E.bag = [0, 0, 0, 0]; E.gal = 1; }
-        if (plus && !/\+(\d+) pépites/.test(old)) { E.inside.forEach((b) => { E.bag[b.i] += +plus[1]; }); E.inside.fresh = false; if (E.gal++ >= 8) { E.inside.forEach((b) => { E.bank[b.i] += E.bag[b.i]; }); E.inside.clear(); } }
-        if (/ÉBOULEMENT/.test(t)) E.inside.clear();
-      }
     }).observe(document.querySelector('.stage'), { childList: true, subtree: true, characterData: true });
-    const cash = () => { E.cash = false; E.inside.forEach((b) => { if (E.picks.get(b)?.k === 1) { E.bank[b.i] += E.bag[b.i]; E.inside.delete(b); } }); };
+    // mine : l'or annoncé au fond de la galerie rejoint chaque sac, sauf si tout s'écroule ; sans réponse, on rentre
+    function mine(m, old) {
+      if (old?.phase === 'choose') E.inside.forEach((b) => { if (E.picks.get(b)?.k !== 0) { E.bank[b.i] += E.bag; E.inside.delete(b); } });
+      if (m.phase === 'choose') { E.bag += E.next; if (m.choices[1].t !== `Rentrer avec ${E.bag} 🪙`) say(`bouton « ${m.choices[1].t} », attendu ${E.bag}`); }
+      if (m.phase !== 'pause') return;
+      if (Object.values(m.per || {}).some((x) => x.includes('écroulé'))) E.inside.clear();
+      if (!m.text.startsWith('⛏️')) return;
+      const r = /Manche (\d)/.exec(text())[1];
+      if (r !== E.manche) { E.manche = r; E.inside = new Set(bots); E.bag = 0; }
+      E.next = +/\d+/.exec(scene().querySelector('.mine-vein b').textContent)[0];
+    }
     bc.onmessage = ({ data: m }) => {
       if (over) return;
       if (m.type === 'welcome') { const b = bots.find((x) => x.id === m.id); if (b) b.emoji = m.emoji; }
