@@ -4,6 +4,7 @@ import { h } from '../core/dom.js';
 import { sfx } from '../core/sfx.js';
 import { confetti, toast } from '../core/fx.js';
 import { t, isEn } from '../core/i18n.js';
+import { PERSOS } from '../data/personnages.js';
 
 export const TEAMS = [{ name: 'Équipe Rouge', c: '#ff5c7a', e: '🔴' }, { name: 'Équipe Bleue', c: '#3a8bff', e: '🔵' }];
 const MEDAL = ['🥇', '🥈', '🥉'];
@@ -18,6 +19,14 @@ export const chips = (list) => h('div.fete-chips', list);
 export const names = (all) => (all.length > 7 ? [...all.slice(0, 6), { name: `+${all.length - 6}` }] : all).map((p) => p.name).reduce((s, n, i, a) => (i ? s + (i === a.length - 1 ? ' & ' : ', ') + n : n), '');
 /** Phrase à trou avec des prénoms : say('{0} gagnent !', 'Léa, Tom & Zoé'). La phrase est traduite avant d'y mettre les prénoms. */
 export const say = (tpl, who) => t(tpl).replace('{0}', () => who);
+/** Phrase avec des éléments d'écran à la place de {0}, {1}… La phrase est traduite avant. Renvoie la liste des morceaux. */
+export const mix = (tpl, ...parts) => t(tpl).split(/\{(\d+)\}/).map((x, i) => (i % 2 ? parts[x] : x));
+/** Photo ou personnage, puis prénom : [avatar, prénom], pour mix(). */
+export const faceOf = (p, size) => [avatar(p, size), h('span', p.name)];
+/** Plusieurs joueurs côte à côte dans une phrase. */
+export const faces = (list, size = 30, named = false) => h('span.fete-faces', list.map((p) => (named ? h('span.one', faceOf(p, size)) : avatar(p, size))));
+/** Grille des personnages ; ceux des autres joueurs sont grisés. */
+export const persoGrid = (p, taken, pick) => h('div.fete-persos', { translate: 'no' }, PERSOS.map((e) => h('button', { type: 'button', 'aria-label': e, 'aria-pressed': String(p.emoji === e), disabled: taken.includes(e), style: { '--pc': p.color }, onclick: () => pick(e) }, e)));
 export const ptsTxt = (n) => `${n} pt${n > 1 ? 's' : ''}`;
 
 /** Donne la même place aux scores égaux (1, 1, 3…). items : [{ v }] ; v null = pas classé, donc derniers. */
@@ -148,6 +157,13 @@ export function podium(groups, wait) {
 }
 
 const loadImg = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+/** Petite copie carrée d'une photo (2 à 3 ko), pour les téléphones des autres joueurs. */
+export async function thumb(src) {
+  const im = await loadImg(src); if (!im) return null;
+  const c = document.createElement('canvas'); c.width = c.height = 80;
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, 80, 80);
+  return c.toDataURL('image/jpeg', 0.7);
+}
 /** Image souvenir (portrait 4:5) : podium, photos, titres et adresse du site. Renvoie un canvas. */
 export async function souvenir({ groups, titles, headline }) {
   const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
