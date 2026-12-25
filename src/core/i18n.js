@@ -123,10 +123,10 @@ function tryPatterns(list, s) {
 }
 
 // séparateurs courants entre morceaux de texte
-const SPLIT = /(\s+·\s+|\s+—\s+|\s+–\s+|\n+|\s+\|\s+|\s+→\s+)/;
+const SPLIT = /(\s+·\s+|\s+\+\s+|\s+—\s+|\s+–\s+|\n+|\s+\|\s+|\s+→\s+)/;
 
 /** « Succès · Nom du jeu » : traduit morceau par morceau si chaque morceau est connu. */
-const SPLIT_ALL = /(\s+·\s+|\s+—\s+|\s+–\s+|\n+|\s+\|\s+|\s+→\s+|,\s+)/;
+const SPLIT_ALL = /(\s+·\s+|\s+\+\s+|\s+—\s+|\s+–\s+|\n+|\s+\|\s+|\s+→\s+|,\s+)/;
 function splitAll(s) {
   if (!SPLIT_ALL.test(s)) return null;
   const parts = s.split(SPLIT_ALL);

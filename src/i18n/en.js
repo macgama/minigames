@@ -16523,7 +16523,6 @@ export default {
   "🎼 Qui a composé cet air ?": "🎼 Who composed this tune?",
   "🎻 Quel instrument joue cet air ?": "🎻 Which instrument is playing this tune?",
   "👂 Deux bruits en même temps ! Lesquels ?": "👂 Two noises at once! Which ones?",
-  "{0} + {1}": "{0} + {1}",
   "Des cloches": "Bells",
   "Une mandoline": "A mandolin",
   "La Symphonie pastorale": "The Pastoral Symphony",
