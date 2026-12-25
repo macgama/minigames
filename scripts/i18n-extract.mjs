@@ -10,13 +10,14 @@ function files(dir) {
 }
 const looksText = (s) => {
   if (!/\p{L}/u.test(s)) return false;
+  if (/^<(svg|path)|^M\d+ \d+ C/.test(s)) return false; // dessins
   if (/^[A-Ga-gz\d_^=,'/|]+$/.test(s) && s.includes('|') || /^[A-G]b$/.test(s)) return false; // mélodies et armures (src/data/airs.js)
   if (/^[\w$-]+$/.test(s) && !/[A-ZÀ-ÿ]/.test(s[0]) && !/[à-ÿ]/i.test(s)) return 'word';
   if (/^(#|\.|https?:|data:|mg:|rgba?\(|hsla?\(|var\(|linear-|radial-|conic-|\d+(px|%|vw|vh|em|deg|ms|s)\b)/.test(s)) return false;
   if (/^[a-z-]+(:|\s*\()/.test(s) && /[;:]/.test(s) && !/\s[a-zà-ÿ]{3,}\s/.test(s)) return false;
   if (/^(div|span|button|p|b|i|h\d|canvas|section|svg|path|a|img)([.#][\w-]+)*$/.test(s)) return false;
   if (/^[\w.#-]+$/.test(s) && /[.#]/.test(s)) return false;
-  if (/^(min|max|calc|repeat|clamp|translate\w*|scale|rotate|cubic-bezier|steps|blur|drop-shadow|minmax|url|env)\(/.test(s)) return false;
+  if (/^(brightness|color-mix|min|max|calc|repeat|clamp|translate\w*|scale|rotate|cubic-bezier|steps|blur|drop-shadow|minmax|url|env)\(/.test(s)) return false;
   if (/^[a-z-]+ [\d.]+m?s\b/.test(s)) return false;
   if (/^[a-z]+[A-Z]\w*$/.test(s) || /^(Key|Digit|Arrow|Shift|Control|Alt|Numpad)\w*$/.test(s)) return false;
   if (/^[A-ZÀ-Ý]+$/.test(s)) return 'word';
