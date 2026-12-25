@@ -1569,4 +1569,11 @@
 "Bonus",
 "🎁 Bonus : {0}{1}",
 "📱 QR code",
-"{0}{1} → {2} pts"]
+"{0}{1} → {2} pts",
+"<svg viewBox=\"0 0 60 34\" aria-hidden=\"true\"><path d=\"M8 28C8 11 18 3 30 3s22 8 22 25z\" fill=\"#ffb01f\"/><path d=\"M26 3.4C28 3 32 3 34 3.4V28h-8z\" fill=\"#ffd257\"/><rect x=\"2\" y=\"26\" width=\"56\" height=\"7\" rx=\"3.5\" fill=\"#e08a00\"/><circle cx=\"30\" cy=\"16\" r=\"7.5\" fill=\"#fffbe0\" stroke=\"#8a5a00\" stroke-width=\"2.5\"/></svg>",
+"fill=\"#b9793f\" stroke=\"#5d3514\" stroke-width=\"3\" stroke-linejoin=\"round\"",
+"<svg viewBox=\"0 0 120 200\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><g {0}><rect x=\"16\" y=\"20\" width=\"18\" height=\"180\"/><rect x=\"86\" y=\"20\" width=\"18\" height=\"180\"/><path d=\"M34 62 62 24h14L34 82zM86 62 58 24H44l42 58z\"/><rect x=\"3\" y=\"4\" width=\"114\" height=\"22\" rx=\"4\"/></g><g stroke=\"#8a5526\" stroke-width=\"2.5\" stroke-linecap=\"round\"><path d=\"M14 12h38M66 17h36M25 50v44M95 90v60M25 130v40\"/></g></svg>",
+"<svg viewBox=\"0 0 120 200\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path d=\"M8 0 22 14 12 24 34 40M112 0 96 16l10 10-20 18M60 0v18l-9 9 14 14\" fill=\"none\" stroke=\"#120a08\" stroke-width=\"5\" stroke-linejoin=\"round\"/><g {0}><path d=\"M16 200V128l7 8 5-13 6 9v68zM86 200v-46l6 7 6-12 6 6v45z\"/><path d=\"M2 176 50 160l-4 9 9 3-5 8-44 13zM118 182l-44-19 3 8-9 4 6 7 38 16z\"/></g></svg>",
+"<svg viewBox=\"0 0 40 34\" aria-hidden=\"true\"><path d=\"M5 22 11 8l12-5 12 8 2 13-9 8H13z\" fill=\"#ffc928\" stroke=\"#9a6200\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/><path d=\"m12 11 10-4 6 5-8 5z\" fill=\"#fff0a8\"/><path d=\"m20 17-6 12h13l8-6z\" fill=\"#f0a400\"/></svg>",
+"<svg viewBox=\"0 0 150 80\" aria-hidden=\"true\"><path d=\"M8 6h134l-18 52H26z\" fill=\"#6f7c98\" stroke=\"#2c3347\" stroke-width=\"5\" stroke-linejoin=\"round\"/><path d=\"M4 6h142\" stroke=\"#a9b5cf\" stroke-width=\"8\" stroke-linecap=\"round\"/><g fill=\"#3a4259\" stroke=\"#1d2233\" stroke-width=\"4\"><circle cx=\"45\" cy=\"64\" r=\"12\"/><circle cx=\"105\" cy=\"64\" r=\"12\"/></g></svg>",
+"<svg viewBox=\"0 0 140 110\" aria-hidden=\"true\"><path d=\"M22 48h96v58H22z\" fill=\"#c98a4b\" stroke=\"#6b3f18\" stroke-width=\"4\"/><path d=\"M22 66h96M22 86h96\" stroke=\"#a96d33\" stroke-width=\"3\"/><path d=\"M8 52 70 8l62 44z\" fill=\"#d8452f\" stroke=\"#7d1f12\" stroke-width=\"4\" stroke-linejoin=\"round\"/><path d=\"M56 106V72h28v34z\" fill=\"#5d3514\"/><rect x=\"92\" y=\"60\" width=\"18\" height=\"18\" fill=\"#ffe27a\" stroke=\"#6b3f18\" stroke-width=\"3\"/></svg>"]
