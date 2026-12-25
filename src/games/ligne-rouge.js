@@ -3,12 +3,13 @@ import { createCanvas, loop } from '../core/canvas.js';
 import { sfx, vibrate } from '../core/sfx.js';
 
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-const COLORS = ['#4cc9f0', '#ff3d5a', '#3ddc97', '#ffc857'];
+const COLORS = ['#4cc9f0', '#ff3d5a', '#0b9a45', JAUNE];
 const NAMES = ['Toi', 'Rouge', 'Vert', 'Jaune'];
 const ROUNDS = 3, PTS = [3, 2, 1, 0];
 
 import { padName, kbd, keyHint } from '../core/keys.js';
 import { joinArena, hostLeft } from '../core/online.js';
+import { JAUNE } from '../data/encres.js';
 export default {
   async start(ctx) {
     // En ligne : jusqu'à 4 motos de vrais joueurs sur une grille fixe de 40 × 40 ; l'hôte fait tourner la partie

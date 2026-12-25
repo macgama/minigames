@@ -1,8 +1,9 @@
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { PCOLORS } from '../core/players.js';
+import { JAUNE, VERT, VIOLET, ORANGE } from '../data/encres.js';
 
-const COLS = ['#ff4fa3', '#00c2ff', '#ffd23f', '#3ddc97', '#b388ff', '#ff9f43'];
+const COLS = ['#ff4fa3', '#38b6ff', JAUNE, VERT, VIOLET, ORANGE];
 
 export default {
   start(ctx) {

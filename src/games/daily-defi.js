@@ -6,8 +6,9 @@ import { store } from '../core/store.js';
 import { share } from '../core/share.js';
 import { isPremium } from '../core/premium.js';
 import { worldBlock } from '../core/worldboard.js';
+import { ROUGE, ORANGE, JAUNE, VERT, VIOLET } from '../data/encres.js';
 
-const COLORS = ['#ff3d5a', '#ffb547', '#ffe14d', '#3ddc97', '#4cc9f0', '#b388ff'];
+const COLORS = [ROUGE, ORANGE, JAUNE, VERT, '#38b6ff', VIOLET];
 const NAMES = ['rouge', 'orange', 'jaune', 'vert', 'bleu', 'violet'];
 const CFG = {
   jour: { len: 4, tries: 6, label: 'Défi', board: null },
@@ -49,7 +50,7 @@ export default {
 
       const peg = (c) => h('span', { style: { width: '100%', aspectRatio: '1', borderRadius: '50%', display: 'block', background: c == null ? 'rgba(255,255,255,.07)' : COLORS[c], boxShadow: c == null ? 'inset 0 0 0 2px rgba(255,255,255,.08)' : `inset 0 -4px 0 rgba(0,0,0,.2), 0 4px 14px ${COLORS[c]}55` } });
       const fb = ([gg, yy]) => h('div', { style: { display: 'grid', gridTemplateColumns: `repeat(${LEN === 4 ? 2 : 3},11px)`, gap: '3px', placeContent: 'center' } },
-        Array.from({ length: LEN }, (_, i) => h('span', { style: { width: '11px', height: '11px', borderRadius: '3px', background: i < gg ? '#3ddc97' : i < gg + yy ? '#ffc857' : 'rgba(255,255,255,.12)' } })));
+        Array.from({ length: LEN }, (_, i) => h('span', { style: { width: '11px', height: '11px', borderRadius: i < gg ? '3px' : '50%', background: i < gg ? '#1fbf5b' : i < gg + yy ? JAUNE : 'rgba(255,255,255,.12)' } })));
       // Couleurs déjà exclues (réponse 0/0) : on les grise pour aider à raisonner.
       const excluded = () => new Set(rows.filter((x) => x.res[0] + x.res[1] === 0).flatMap((x) => x.guess));
       const paint = () => {
@@ -117,7 +118,7 @@ export default {
         }
         if (daily) { saved.rows = rows; store.set(key, saved); }
       };
-      const gridText = () => rows.map((x) => '🟩'.repeat(x.res[0]) + '🟨'.repeat(x.res[1]) + '⬛'.repeat(LEN - x.res[0] - x.res[1])).join('\n');
+      const gridText = () => rows.map((x) => '✅'.repeat(x.res[0]) + '🟡'.repeat(x.res[1]) + '⬛'.repeat(LEN - x.res[0] - x.res[1])).join('\n');
       const doShare = () => {
         const streak = store.get(mode === 'expert' ? 'dailyStreakX' : 'dailyStreak', { n: 0 }).n;
         share(`📅 ${C.label} du jour #${num} : ${saved.won ? rows.length : 'X'}/${TRIES}${streak > 1 ? ` · série ${streak} 🔥` : ''}\n${gridText()}`, 'jeu/daily-defi');

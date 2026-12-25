@@ -46,7 +46,7 @@ import { EVENTS } from './frise-chrono.js';
 import { CAPITALS, COMPARE, ODD_PAIRS, ZOOM, WHO } from './fete-data.js';
 import { FAMILIES, NOT_FAMILY, FRIENDS_BOOST, QUIZ_LIKE, WHO_FRIENDS, POLLS_FRIENDS } from '../data/fete-ambiance.js';
 import { bonusOf, START_HAND, MAX_HAND, usable, drawBonus, defend, applyBonus } from './fete-bonus.js';
-import { INKS } from '../data/encres.js';
+import { INKS, ROUGE, BLEU, VERT, JAUNE, SUR_JAUNE } from '../data/encres.js';
 import { AIRS, FAMILLES } from '../data/airs.js';
 import { BRUITS, pickDecoys } from '../data/bruits.js';
 import { tuneSound, noiseSound, playSound, stopSound } from '../core/synth.js';
@@ -62,15 +62,16 @@ const GOAL = 60;
 export const MAX_PLAYERS = 16;
 /** À partir de là, les listes passent sur deux colonnes et les 5 premiers marquent au lieu de 3. */
 const CROWD = 9;
-const COLORS = [...PCOLORS, '#ff7bd5', '#a3e635', '#7aa2ff', '#ff7a59', '#5eead4', '#d9a066', '#c084fc', '#facc15'];
+const COLORS = [...PCOLORS, '#999999', '#3377dd', '#a67c52', '#c9b3ff', '#e0368c', '#99993a', '#b8f5ea', '#ffc9a3'];
 const ANIMALS = [...PEMOJI, '🐰', '🐻', '🐮', '🐷', '🦄', '🐲', '🦉', '🐧'];
 /** Couleur assombrie : un texte blanc reste lisible dessus. */
 const darker = (hex) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.66).toString(16).padStart(2, '0')).join('');
 const DURATIONS = [10, 20, 40]; // minutes
 const LAST_MS = 3 * 60_000; // il reste moins que ça : l'épreuve suivante est la manche finale
 // Couleurs + formes des réponses (lisibles même pour les daltoniens)
-const TILES = [{ c: '#ff3d5a', s: '▲' }, { c: '#3a8bff', s: '◆' }, { c: '#e0a800', s: '●' }, { c: '#2fb36a', s: '■' }];
-const MEMO = [{ k: 0, t: '🔴', c: '#ff3d5a' }, { k: 1, t: '🔵', c: '#3a8bff' }, { k: 2, t: '🟢', c: '#2fb36a' }, { k: 3, t: '🟡', c: '#e0a800' }];
+const TILES = [{ c: ROUGE, s: '▲' }, { c: BLEU, s: '◆' }, { c: JAUNE, f: SUR_JAUNE, s: '●' }, { c: VERT, s: '■' }];
+// Mémoire flash : chaque couleur a aussi sa forme
+const MEMO = TILES.map((x, k) => ({ ...x, k, t: x.s, f: x.f || '#fff' }));
 const COUNT_EMOJI = ['🍓', '⭐', '🐟', '🎈', '🍩', '🐞', '⚽', '🌵'];
 
 const shuffle = (arr) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -432,7 +433,7 @@ export default {
     async function voteNext(done, final) {
       const opts = proposals(4, done).map(epreuve);
       if (opts.length < 2) return opts[0].id;
-      const choices = opts.map((E, i) => ({ t: E.name, s: E.icon, c: TILES[i].c }));
+      const choices = opts.map((E, i) => ({ t: E.name, s: E.icon, c: TILES[i].c, f: TILES[i].f }));
       const got = await ask({ label: '🗳️ On joue à quoi ?', choices, ms: 15000, fixed: true, draw: (info, bar, loc) => scene.replaceChildren(final ? h('div.fete-final', '🔥 MANCHE FINALE · points doublés') : h('p.faint', '🗳️ Votez sur votre téléphone'), banner('On joue à quoi ?'), tilesGrid(choices), bar, info, loc) });
       if (!ctx.alive) return null;
       const votes = choices.map((_, i) => [...got].filter(([, a]) => a.k === i).map(([p]) => p));
@@ -696,7 +697,7 @@ export default {
     }
     // 🕵️ Vrai ou Fake
     async function fakeGame() {
-      const items = pickNew('vrai-ou-fake', FACTS, 6).map(([q, truth, why]) => ({ q, why, good: truth ? 0 : 1, choices: [{ t: 'Vrai', s: '✅', c: '#2fb36a' }, { t: 'Fake', s: '❌', c: '#ff3d5a' }] }));
+      const items = pickNew('vrai-ou-fake', FACTS, 6).map(([q, truth, why]) => ({ q, why, good: truth ? 0 : 1, choices: [{ t: 'Vrai', s: '✅', c: VERT }, { t: 'Fake', s: '❌', c: ROUGE }] }));
       return quizRounds({ title: '🕵️ Vrai ou Fake', items, ms: 10000, reveal: 2400 });
     }
     // ➕ Calcul mental
@@ -791,17 +792,17 @@ export default {
         scene.replaceChildren(h('p.faint', `🧩 Manche ${r + 1} sur 3 · ${len} couleurs`), banner('Mémorisez !'), big);
         await ctx.wait(calm(1200));
         for (const k of seq) {
-          big.textContent = MEMO[k].t; big.style.background = MEMO[k].c + '55'; sfx.tick();
+          big.textContent = MEMO[k].t; big.style.background = MEMO[k].c; big.style.color = MEMO[k].f; sfx.tick();
           await ctx.wait(calm(700)); if (!ctx.alive) return [];
           big.textContent = ''; big.style.background = 'rgba(255,255,255,.06)'; await ctx.wait(calm(220));
         }
         const ms = 6000 + len * 1500;
-        const got = await ask({ label: `🧩 Refais la suite (${len})`, choices: MEMO.map((m) => ({ t: m.t, c: m.c, s: m.t })), ms, count: len, draw: (info, bar, loc) => scene.replaceChildren(banner(`À vous ! Refaites les ${len} couleurs`), tilesGrid(MEMO.map((m) => ({ t: '', s: m.t, c: m.c }))), bar, info, loc) });
+        const got = await ask({ label: `🧩 Refais la suite (${len})`, choices: MEMO.map((m) => ({ t: m.t, c: m.c, f: m.f, s: m.t })), ms, count: len, draw: (info, bar, loc) => scene.replaceChildren(banner(`À vous ! Refaites les ${len} couleurs`), tilesGrid(MEMO.map((m) => ({ t: '', s: m.t, c: m.c, f: m.f }))), bar, info, loc) });
         if (!ctx.alive) return [];
         const ok = [...got].filter(([, a]) => a.k.every((k, i) => k === seq[i])).sort((x, y) => x[1].t - y[1].t);
         ok.forEach(([p], i) => { score.set(p, (score.get(p) || 0) + len + (i === 0 ? 2 : 0)); });
         pause('Regarde l’écran'); ok.length ? sfx.ok() : sfx.bad();
-        scene.replaceChildren(banner('La bonne suite'), h('div', { style: { fontSize: '54px', letterSpacing: '.1em' } }, seq.map((k) => MEMO[k].t).join('')),
+        scene.replaceChildren(banner('La bonne suite'), h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center' } }, seq.map((k) => h('span', { style: { width: '72px', height: '72px', borderRadius: '18px', display: 'grid', placeItems: 'center', fontSize: '38px', background: MEMO[k].c, color: MEMO[k].f } }, MEMO[k].t))),
           ok.length ? found(ok, (p, a, i) => `+${len + (i === 0 ? 2 : 0)}`) : h('p', 'Personne n’a réussi 😅'));
         await ctx.wait(calm(3000)); if (!ctx.alive) return [];
       }
@@ -998,7 +999,7 @@ export default {
         const cursor = h('div', { style: { position: 'absolute', top: '-8px', bottom: '-8px', width: '8px', marginLeft: '-4px', borderRadius: '6px', background: '#fff', boxShadow: '0 0 18px #fff' } });
         const marks = h('div', { style: { position: 'absolute', inset: 0 } });
         const bar = h('div', { style: { position: 'relative', width: 'min(92vw,820px)', height: '70px', borderRadius: '20px', background: 'linear-gradient(90deg,#ff3d5a,#ffb547 35%,#ffb547 65%,#ff3d5a)' } },
-          h('div', { style: { position: 'absolute', top: 0, bottom: 0, left: `${(0.5 - zone / 2) * 100}%`, width: `${zone * 100}%`, background: '#2fd27a', borderRadius: '10px' } }), marks, cursor);
+          h('div', { style: { position: 'absolute', top: 0, bottom: 0, left: `${(0.5 - zone / 2) * 100}%`, width: `${zone * 100}%`, background: VERT, boxShadow: '0 0 0 3px #fff', borderRadius: '10px' } }), marks, cursor);
         scene.replaceChildren(h('p.faint', `🎯 Manche ${r + 1} sur ${ROUNDS} · zone verte de plus en plus petite`), banner('Tapez quand le curseur est dans le VERT'), bar, h('div', { style: { height: '20px' } }), localPads());
         padState({ phase: 'play', label: '🎯 Tape dans le vert !' });
         const t0 = performance.now(); let raf = 0, x = 0;
@@ -1027,7 +1028,7 @@ export default {
         const go = r < 2 ? true : Math.random() < 0.55;
         const win = calm(Math.max(650, 1300 - r * 45), 1.8), tapped = new Set();
         sign.textContent = go ? 'TAPE !' : (Math.random() < 0.5 ? 'NE TAPE PAS !' : 'TAPE PAS !');
-        sign.style.background = go ? '#2fb36a' : '#ff3d5a'; sfx.go();
+        sign.style.background = go ? VERT : '#ff3d5a'; sfx.go();
         onTap = (p) => { if (!alive.includes(p) || tapped.has(p)) return; tapped.add(p); };
         await ctx.wait(win);
         // coup de pouce : un petit délai de plus pour taper, sans risque de faux départ
@@ -1097,7 +1098,7 @@ export default {
       let alive = [...players.values()]; const out = new Map();
       let cur = rnd(4, 10);
       for (let r = 0; r < 10 && alive.length > 0 && !(alive.length === 1 && players.size > 1); r++) {
-        const choices = [{ t: 'Plus haut', s: '⬆️', c: '#2fb36a' }, { t: 'Plus bas', s: '⬇️', c: '#ff3d5a' }];
+        const choices = [{ t: 'Plus haut', s: '⬆️', c: VERT }, { t: 'Plus bas', s: '⬇️', c: ROUGE }];
         const got = await ask({ label: `🃏 Après ${NAMES[cur]} ?`, choices, cols: 1, ms: 8000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🃏 Carte ${r + 1} · encore en jeu : ${alive.map((p) => p.emoji).join(' ')}`), card(cur), banner('La suivante sera plus haute ou plus basse ?'), bar, info, loc) });
         if (!ctx.alive) return [];
         let nxt = rnd(1, 13); while (nxt === cur) nxt = rnd(1, 13);
@@ -1125,13 +1126,13 @@ export default {
     }
     // ⚖️ Lequel est le plus… ?
     async function compareGame() {
-      const items = pickNew('fete:compare', COMPARE, 6).map(([q, a, b, good, why]) => ({ q, why, good, choices: [{ t: a, s: '◀', c: '#3a8bff' }, { t: b, s: '▶', c: '#ff8a1f' }] }));
+      const items = pickNew('fete:compare', COMPARE, 6).map(([q, a, b, good, why]) => ({ q, why, good, choices: [{ t: a, s: '◀', c: BLEU }, { t: b, s: '▶', c: '#ff8a1f' }] }));
       return quizRounds({ title: '⚖️ Lequel ?', items, ms: 10000, reveal: 2000 });
     }
     // 🔍 L'intrus : dans quel coin ?
     async function oddGame() {
       const score = new Map(), ROUNDS = 5, COLS = 10, ROWS = 6;
-      const QUAD = [{ t: 'En haut à gauche', s: '↖️', c: '#ff3d5a' }, { t: 'En haut à droite', s: '↗️', c: '#3a8bff' }, { t: 'En bas à gauche', s: '↙️', c: '#e0a800' }, { t: 'En bas à droite', s: '↘️', c: '#2fb36a' }];
+      const QUAD = [{ t: 'En haut à gauche', s: '↖️', c: ROUGE }, { t: 'En haut à droite', s: '↗️', c: BLEU }, { t: 'En bas à gauche', s: '↙️', c: JAUNE, f: SUR_JAUNE }, { t: 'En bas à droite', s: '↘️', c: VERT }];
       for (let r = 0; r < ROUNDS; r++) {
         const [a, b] = pickN(ODD_PAIRS, 1)[0];
         const x = rnd(0, COLS - 1), y = rnd(0, ROWS - 1), good = (y >= ROWS / 2 ? 2 : 0) + (x >= COLS / 2 ? 1 : 0);
@@ -1239,7 +1240,7 @@ export default {
         await ctx.wait(calm(4500)); if (!ctx.alive) return [];
         scene.replaceChildren(banner('🙈'), h('div', { style: { fontSize: '90px' } }, '🌫️')); await ctx.wait(900);
         const opts = shuffle([gone, ...pickN(set.filter((s) => s !== gone), 3)]);
-        const good = opts.indexOf(gone), choices = opts.map(([e, t], i) => ({ t, s: e, c: TILES[i].c }));
+        const good = opts.indexOf(gone), choices = opts.map(([e, t], i) => ({ t, s: e, c: TILES[i].c, f: TILES[i].f }));
         const got = await ask({ label: '👀 Lequel a disparu ?', choices, good, ms: 10000, draw: (info, bar, loc) => scene.replaceChildren(banner('Lequel a disparu ?'), show(shuffle(set.filter((s) => s !== gone))), tilesGrid(choices), bar, info, loc) });
         if (!ctx.alive) return [];
         const right = [...got].filter(([, v]) => v.k === good).sort((a, b) => a[1].t - b[1].t);
@@ -1288,7 +1289,7 @@ export default {
         if (winner) score.set(winner, (score.get(winner) || 0) + 3);
         pause('Regarde l’écran'); winner ? sfx.win() : sfx.bad();
         scene.replaceChildren(banner(winner ? `${winner.emoji} ${winner.name} gagne avec le ${uniq[0]} !` : 'Aucun nombre unique 😅'),
-          h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center', maxWidth: '760px' } }, Array.from({ length: 10 }, (_, i) => i + 1).map((n) => h('div', { style: { minWidth: '62px', padding: '8px', borderRadius: '14px', textAlign: 'center', background: n === uniq[0] ? '#2fb36a' : (counts.get(n) || 0) > 1 ? 'rgba(255,61,90,.35)' : 'rgba(255,255,255,.06)' } }, h('b', { style: { fontSize: '24px' } }, n), h('div', { style: { fontSize: '18px', minHeight: '22px' } }, [...v].filter(([, m]) => m === n).map(([p]) => p.emoji).join(''))))));
+          h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center', maxWidth: '760px' } }, Array.from({ length: 10 }, (_, i) => i + 1).map((n) => h('div', { style: { minWidth: '62px', padding: '8px', borderRadius: '14px', textAlign: 'center', background: n === uniq[0] ? VERT : (counts.get(n) || 0) > 1 ? 'rgba(255,61,90,.35)' : 'rgba(255,255,255,.06)' } }, h('b', { style: { fontSize: '24px' } }, n), h('div', { style: { fontSize: '18px', minHeight: '22px' } }, [...v].filter(([, m]) => m === n).map(([p]) => p.emoji).join(''))))));
         await ctx.wait(calm(3600)); if (!ctx.alive) return [];
       }
       return finScore(score);
@@ -1321,7 +1322,7 @@ export default {
           round++;
           const risk = Math.min(0.6, 0.08 + round * 0.07);
           if (round > 1) {
-            const choices = [{ t: 'Creuser encore', s: '⛏️', c: '#e0a800' }, { t: 'Encaisser', s: '💰', c: '#2fb36a' }];
+            const choices = [{ t: 'Creuser encore', s: '⛏️', c: JAUNE, f: SUR_JAUNE }, { t: 'Encaisser', s: '💰', c: VERT }];
             const got = await ask({ label: `⛏️ Ton sac : continuer ?`, choices, ms: 9000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `⛏️ Expédition ${ex + 1} sur 3 · galerie ${round} · risque d’éboulement ${Math.round(risk * 100)} %`), banner('Creuser encore ou encaisser ?'), rows(inside, (p) => `${bag.get(p)} 🪙 dans le sac`), bar, info, loc) });
             if (!ctx.alive) return [];
             const leave = inside.filter((p) => got.get(p)?.k === 1);
