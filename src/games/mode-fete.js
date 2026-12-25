@@ -4,14 +4,16 @@
  *
  * Messages écran → manettes :
  *   state {phase:'play', label, per?}            gros bouton TAPE (per : texte propre à certains joueurs)
- *   state {phase:'choose', label, choices, count?, out?} boutons de réponse (count : nombre de touches avant verrouillage ; out : texte des joueurs qui ne répondent pas)
- *   state {phase:'number', label}                 pavé numérique
+ *   state {phase:'choose', q, label, choices, count?, out?} boutons de réponse (count : nombre de touches avant verrouillage ; out : texte des joueurs qui ne répondent pas)
+ *   state {phase:'number', q, label}              pavé numérique
  *   state {phase:'pause'|'countdown', text, per?} (per : texte propre à certains joueurs)
  *   state {phase:'ready', boss, name, icon, how}   règles ; le joueur 1 (boss) lance l'épreuve
  *   state {phase:'result', rows, tie, boss}        place et points de chacun ; {phase:'end', …} fin de soirée
  *   state {phase:'lobby'}                          retour au salon
  *   part {to:'pads', key…}                         image souvenir par morceaux (core/blobs.js)
- * Messages manettes → écran : join, leave, hello, tap {id}, pick {id,k}, num {id,v}, go {id}, help {id,on}, part (photo), need, perso {id, e}.
+ * q : numéro de la question, renvoyé avec la réponse ; une réponse arrivée trop tard ne compte pas pour la question suivante.
+ * to : état destiné à un seul téléphone (celui qui vient de se reconnecter) ; les autres l'ignorent.
+ * Messages manettes → écran : join, leave, hello, tap {id}, pick {id,q,k,i} (i : rang dans la suite), num {id,q,v}, go {id}, help {id,on}, part (photo), need, perso {id, e}.
  *
  * Rythme « Tranquille » (session.pace) : plus de temps partout, et la vitesse ne rapporte plus de points.
  * Coup de pouce (p.help) : avantage choisi par un joueur dans les épreuves de vitesse, visible de tous dans le salon.
@@ -175,7 +177,7 @@ export default {
       if (p && !p.local && data.length < 60000 && isImageData(data)) { p.photo = data; p.wantPhoto = false; sfx.pop(); lobby(); shareFace(p); }
     }, (need, m) => net.send({ type: 'need', to: m.from, ...need }));
     // Dernier écran envoyé aux manettes : renvoyé à un téléphone qui se reconnecte en pleine partie.
-    let lastPad = null;
+    let lastPad = null, qNow = 0, settled = null; // qNow : question en cours ; settled(p) : ce joueur y a déjà répondu
     const padState = (m) => { lastPad = { type: 'state', ...m }; net.send(lastPad); };
     const roomUrl = () => `${location.href.split('#')[0]}#/manette?room=${session.room}`;
     let unsub = null;
@@ -211,7 +213,7 @@ export default {
         if (other) net.send({ type: 'freed', id, dev: q.dev });
         q.freed = false; q.dev = dev || q.dev;
         // il reprend sa place : même nom, points, bonus et équipe, et l'écran en cours sur son téléphone
-        const p = players.get(id), was = p.gone; p.gone = false; p.seen = Date.now(); welcome(p); tellFaces(); players.forEach(sendMini); if (lastPad) net.send(lastPad); sendHand(p);
+        const p = players.get(id), was = p.gone; p.gone = false; p.seen = Date.now(); welcome(p); tellFaces(); players.forEach(sendMini); if (lastPad) net.send({ ...(settled?.(p) ? { type: 'state', phase: 'pause', text: 'Réponse envoyée !' } : lastPad), to: id }); sendHand(p);
         if (was || other) { if (p.photo) session.sender.send('face-' + id + '-' + Date.now(), p.photo); if (!away().length) door = false; presence(); if (phase !== 'lobby') { sfx.ok(); toast(`👋 ${p.name} est de retour !`); } }
         return;
       }
@@ -302,13 +304,17 @@ export default {
     }
     const letIn = () => { const list = [...late]; late.clear(); const keep = phase; phase = 'between'; list.forEach(([id, [name, dev, fav]]) => addPlayer(id, name, false, dev, false, fav)); phase = keep; };
     /** Joueurs encore là (une manette fermée en pleine partie ne bloque plus les autres). */
+    /** Tous les joueurs encore là sont dans cette liste (les réponses d'un joueur parti ne comptent pas à la place des autres). */
+    const allIn = (got) => [...players.values()].every((p) => p.gone || got.has(p));
+    /** Joueurs qui prennent part à une épreuve à élimination : un absent ne peut pas gagner sans jouer. */
+    const here = () => { const l = [...players.values()].filter((p) => !p.gone); return l.length ? l : [...players.values()]; };
     const present = () => [...players.values()].filter((p) => !p.gone).length || 1;
     /** Joueur 1 : le premier téléphone encore là, sinon le premier joueur sur cet écran. */
     const boss = () => { const ps = [...players.values()].filter((p) => !p.gone); return ps.find((p) => !p.local) || ps[0]; };
     // Gestionnaires de l'épreuve en cours
     let onTap = null, onPick = null, onNum = null, onScore = null, onGo = null;
     const tap = (id) => { const p = players.get(id); if (p && onTap) { p.st.taps++; onTap(p); } };
-    const pick = (id, k) => { const p = players.get(id); if (p && onPick) onPick(p, k); };
+    const pick = (id, k, i) => { const p = players.get(id); if (p && onPick) onPick(p, k, i); };
     const num = (id, v) => { const p = players.get(id); const n = Math.round(Number(v)); if (p && onNum && Number.isFinite(n)) onNum(p, Math.max(0, Math.min(99999, n))); };
     const react = reactionLayer(ctx.stage);
     function onMessage(m) {
@@ -327,8 +333,9 @@ export default {
       if (m.type === 'part' && players.has(m.from)) photos.part(m);
       if (m.type === 'nophoto' && players.has(m.id)) { const p = players.get(m.id); p.photo = p.mini = null; tellFaces(); lobby(); }
       if (m.type === 'tap') tap(m.id);
-      if (m.type === 'pick') pick(m.id, m.k);
-      if (m.type === 'num') num(m.id, m.v);
+      const stale = m.q != null && m.q !== qNow; // réponse à une question déjà close
+      if (m.type === 'pick' && !stale) pick(m.id, m.k, m.i);
+      if (m.type === 'num' && !stale) num(m.id, m.v);
       if (m.type === 'score' && onScore && players.has(m.id)) onScore(players.get(m.id), m);
       if (m.type === 'hello') { const known = Array.isArray(m.known) ? m.known : []; net.send({ type: 'seats', to: m.id, list: [...players.values()].filter((p) => !p.local && (p.gone || known.includes(p.id))).map((p) => [p.id, p.name, p.emoji, p.color, p.gone ? 1 : 0]) }); }
     }
@@ -570,8 +577,11 @@ export default {
         const mins = Math.max(1, Math.round(left() / 60000));
         const head = manual ? (order.length > 1 ? `Épreuve ${done.length + 1} sur ${order.length}` : '') : double ? `Épreuve ${done.length + 1}` : `Épreuve ${done.length + 1} · encore ${mins} min environ`;
         const hits = await readRules(G, head, double); if (!ctx.alive) return;
-        const { entries, note } = await (G.solo ? soloGame(G.solo) : RUN[G.id]()); if (!ctx.alive) return;
+        const absent = away();
+        let { entries, note } = await (G.solo ? soloGame(G.solo) : RUN[G.id]()); if (!ctx.alive) return;
         onTap = onPick = onNum = onScore = null;
+        // parti avant le départ et jamais revenu : il ne marque pas
+        entries = withPlaces(entries.map((e) => (absent.includes(e.p) && e.p.gone ? { ...e, v: null, detail: '📵 Absent' } : e)));
         const before = ranking();
         entries.forEach((e) => { e.gain = e.v == null ? 0 : Math.max(0, (entries.length >= CROWD ? 6 : 4) - e.place) * (double ? 2 : 1); });
         done.push(id);
@@ -660,20 +670,22 @@ export default {
     const jokers = (n, good) => (good == null || n < 4 ? {} : Object.fromEntries(plays.filter((x) => x.id === 'joker').map((x) => [x.p.id, shuffle([...Array(n).keys()].filter((k) => k !== good)).slice(0, 2)])));
     function ask({ label, choices, ms, count = 1, cols = 2, fixed = false, good = null, only = null, out, draw }) {
       ms = fixed ? calm(ms) : paced(ms);
-      const due = () => (only ? only.filter((p) => !p.gone).length || 1 : present());
+      const due = () => (only || [...players.values()]).filter((p) => !p.gone); // ceux dont on attend la réponse
       return new Promise((res) => {
-        const got = new Map(), seqs = new Map(), t0 = performance.now();
-        const info = answered(got, due());
+        const got = new Map(), seqs = new Map(), t0 = performance.now(), q = ++qNow;
+        settled = (p) => got.has(p);
+        const info = answered(got, due().length || 1);
         draw(info, timerBar(ms), localChoices(choices.map((c, i) => ({ ...c, s: c.s || c.t, k: c.k ?? i })), only));
-        padState({ phase: 'choose', label, out, count, cols, slow: slow(), cut: jokers(choices.length, good), choices: choices.map((c, i) => ({ k: c.k ?? i, t: c.t, c: c.c, f: c.f, s: c.s, p: c.p })) });
+        padState({ phase: 'choose', q, label, out, count, cols, slow: slow(), cut: jokers(choices.length, good), choices: choices.map((c, i) => ({ k: c.k ?? i, t: c.t, c: c.c, f: c.f, s: c.s, p: c.p })) });
         let over = false;
-        const finish = () => { if (over) return; over = true; onPick = null; res(got); };
-        onPick = (p, k) => {
+        const finish = () => { if (over) return; over = true; onPick = settled = null; res(got); };
+        onPick = (p, k, i) => {
           if (got.has(p) || (only && !only.includes(p))) return;
-          if (count > 1) { const s = seqs.get(p) || []; s.push(k); seqs.set(p, s); if (s.length < count) return; k = s; }
+          if (count > 1) { const s = i === 0 ? [] : seqs.get(p) || []; s.push(k); // i = 0 : il recommence sa suite (téléphone reconnecté)
+            seqs.set(p, s); if (s.length < count) return; k = s; }
           got.set(p, { k, t: (performance.now() - t0) * (p.help ? 0.5 : 1) }); sfx.tick(); // coup de pouce : son temps compte moitié moins
-          info.textContent = `Réponses : ${got.size}/${due()}`;
-          if (got.size >= due()) ctx.timeout(finish, 400);
+          info.textContent = `Réponses : ${got.size}/${due().length || 1}`;
+          if (due().every((p) => got.has(p))) ctx.timeout(finish, 400);
         };
         ctx.timeout(finish, ms);
       });
@@ -681,16 +693,19 @@ export default {
     function askNumber({ label, ms, draw }) {
       ms = paced(ms);
       return new Promise((res) => {
-        const got = new Map();
+        const got = new Map(), q = ++qNow;
+        settled = (p) => got.has(p);
         const info = answered(got);
         draw(info, timerBar(ms), localNumbers());
-        padState({ phase: 'number', label });
+        padState({ phase: 'number', q, label });
         let over = false;
-        const finish = () => { if (over) return; over = true; onNum = null; res(got); };
-        onNum = (p, v) => { if (got.has(p)) return; got.set(p, v); sfx.tick(); info.textContent = `Réponses : ${got.size}/${present()}`; if (got.size >= present()) ctx.timeout(finish, 400); };
+        const finish = () => { if (over) return; over = true; onNum = settled = null; res(got); };
+        onNum = (p, v) => { if (got.has(p)) return; got.set(p, v); sfx.tick(); info.textContent = `Réponses : ${got.size}/${present()}`; if (allIn(got)) ctx.timeout(finish, 400); };
         ctx.timeout(finish, ms);
       });
     }
+    /** Estimations, de la plus proche à la plus lointaine : [joueur, valeur, points]. +3, +2, +1, et +2 si c'est pile ; à égale distance, mêmes points. */
+    const closest = (got, answer) => withPlaces([...got].map(([p, n]) => ({ p, n, v: -Math.abs(n - answer) }))).map((e) => [e.p, e.n, Math.max(0, 4 - e.place) + (e.v ? 0 : 2)]);
     const pause = (text, per) => padState({ phase: 'pause', text, per });
     /** Points pour une bonne réponse : 500 + bonus de vitesse jusqu'à 500 (rythme tranquille : toujours 1000). */
     const speedPts = (t, ms) => slow() ? 1000 : 500 + Math.round(500 * Math.max(0, 1 - t / paced(ms)));
@@ -802,8 +817,8 @@ export default {
         field.replaceChildren(h('div', { style: { position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: '90px' } }, '🙈'));
         const got = await askNumber({ label: `Combien de ${em} ?`, ms: 15000, draw: (info, bar, loc) => scene.replaceChildren(banner(`Combien de ${em} ?`), field, bar, info, loc) });
         if (!ctx.alive) return [];
-        const ranked = [...got].sort((a, b) => Math.abs(a[1] - n) - Math.abs(b[1] - n));
-        ranked.forEach(([p, v], i) => score.set(p, (score.get(p) || 0) + Math.max(0, 3 - i) + (v === n ? 2 : 0)));
+        const ranked = closest(got, n);
+        ranked.forEach(([p, , pts]) => score.set(p, (score.get(p) || 0) + pts));
         pause('Regarde l’écran'); sfx.ok();
         field.replaceChildren(); items.forEach((e) => field.append(h('span', { style: { position: 'absolute', left: rnd(2, 92) + '%', top: rnd(2, 86) + '%', fontSize: '30px', opacity: e === em ? 1 : 0.2 } }, e)));
         scene.replaceChildren(banner(`Il y en avait ${n} ${em}`), rows(ranked.map(([p]) => p), (p) => `${got.get(p)} ${got.get(p) === n ? '🎯' : `(${got.get(p) > n ? '+' : ''}${got.get(p) - n})`}`), h('p.faint', 'Le plus proche +3, puis +2, +1 · pile juste +2 bonus'));
@@ -829,18 +844,18 @@ export default {
         const got = await ask({ label: `🧩 Refais la suite (${len})`, choices: MEMO.map((m) => ({ t: m.t, c: m.c, f: m.f, s: m.t })), ms, count: len, draw: (info, bar, loc) => scene.replaceChildren(banner(`À vous ! Refaites les ${len} couleurs`), tilesGrid(MEMO.map((m) => ({ t: '', s: m.t, c: m.c, f: m.f }))), bar, info, loc) });
         if (!ctx.alive) return [];
         const ok = [...got].filter(([, a]) => a.k.every((k, i) => k === seq[i])).sort((x, y) => x[1].t - y[1].t);
-        ok.forEach(([p], i) => { score.set(p, (score.get(p) || 0) + len + (i === 0 ? 2 : 0)); });
+        ok.forEach(([p], i) => { score.set(p, (score.get(p) || 0) + len + (i === 0 && !slow() ? 2 : 0)); });
         pause('Regarde l’écran'); ok.length ? sfx.ok() : sfx.bad();
         scene.replaceChildren(banner('La bonne suite'), h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center' } }, seq.map((k) => h('span', { style: { width: '72px', height: '72px', borderRadius: '18px', display: 'grid', placeItems: 'center', fontSize: '38px', background: MEMO[k].c, color: MEMO[k].f } }, MEMO[k].t))),
-          ok.length ? found(ok, (p, a, i) => `+${len + (i === 0 ? 2 : 0)}`) : h('p', 'Personne n’a réussi 😅'));
+          ok.length ? found(ok, (p, a, i) => `+${len + (i === 0 && !slow() ? 2 : 0)}`) : h('p', 'Personne n’a réussi 😅'));
         await ctx.wait(calm(3000)); if (!ctx.alive) return [];
       }
       return finScore(score);
     }
     // 💣 Patate chaude : la bombe explose dans les mains de quelqu'un, il est éliminé
     async function bombGame() {
-      const out = [];
-      let alive = [...players.values()];
+      const out = [], start = here();
+      let alive = [...start];
       while (alive.length > 1) {
         let holder = alive[rnd(0, alive.length - 1)];
         const face = h('div', { style: { fontSize: 'min(40vw,200px)', transition: 'transform .1s' } }, '💣');
@@ -851,7 +866,7 @@ export default {
         paint(); sendPad();
         // à beaucoup de joueurs, les mèches sont plus courtes pour que l'épreuve ne traîne pas
         let got = 0; // instant où le porteur actuel a reçu la bombe
-        const fuse = calm(6000 + Math.random() * 7000, 1.3) * Math.min(1, 7 / (players.size - 1));
+        const fuse = calm(6000 + Math.random() * 7000, 1.3) * Math.min(1, 7 / (start.length - 1));
         await new Promise((res) => {
           onTap = (p) => {
             if (p !== holder) return;
@@ -867,7 +882,7 @@ export default {
         holder.st.outs++; face.textContent = '💥'; who.replaceChildren(...mix('{0} {1} a explosé !', ...faceOf(holder, 72)));
         await ctx.wait(alive.length >= 6 ? 1500 : 2400); if (!ctx.alive) return [];
       }
-      return fin((p) => (alive.includes(p) ? 100 : out.indexOf(p) + 1), (p) => (alive.includes(p) ? '🛡️ survivant' : `💥 explosion n° ${out.indexOf(p) + 1}`));
+      return fin((p) => (alive.includes(p) ? 100 : out.indexOf(p) + 1 || null), (p) => (alive.includes(p) ? '🛡️ survivant' : `💥 explosion n° ${out.indexOf(p) + 1}`));
     }
     // ⏱️ 10 secondes pile
     async function chronoGame() {
@@ -884,7 +899,7 @@ export default {
       const tick = () => { const t = performance.now() - t0; clock.textContent = t < 3000 ? (t / 1000).toFixed(2).replace('.', ',') : '?,??'; raf = requestAnimationFrame(tick); };
       tick(); ctx.onCleanup(() => cancelAnimationFrame(raf));
       await new Promise((res) => {
-        onTap = (p) => { if (stops.has(p)) return; stops.set(p, performance.now() - t0); sfx.tick(); info.textContent = `${stops.size}/${present()} ont tapé`; if (stops.size >= present()) ctx.timeout(res, 500); };
+        onTap = (p) => { if (stops.has(p)) return; stops.set(p, performance.now() - t0); sfx.tick(); info.textContent = `${stops.size}/${present()} ont tapé`; if (allIn(stops)) ctx.timeout(res, 500); };
         ctx.timeout(res, 18000);
       });
       cancelAnimationFrame(raf); onTap = null; if (!ctx.alive) return [];
@@ -983,9 +998,9 @@ export default {
       const finished = [];
       raceEl = h('div', { style: { width: '100%', maxWidth: '1000px', display: 'grid', gap: '10px' } });
       scene.replaceChildren(banner(`Tapez ! Premier à ${GOAL}`), raceEl, localPads());
-      paintRace(); net.send({ type: 'state', phase: 'countdown' });
+      paintRace(); padState({ phase: 'countdown' });
       await ctx.countdown(); if (!ctx.alive) return [];
-      net.send({ type: 'state', phase: 'play', label: '🚀 TAPE !' });
+      padState({ phase: 'play', label: '🚀 TAPE !' });
       return new Promise((res) => {
         onTap = (p) => { if (finished.includes(p)) return; p.pos = Math.min(GOAL, p.pos + (p.help ? 1.6 : 1)); sfx.tick(); paintRace(); if (p.pos >= GOAL) { finished.push(p); if (finished.length === 1) { sfx.win(); ctx.timeout(done, 1500); } } };
         const done = () => { onTap = null; res(fin((p) => (finished.includes(p) ? 1000 - finished.indexOf(p) : p.pos || null), (p) => (finished.includes(p) ? '🏁 arrivé' : `${Math.floor(p.pos)} / ${GOAL}`))); };
@@ -1011,11 +1026,11 @@ export default {
         const pad = h('div', { style: { width: 'min(90vw,640px)', height: 'min(46vh,360px)', borderRadius: '28px', background: '#ff3d5a', display: 'grid', placeItems: 'center', fontSize: '40px', fontWeight: 900, transition: 'background .05s' } }, 'Attendez…');
         const info = h('p.muted', `Manche ${r + 1} sur 3`);
         scene.replaceChildren(banner('⚡ Réflexe'), pad, info, localPads());
-        net.send({ type: 'state', phase: 'play', label: '⚡ Attends le VERT…' });
+        padState({ phase: 'play', label: '⚡ Attends le VERT…' });
         await new Promise((res) => {
           onTap = (p) => {
             if (winner || burnt.has(p)) return;
-            if (!green) { burnt.add(p); info.replaceChildren(...mix('{0} {1} est grillé·e !', ...faceOf(p, 34))); sfx.bad(); if (burnt.size >= present()) { winner = { none: true }; ctx.timeout(res, 1200); } return; }
+            if (!green) { burnt.add(p); info.replaceChildren(...mix('{0} {1} est grillé·e !', ...faceOf(p, 34))); sfx.bad(); if (allIn(burnt)) { winner = { none: true }; ctx.timeout(res, 1200); } return; }
             const ms = performance.now() - greenAt, lead = tried.size === 0;
             if (tried.has(p)) return;
             tried.set(p, { ms, v: ms * (p.help ? 0.6 : 1) });
@@ -1028,7 +1043,7 @@ export default {
             const [p, { ms }] = [...tried].sort((a, b) => a[1].v - b[1].v)[0];
             winner = p; wins.set(p, wins.get(p) + 1); bestMs.set(p, Math.min(bestMs.get(p) ?? 1e9, Math.round(ms))); pad.replaceChildren(h('div', { style: { display: 'grid', justifyItems: 'center', gap: '8px' } }, avatar(p, 130), h('span', { translate: 'no' }, `${p.name} !`))); pad.style.background = darker(p.color); sfx.ok(); ctx.timeout(res, 1500);
           };
-          ctx.timeout(() => { if (winner) return; green = true; greenAt = performance.now(); pad.style.background = '#2ecc71'; pad.textContent = 'MAINTENANT !'; sfx.go(); net.send({ type: 'state', phase: 'play', label: '⚡ TAPE !' }); }, 1800 + Math.random() * 3200);
+          ctx.timeout(() => { if (winner) return; green = true; greenAt = performance.now(); pad.style.background = '#2ecc71'; pad.textContent = 'MAINTENANT !'; sfx.go(); padState({ phase: 'play', label: '⚡ TAPE !' }); }, 1800 + Math.random() * 3200);
         });
         onTap = null; if (!ctx.alive) return [];
       }
@@ -1106,7 +1121,7 @@ export default {
         const tick = () => { x = 0.5 - 0.5 * Math.cos(((performance.now() - t0) / 1000) * speed * Math.PI); cursor.style.left = `${x * 100}%`; raf = requestAnimationFrame(tick); };
         tick(); ctx.onCleanup(() => cancelAnimationFrame(raf));
         await new Promise((res) => {
-          onTap = (p) => { if (hits.has(p)) return; hits.set(p, x); sfx.tick(); marks.append(h('span', { style: { position: 'absolute', left: `${x * 100}%`, top: '-38px', transform: 'translateX(-50%)' } }, avatar(p, 34))); if (hits.size >= present()) ctx.timeout(res, 500); };
+          onTap = (p) => { if (hits.has(p)) return; hits.set(p, x); sfx.tick(); marks.append(h('span', { style: { position: 'absolute', left: `${x * 100}%`, top: '-38px', transform: 'translateX(-50%)' } }, avatar(p, 34))); if (allIn(hits)) ctx.timeout(res, 500); };
           ctx.timeout(res, calm(6000));
         });
         cancelAnimationFrame(raf); onTap = null; if (!ctx.alive) return [];
@@ -1118,7 +1133,7 @@ export default {
     }
     // 🙅 Ne tape PAS !
     async function simonGame() {
-      let alive = [...players.values()]; const out = new Map(); // joueur -> manche de son élimination
+      const start = here(); let alive = [...start]; const out = new Map(); // joueur -> manche de son élimination
       const sign = h('div', { style: { width: 'min(90vw,640px)', height: 'min(40vh,300px)', borderRadius: '28px', display: 'grid', placeItems: 'center', fontSize: 'clamp(36px,8vw,70px)', fontWeight: 900, background: 'rgba(255,255,255,.06)' } }, 'Prêts ?');
       const info = h('p.muted', '');
       scene.replaceChildren(banner('🙅 Ne tape PAS !'), sign, info, localPads());
@@ -1140,7 +1155,7 @@ export default {
         sign.textContent = ''; sign.style.background = 'rgba(255,255,255,.06)';
         await ctx.wait(calm(500 + Math.random() * 900)); if (!ctx.alive) return [];
       }
-      return fin((p) => out.get(p) ?? 100, (p) => (out.has(p) ? `❌ manche ${out.get(p)}` : '✅ sans faute'));
+      return fin((p) => (start.includes(p) ? out.get(p) ?? 100 : null), (p) => (out.has(p) ? `❌ manche ${out.get(p)}` : '✅ sans faute'));
     }
     // 🥁 Dans le rythme : 8 temps montrés, 8 temps à l'aveugle
     async function rhythmGame() {
@@ -1158,7 +1173,7 @@ export default {
         await ctx.wait(Math.max(0, t0 + (b + 1) * BEAT - performance.now())); if (!ctx.alive) return [];
       }
       await ctx.wait(300); onTap = null;
-      const err = (p) => { const ts = taps.get(p); let s = 0; for (let b = 8; b < 16; b++) { const at = b * BEAT; s += Math.min(300, ...ts.map((t) => Math.abs(t - at)), 300); } return Math.round(s / 8); };
+      const err = (p) => { const ts = taps.get(p); let s = 0; for (let b = 8; b < 16; b++) { const at = b * BEAT; s += Math.min(300, ...ts.map((t) => Math.abs(t - at)), 300); } s += 300 * Math.max(0, ts.filter((t) => t > 7.5 * BEAT).length - 9); return Math.min(300, Math.round(s / 8)); }; // taper sans arrêt ne donne pas un bon rythme
       return fin((p) => (taps.get(p).length ? -err(p) : null), (p) => `écart moyen ${err(p)} ms`);
     }
     // 🔢 Compteur aveugle
@@ -1195,9 +1210,9 @@ export default {
     async function higherGame() {
       const NAMES = ['', 'As', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'Valet', 'Dame', 'Roi'];
       const card = (v) => h('div', { style: { width: '150px', height: '210px', borderRadius: '18px', background: '#fff', color: '#d0263e', display: 'grid', placeItems: 'center', fontSize: '46px', fontWeight: 900, boxShadow: '0 12px 40px rgba(0,0,0,.4)' } }, NAMES[v], h('div', { style: { fontSize: '30px' } }, '♥'));
-      let alive = [...players.values()]; const out = new Map();
+      const start = here(); let alive = [...start]; const out = new Map();
       let cur = rnd(4, 10);
-      for (let r = 0; r < 10 && alive.length > 0 && !(alive.length === 1 && players.size > 1); r++) {
+      for (let r = 0; r < 10 && alive.length > 0 && !(alive.length === 1 && start.length > 1); r++) {
         const choices = [{ t: 'Plus haut', s: '⬆️', c: VERT }, { t: 'Plus bas', s: '⬇️', c: ROUGE }];
         const got = await ask({ label: `🃏 Après ${NAMES[cur]} ?`, choices, cols: 1, ms: 8000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', mix('🃏 Carte {0} · encore en jeu : {1}', String(r + 1), faces(alive))), card(cur), banner('La suivante sera plus haute ou plus basse ?'), bar, info, loc) });
         if (!ctx.alive) return [];
@@ -1211,7 +1226,7 @@ export default {
         alive = alive.filter((p) => !bad.includes(p)); cur = nxt;
         await ctx.wait(calm(2200)); if (!ctx.alive) return [];
       }
-      return fin((p) => (out.has(p) ? out.get(p) - 1 || null : 100), (p) => (out.has(p) ? (out.get(p) > 1 ? `${out.get(p) - 1} bonne${out.get(p) > 2 ? 's' : ''} carte${out.get(p) > 2 ? 's' : ''}` : '❌ première carte') : '✅ sans faute'));
+      return fin((p) => (out.has(p) ? out.get(p) - 1 || null : start.includes(p) ? 100 : null), (p) => (out.has(p) ? (out.get(p) > 1 ? `${out.get(p) - 1} bonne${out.get(p) > 2 ? 's' : ''} carte${out.get(p) > 2 ? 's' : ''}` : '❌ première carte') : '✅ sans faute'));
     }
     // 🏙️ Capitales
     async function capitalGame() {
@@ -1242,11 +1257,11 @@ export default {
         const got = await ask({ label: '🔍 Où est l’intrus ?', choices: QUAD, good, ms: 15000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🔍 Manche ${r + 1} sur ${ROUNDS} · un emoji n’est pas comme les autres`), grid, bar, info, loc) });
         if (!ctx.alive) return [];
         const right = [...got].filter(([, v]) => v.k === good).sort((m, n) => m[1].t - n[1].t);
-        right.forEach(([p, a], i) => { score.set(p, (score.get(p) || 0) + (i === 0 ? 3 : 2)); nailed(p, a.t); });
+        right.forEach(([p, a], i) => { score.set(p, (score.get(p) || 0) + (i === 0 && !slow() ? 3 : 2)); nailed(p, a.t); });
         pause('Regarde l’écran');
         grid.children[y * COLS + x].style.cssText += ';background:#ffd23f;border-radius:10px;transform:scale(1.3)';
         right.length ? sfx.ok() : sfx.bad();
-        scene.replaceChildren(grid, h('p', { style: { textAlign: 'center', fontSize: '22px' } }, `${QUAD[good].s} C’était ${b} !`), found(right, (p, a, i) => (i === 0 ? '+3' : '+2')));
+        scene.replaceChildren(grid, h('p', { style: { textAlign: 'center', fontSize: '22px' } }, `${QUAD[good].s} C’était ${b} !`), found(right, (p, a, i) => (i === 0 && !slow() ? '+3' : '+2')));
         await ctx.wait(calm(2200)); if (!ctx.alive) return [];
       }
       return finScore(score);
@@ -1678,7 +1693,7 @@ export function controller(root, params) {
       style: { background: c.c || '#555', color: c.f || '#fff', fontSize: String(c.t).length > 14 ? '18px' : '24px' },
       onpointerdown: (e) => {
         e.preventDefault(); if (n >= need) return;
-        n++; net.send({ type: 'pick', id, k: c.k }); vibrate(10);
+        n++; net.send({ type: 'pick', id, q: m.q, k: c.k, i: n - 1 }); vibrate(10);
         e.currentTarget.animate([{ transform: 'scale(.92)' }, { transform: 'scale(1)' }], { duration: 140 });
         if (need > 1) prog.textContent = `${n} / ${need}  ${'●'.repeat(n)}`;
         if (n >= need) wrap.replaceChildren(c.p ? other(c.p, c.s, '#fff', 110) : h('div', { style: { fontSize: '70px' } }, need > 1 ? '🧩' : (c.s && c.s.length <= 2 ? c.s : '✔️')), h('div.big-msg', 'Réponse envoyée !'), need > 1 ? '' : h('p', { style: { fontWeight: 700 } }, c.t), h('p.muted', 'Regarde le grand écran.'));
@@ -1691,7 +1706,7 @@ export function controller(root, params) {
     let v = '';
     const shown = h('div.mono', { style: { fontSize: '54px', fontWeight: 900, minHeight: '64px' } }, '?');
     const key = (t, f, extra = {}) => h('button.btn', { style: { minHeight: '64px', fontSize: '26px', fontWeight: 800, ...extra }, onpointerdown: (e) => { e.preventDefault(); f(); vibrate(6); shown.textContent = v || '?'; } }, t);
-    const send = () => { if (!v) return; net.send({ type: 'num', id, v: Number(v) }); wrap.replaceChildren(h('div', { style: { fontSize: '70px' } }, '🔢'), h('div.big-msg', `Envoyé : ${v}`), h('p.muted', 'Regarde le grand écran.')); };
+    const send = () => { if (!v) return; net.send({ type: 'num', id, q: m.q, v: Number(v) }); wrap.replaceChildren(h('div', { style: { fontSize: '70px' } }, '🔢'), h('div.big-msg', `Envoyé : ${v}`), h('p.muted', 'Regarde le grand écran.')); };
     wrap.replaceChildren(h('div.big-msg', { style: { fontSize: '22px' } }, m.label || 'Ton nombre ?'), shown,
       h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '8px', width: 'min(90vw,340px)' } },
         [1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => key(String(d), () => { if (v.length < 4) v = (v === '0' ? '' : v) + d; })),
@@ -1775,7 +1790,7 @@ export function controller(root, params) {
     }
     if (m.type === 'hand' && m.to === id) { hand = m; paintBonus(); }
     if (m.type === 'fx') prank(m.fx?.[id]);
-    if (m.type === 'state') show(m);
+    if (m.type === 'state' && (!m.to || m.to === id)) show(m);
   });
   // ——— Rester dans la partie : signe de vie, écran allumé, retour arrière sans sortie ———
   const alive = () => { if (joined && !left && document.visibilityState === 'visible') net.send({ type: 'alive', id, dev }); };

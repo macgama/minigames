@@ -76,7 +76,10 @@ export function applyBonus({ plays, hits, gains, bank, winners }) {
   const live = (id) => hits.filter((x) => x.id === id && x.how !== 'shield');
   const back = (x) => (x.how === 'mirror' ? '🪞' : '');
   for (const x of live('swap')) {
-    const a = g.get(x.by), b = g.get(x.to); g.set(x.by, b); g.set(x.to, a);
+    const a = g.get(x.by), b = g.get(x.to);
+    // échange renvoyé par un miroir : il n'a lieu que s'il profite au porteur du miroir
+    if (back(x) && b <= a) { add('swap', x.by, x.to, '{0} renvoie l’attaque : {1} n’échange rien'); continue; }
+    g.set(x.by, b); g.set(x.to, a);
     add('swap', x.by, x.to, '{0} échange ses points avec {1}', [[x.by, b - a], [x.to, a - b]]);
   }
   const halved = new Set();
