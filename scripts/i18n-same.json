@@ -1,5 +1,4 @@
-[
-"  ⚡ TURBO",
+["  ⚡ TURBO",
 " (archive)",
 " (combo ×{0})",
 " (max)",
@@ -1570,16 +1569,6 @@
 "Bonus",
 "🎁 Bonus : {0}{1}",
 "📱 QR code",
-"{0}{1} → {2} pts",
-"Mkm",
-"°C",
-"km/h",
-" m",
-" cm",
-" mm",
-" km",
-" g",
-" kg",
-" km/h",
-" °C"
-]
+ "{0}{1} → {2} pts",
+ "scaleX(1)",
+ "Mkm", "°C", "km/h", " m", " cm", " mm", " km", " g", " kg", " km/h", " °C"]
