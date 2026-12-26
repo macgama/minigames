@@ -237,3 +237,6 @@ export function souvenirCard(url) {
   return h('div', { style: { display: 'grid', gap: '12px', width: '100%' } }, h('img.fete-souvenir', { src: url, alt: 'Image souvenir de la soirée' }),
     h('div.btn-row', { style: { display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' } }, can ? h('button.btn.btn-primary', { onclick: shareIt }, '📤 Partager') : '', h('button.btn', { class: can ? '' : 'btn-primary', onclick: save }, '⬇️ Enregistrer')));
 }
+
+/** La case à remplir et son unité, en grand : « ? km · kilomètres ». */
+export const unitPlate = (u) => h('div.fete-unit', h('span.ic', u.icon), h('span.slot', u.k ? '? 000' : '?'), u.sym ? h('b', u.sym) : '', u.word ? h('span.word', u.word) : '');

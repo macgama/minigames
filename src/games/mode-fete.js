@@ -5,7 +5,7 @@
  * Messages écran → manettes :
  *   state {phase:'play', label, per?, out?}      gros bouton TAPE (per : texte propre à certains joueurs ; out : comme pour choose)
  *   state {phase:'choose', q, label, choices, count?, out?} boutons de réponse (count : nombre de touches avant verrouillage ; out : texte des joueurs qui ne répondent pas)
- *   state {phase:'number', q, label}              pavé numérique
+ *   state {phase:'number', q, label, unit?}       pavé numérique (unit : unité affichée en grand, voir UNITES)
  *   state {phase:'mini', game, r, …}              mini-jeu sur le téléphone (fete-manette.js) ; r : manche
  *   state {phase:'pause'|'countdown', text, per?} (per : texte propre à certains joueurs)
  *   state {phase:'ready', boss, name, icon, how}   règles ; le joueur 1 (boss) lance l'épreuve
@@ -58,14 +58,14 @@ import { bonusOf, START_HAND, MAX_HAND, usable, drawBonus, defend, applyBonus } 
 import { INKS, ROUGE, BLEU, VERT, JAUNE, SUR_JAUNE } from '../data/encres.js';
 import { AIRS, FAMILLES, INSTRUMENTS } from '../data/airs.js';
 import { BRUITS, pickDecoys, mixNoises } from '../data/bruits.js';
-import { MESURES, UNITES } from '../data/mesures.js';
+import { MESURES, UNITES, withUnit } from '../data/mesures.js';
 import { tuneSound, noiseSound, playSound, stopSound } from '../core/synth.js';
 import { savedParty, saveParty, stopParty } from '../core/party-save.js';
 import { tabSeat, knownSeats, saveSeat } from '../core/seat.js';
 import { blobSender, blobReceiver, isImageData } from '../core/blobs.js';
 import { t as tr } from '../core/i18n.js';
 import { canParty, trialLeft } from '../core/premium.js';
-import { TEAMS, avatar, mix, faceOf, faces, persoGrid, thumb, chip, chips, names, withPlaces, endScene, newsOf, awards, podium, placeTxt, finalRanking, souvenir, shrink, souvenirCard, ptsTxt, say, bonusScene } from './fete-ui.js';
+import { TEAMS, unitPlate, avatar, mix, faceOf, faces, persoGrid, thumb, chip, chips, names, withPlaces, endScene, newsOf, awards, podium, placeTxt, finalRanking, souvenir, shrink, souvenirCard, ptsTxt, say, bonusScene } from './fete-ui.js';
 import { EPREUVES_ACTION, epreuves } from './fete-epreuves.js';
 import { miniPad, motionBox } from './fete-manette.js';
 import { reactionLayer, reactionBar } from './fete-reactions.js';
@@ -143,7 +143,7 @@ export const EPREUVES = [
   { id: 'bruit', icon: '👂', name: 'Quel est ce bruit ?', how: 'Montez le son ! Animal, machine, objet… Écoutez bien et trouvez d’où vient le bruit. 6 bruits.', sound: true },
   { id: 'missing', icon: '👀', name: 'Qu’est-ce qui a disparu ?', how: 'Mémorisez les objets : l’un d’eux va disparaître. Lequel ?' },
   { id: 'price', icon: '💰', name: 'Le juste prix', how: 'Un prix en francs suisses à deviner, avec celui d’un autre objet comme repère. À 15 % près, c’est gagné. 3 manches.' },
-  { id: 'measure', icon: '📏', name: 'À vue de nez', how: 'Hauteur, poids, longueur, durée… Aidez-vous du repère affiché et tapez votre estimation. Le plus proche gagne. 3 manches.' },
+  { id: 'measure', icon: '📏', name: 'À vue de nez', how: 'Devinez une mesure : la taille d’une girafe, le poids d’un piano… L’unité (mètres, kilos, jours…) s’affiche en grand, tapez juste le nombre. Le plus proche gagne. 3 manches.' },
   { id: 'year', icon: '📅', name: 'En quelle année ?', how: 'Un événement historique : tapez l’année. Le plus proche gagne. 3 manches.' },
   { id: 'unique', icon: '🤫', name: 'Le nombre unique', how: 'Choisissez un nombre de 1 à 10. Le plus petit nombre choisi par une seule personne gagne !' },
   { id: 'who', icon: '🫵', name: 'Qui est le plus susceptible… ?', how: 'Votez pour un joueur. Ceux qui votent comme la majorité marquent.', min: 3 },
@@ -739,14 +739,14 @@ export default {
         ctx.timeout(finish, ms);
       });
     }
-    function askNumber({ label, ms, draw }) {
+    function askNumber({ label, unit, ms, draw }) {
       ms = paced(ms);
       return new Promise((res) => {
         const got = new Map(), q = ++qNow;
         settled = (p) => got.has(p);
         const info = answered(got);
         draw(info, timerBar(ms), localNumbers());
-        padState({ phase: 'number', q, label });
+        padState({ phase: 'number', q, label, unit });
         let over = false;
         const finish = () => { if (over) return; over = true; onNum = settled = null; res(got); };
         onNum = (p, v) => { if (got.has(p)) return; got.set(p, v); sfx.tick(); info.textContent = `Réponses : ${got.size}/${present()}`; if (allIn(got)) ctx.timeout(finish, 400); };
@@ -1401,19 +1401,19 @@ export default {
     }
     /**
      * Estimations au pavé numérique : le plus proche +3, puis +2, +1, dans le mille +2. À égalité d'écart, mêmes points.
-     * items : { emoji, q, label, answer, unit?, hint? (repère affiché), lo?, hi? (marge acceptée comme juste), note? }
+     * items : { emoji, q, label, answer, unit? (voir UNITES, montrée en grand), hint? (repère affiché), lo?, hi? (marge acceptée comme juste), note? }
      */
     async function estimateRounds({ title, kind, items }) {
       const score = new Map();
       for (let r = 0; r < items.length; r++) {
-        const it = items[r], { unit = '', lo = it.answer, hi = it.answer } = it;
+        const it = items[r], { unit, lo = it.answer, hi = it.answer } = it;
         const off = (v) => (v >= lo && v <= hi ? 0 : Math.abs(v - it.answer));
-        const got = await askNumber({ label: it.label, ms: 20000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `${title} · ${r + 1} sur ${items.length}`), showcase(it.emoji, kind), qText(it.q, 38), it.hint ? h('div.fete-hint', h('b', '💡 Repère'), h('span', it.hint)) : '', bar, info, loc) });
+        const got = await askNumber({ label: it.label, unit, ms: 20000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `${title} · ${r + 1} sur ${items.length}`), showcase(it.emoji, kind), qText(it.q, 38), unit ? unitPlate(unit) : '', it.hint ? h('div.fete-hint', h('b', '💡 Repère'), h('span', it.hint)) : '', bar, info, loc) });
         if (!ctx.alive) return [];
         const ranked = [...got].sort((a, b) => off(a[1]) - off(b[1]));
         ranked.forEach(([p, v]) => { const ahead = ranked.filter(([, w]) => off(w) < off(v)).length; score.set(p, (score.get(p) || 0) + Math.max(0, 3 - ahead) + (off(v) === 0 ? 2 : 0)); });
         pause('Regarde l’écran'); sfx.ok();
-        scene.replaceChildren(h('div', { style: { fontSize: '70px' } }, it.emoji), qText(it.q, 26), banner(`Réponse : ${it.answer}${unit}`), it.note ? h('p.muted', it.note) : '', ranked.length ? '' : h('p.muted', 'Personne n’a répondu 😅'), rows(ranked.map(([p]) => p), (p) => `${off(got.get(p)) === 0 ? '🎯 ' : ''}${got.get(p)}${unit}`));
+        scene.replaceChildren(h('div', { style: { fontSize: '70px' } }, it.emoji), qText(it.q, 26), banner(`Réponse : ${withUnit(it.answer, unit)}`), it.note ? h('p.muted', it.note) : '', ranked.length ? '' : h('p.muted', 'Personne n’a répondu 😅'), rows(ranked.map(([p]) => p), (p) => `${off(got.get(p)) === 0 ? '🎯 ' : ''}${withUnit(got.get(p), unit)}`));
         await ctx.wait(calm(3800)); if (!ctx.alive) return [];
       }
       return finScore(score);
@@ -1429,13 +1429,13 @@ export default {
         const near = others.filter((o) => gap(o) >= Math.log(1.4) && gap(o) <= Math.log(4));
         const side = shuffle([true, false]).map((up) => near.filter((o) => o[2] > price === up)).find((l) => l.length);
         const ref = side ? pickN(side, 1)[0] : others.filter((o) => gap(o) >= Math.log(1.4)).sort((a, b) => gap(a) - gap(b))[0];
-        return { emoji, q: `${name} : combien de francs ?`, label: '💰 Prix en CHF ?', answer, unit: ' CHF', lo, hi, hint: `${ref[1]} : environ ${Math.round(ref[2])} CHF`, note: `De ${lo} à ${hi} CHF, c’est gagné 🎯` };
+        return { emoji, q: `${name} : combien de francs ?`, label: name, answer, unit: { icon: '💰', sym: 'CHF', word: 'francs suisses' }, lo, hi, hint: `${ref[1]} : environ ${Math.round(ref[2])} CHF`, note: `De ${lo} à ${hi} CHF, c’est gagné 🎯` };
       });
       return estimateRounds({ title: '💰 Le juste prix', kind: 'price', items });
     }
     // 📏 À vue de nez : des mesures vérifiables, avec un repère (à 2 % près, c'est dans le mille)
     async function measureGame() {
-      const items = pickNew('fete:mesures', MESURES, 3).map(([emoji, q, answer, u, hint]) => ({ emoji, q, hint, answer, label: `📏 ${UNITES[u][0]}`, unit: UNITES[u][1], lo: Math.ceil(answer * 0.98), hi: Math.floor(answer * 1.02) }));
+      const items = pickNew('fete:mesures', MESURES, 3).map(([emoji, q, answer, u, hint]) => ({ emoji, q, hint, answer, label: q, unit: UNITES[u], lo: Math.ceil(answer * 0.98), hi: Math.floor(answer * 1.02) }));
       return estimateRounds({ title: '📏 À vue de nez', kind: 'measure', items });
     }
     // 📅 En quelle année ?
@@ -1739,10 +1739,11 @@ export function controller(root, params) {
   // Pavé numérique (estimations)
   const numberPad = (m) => {
     let v = '';
-    const shown = h('div.mono', { style: { fontSize: '54px', fontWeight: 900, minHeight: '64px' } }, '?');
-    const key = (t, f, extra = {}) => h('button.btn', { style: { minHeight: '64px', fontSize: '26px', fontWeight: 800, ...extra }, onpointerdown: (e) => { e.preventDefault(); f(); vibrate(6); shown.textContent = v || '?'; } }, t);
-    const send = () => { if (!v) return; net.send({ type: 'num', id, q: m.q, v: Number(v) }); wrap.replaceChildren(h('div', { style: { fontSize: '70px' } }, '🔢'), h('div.big-msg', `Envoyé : ${v}`), h('p.muted', 'Regarde le grand écran.')); };
-    wrap.replaceChildren(h('div.big-msg', { style: { fontSize: '22px' } }, m.label || 'Ton nombre ?'), shown,
+    const u = m.unit, shown = h('div.fete-typed'), show = () => shown.replaceChildren(h('b.mono', v ? withUnit(v, { k: u?.k }) : u?.k ? '? 000' : '?'), u?.sym ? h('span', u.sym) : '');
+    show();
+    const key = (t, f, extra = {}) => h('button.btn', { style: { minHeight: 'clamp(46px,8vh,64px)', fontSize: '26px', fontWeight: 800, ...extra }, onpointerdown: (e) => { e.preventDefault(); f(); vibrate(6); show(); } }, t);
+    const send = () => { if (!v) return; net.send({ type: 'num', id, q: m.q, v: Number(v) }); wrap.replaceChildren(h('div', { style: { fontSize: '70px' } }, '🔢'), h('div.big-msg', `Envoyé : ${withUnit(v, u)}`), h('p.muted', 'Regarde le grand écran.')); };
+    wrap.replaceChildren(h('div.big-msg', { style: { fontSize: u ? 'clamp(17px,2.8vh,22px)' : '22px' } }, m.label || 'Ton nombre ?'), u?.word ? h('div.fete-unit-tag', h('span', u.icon), h('b', u.word)) : '', shown,
       h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '8px', width: 'min(90vw,340px)' } },
         [1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => key(String(d), () => { if (v.length < 4) v = (v === '0' ? '' : v) + d; })),
         key('⌫', () => { v = v.slice(0, -1); }), key('0', () => { if (v && v.length < 4) v += '0'; }), key('OK', send, { background: 'linear-gradient(135deg,#7c5cff,#00d1b2)', color: '#fff' })));
