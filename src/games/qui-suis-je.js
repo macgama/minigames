@@ -5,7 +5,7 @@ import { sfx, vibrate } from '../core/sfx.js';
 import { keyHint } from '../core/keys.js';
 
 const SECS = 60;
-const WORDS = {
+export const WORDS = {
   celebres: ['Père Noël', 'Blanche-Neige', 'Cendrillon', 'Le Petit Chaperon rouge', 'Pinocchio', 'Robin des Bois', 'Le Grand Méchant Loup', 'Une sorcière', 'Un pirate', 'Un chevalier',
     'Napoléon', 'Cléopâtre', 'Einstein', 'Mozart', 'Léonard de Vinci', 'Jules César', 'Christophe Colomb', 'Jeanne d’Arc', 'Le roi Arthur', 'Merlin l’enchanteur',
     'Un astronaute', 'Un pompier', 'Un cuisinier', 'Un vampire', 'Une momie', 'Un fantôme', 'Un super-héros', 'Un cow-boy', 'Un magicien', 'Un clown',

@@ -71,6 +71,7 @@ export default {
       const H = horses.filter((x) => x.human);
       if (H.every((x) => x.done != null) || t > 90) finish();
       const me = horses[0];
+      if (solo) ctx.live(Math.min(TRACK, Math.round(me.x)), `${Math.min(100, Math.round((me.x / TRACK) * 100))} %`);
       ctx.hud({ t: `⏱️ ${t.toFixed(1).replace('.', ',')} s`, s: solo ? `🫁 ${Math.round(me.stam)}%` : null });
     };
     const finish = () => {

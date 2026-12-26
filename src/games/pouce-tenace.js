@@ -87,7 +87,7 @@ export default {
         }
         if (!holding(p)) eliminate(p, 'a lâché !'); else if (!inside(p)) eliminate(p, 'est sorti !');
       }
-      ctx.hud({ t: `⏱️ ${Math.floor(t)} s` });
+      ctx.hud({ t: `⏱️ ${Math.floor(t)} s` }); if (solo) ctx.live(Math.floor(t), `${Math.floor(t)} s`);
     };
     const draw = () => {
       g.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); g.clearRect(0, 0, view.w, view.h);

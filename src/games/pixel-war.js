@@ -98,7 +98,7 @@ export default {
       if (!frenzy && DURATION - t <= 15) { frenzy = true; ctx.flash('rgba(255,210,63,.3)'); sfx.go(); ctx.pop('⚡ FRÉNÉSIE : recharge ×2 !', view.w / 2, 60, '#ffd23f', 26); }
       acc.forEach((_, k) => { acc[k] += rates[k] * dt * (1 + t / DURATION); while (acc[k] >= 1) { acc[k]--; botMove(k); } });
       for (let i = 0; i < flash.length; i++) flash[i] = Math.max(0, flash[i] - dt * 3);
-      if ((t * 4 | 0) !== ((t - dt) * 4 | 0)) { scores = TEAMS.map((_, k) => largest(grid, k)); peak = Math.max(peak, scores[0]); paintLegend(); }
+      if ((t * 4 | 0) !== ((t - dt) * 4 | 0)) { scores = TEAMS.map((_, k) => largest(grid, k)); peak = Math.max(peak, scores[0]); ctx.live(scores[0] * 10, `${scores[0] * 10} pts`); paintLegend(); }
       bar.firstChild.style.width = (energy / MAXE * 100) + '%';
       const left = Math.max(0, DURATION - t);
       ctx.hud({ time: `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` });

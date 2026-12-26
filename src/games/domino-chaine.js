@@ -46,7 +46,7 @@ function estimate(L) {
 
 export default {
   start(ctx) {
-    const stars = load();
+    const stars = ctx.party ? {} : load(); // Mode Fête : tout le monde part du premier tableau
     const total = () => LEVELS.reduce((s, _, i) => s + (stars[i] || 0), 0);
     let three = false, bigBells = false;
     const finish = () => { const done = LEVELS.filter((_, i) => stars[i] > 0).length; ctx.end({ score: total(), display: `${total()} ⭐`, emoji: '🁫', title: done === LEVELS.length ? 'Réaction totale !' : done >= 5 ? 'Belle mécanique' : 'Premiers dominos', label: `${done}/${LEVELS.length} tableaux · ${total()}/${LEVELS.length * 3} étoiles`, feats: [three && 'econome', bigBells && 'cloches', done === LEVELS.length && 'tout'].filter(Boolean) }); };
@@ -97,7 +97,7 @@ export default {
         const ok = rung.size === L.bells.length;
         if (ok) {
           const st = used <= est + 1 ? 3 : used <= Math.ceil(est * 1.3) + 1 ? 2 : 1; if (st === 3) three = true; if (L.bells.length >= 5) bigBells = true;
-          if (st > (stars[li] || 0)) { stars[li] = st; save(stars); }
+          if (st > (stars[li] || 0)) { stars[li] = st; if (!ctx.party) save(stars); }
           sfx.win(); ctx.flash('rgba(61,220,151,.3)'); ctx.pop('★'.repeat(st) + '☆'.repeat(3 - st), ctx.stage.clientWidth / 2, ctx.stage.clientHeight * 0.3, '#ffd23f', 40);
           msg.textContent = st === 3 ? `Parfait : ${used} dominos !` : `Réussi avec ${used} dominos. Essaie avec moins !`; msg.style.color = 'var(--ok)';
         } else { sfx.bad(); ctx.shake(5); msg.textContent = `${rung.size}/${L.bells.length} cloches. Il manque un maillon !`; msg.style.color = 'var(--bad)'; }

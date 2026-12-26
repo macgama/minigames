@@ -15,7 +15,7 @@ export default {
     const hint = keyHint(h('span', '← → viser · Espace maintenu : force · Espace en glissade : balayer')); hint.classList.add('floating'); ctx.stage.append(hint);
     const names = bot ? ['Toi', 'L’ordi'] : ['🔴 Rouge', '🟡 Jaune'];
     let byTeam = [0, 0], stones = [], end = 0, thrown = 0, turn = 0, score = [0, 0], phase = 'aim', aim = 0, power = 0, charging = false, drag = null, sweepT = 0, msg = '', msgT = 0, t = 0, house3 = false, button = false, firstOfEnd = 0;
-    const paint = () => ctx.hud({ s: `${bot ? 'Toi' : '🔴'} ${score[0]} – ${score[1]} ${bot ? 'Ordi' : '🟡'}`, m: `Manche ${end + 1}/${ENDS}` });
+    const paint = () => { ctx.hud({ s: `${bot ? 'Toi' : '🔴'} ${score[0]} – ${score[1]} ${bot ? 'Ordi' : '🟡'}`, m: `Manche ${end + 1}/${ENDS}` }); ctx.live(score[0] - score[1], `${score[0]} – ${score[1]}`); };
     const launch = (ang, pw) => {
       if (phase !== 'aim') return;
       const v = 120 + pw * 330; // px/s

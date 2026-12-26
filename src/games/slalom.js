@@ -31,7 +31,7 @@ export default {
     ctx.on(window, 'keydown', (e) => { if (GAME_KEYS.includes(e.code)) e.preventDefault(); keys.add(e.code); started = true; });
     ctx.on(window, 'keyup', (e) => keys.delete(e.code));
     ctx.on(window, 'deviceorientation', (e) => { if (e.gamma != null && Math.abs(e.gamma) > 4) { tilt = clamp(e.gamma / 30, -1, 1); started = true; } else if (e.gamma != null) tilt = 0; });
-    const paint = () => ctx.hud({ t: `⏱️ ${((t + pen) ).toFixed(1).replace('.', ',')} s`, p: `🚩 ${gates.filter((q) => q.done).length}/${N}` });
+    const paint = () => { const ok = gates.filter((q) => q.done).length; ctx.live(ok, `🚩 ${ok}/${N}`); ctx.hud({ t: `⏱️ ${((t + pen) ).toFixed(1).replace('.', ',')} s`, p: `🚩 ${gates.filter((q) => q.done).length}/${N}` }); };
     const step = (dt) => {
       if (!started) return;
       t += dt; stunT -= dt;

@@ -5,7 +5,7 @@ import { sfx, vibrate } from '../core/sfx.js';
 import { playerSetup } from '../core/players.js';
 
 // [question de tous, question de l'intrus] : les réponses doivent pouvoir se ressembler
-const PAIRS = [
+export const PAIRS = [
   ['Combien d’heures dors-tu par nuit ?', 'Combien d’heures passes-tu sur ton téléphone par jour ?'],
   ['Quel animal aimerais-tu être ?', 'Quel animal te fait le plus peur ?'],
   ['Quel est ton plat préféré ?', 'Quel plat sais-tu cuisiner ?'],

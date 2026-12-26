@@ -89,7 +89,7 @@ export default {
     const goal = (k) => {
       sc[k]++; sfx.win(); vibrate([30, 40, 30]); ctx.shake(7); ctx.flash(k === 0 ? 'rgba(76,201,240,.3)' : 'rgba(255,61,119,.3)');
       if (k === 0 && lastSpeed > 1300) { fastGoal = true; ctx.pop('💥 Boulet de canon !', view.w / 2, view.h * 0.5, '#ffd23f', 28); }
-      ctx.hud({ score: `${sc[0]} – ${sc[1]}` });
+      ctx.hud({ score: `${sc[0]} – ${sc[1]}` }); if (!duo) ctx.live(sc[0] - sc[1], `${sc[0]} – ${sc[1]}`);
       if (sc[k] >= WIN) return end();
       serve(1 - k);
     };
@@ -98,7 +98,7 @@ export default {
       const w = sc[0] > sc[1] ? 0 : 1;
       ctx.timeout(() => ctx.end(duo
         ? { multi: true, win: true, emoji: '🏒', display: `${sc[0]} – ${sc[1]}`, title: `${w === 0 ? 'Bleu' : 'Rose'} gagne !`, label: `Premier à ${WIN} buts` }
-        : { score: Math.max(0, sc[0] - sc[1]), record: true, board: mode === 'facile' ? null : mode, win: w === 0, emoji: w === 0 ? '🏆' : '🤖', display: `${sc[0]} – ${sc[1]}`, title: w === 0 ? (sc[1] === 0 ? 'Le mur !' : 'Victoire sur la glace') : 'L’ordi t’a eu', label: `Ordi ${mode}`,
+        : { score: ctx.party ? sc[0] - sc[1] : Math.max(0, sc[0] - sc[1]), record: true, board: mode === 'facile' ? null : mode, win: w === 0, emoji: w === 0 ? '🏆' : '🤖', display: `${sc[0]} – ${sc[1]}`, title: w === 0 ? (sc[1] === 0 ? 'Le mur !' : 'Victoire sur la glace') : 'L’ordi t’a eu', label: `Ordi ${mode}`,
           feats: [w === 0 && sc[1] === 0 && 'blanchi', w === 0 && mode === 'expert' && 'expert', fastGoal && 'canon'].filter(Boolean) }), 900);
     };
     const draw = () => {

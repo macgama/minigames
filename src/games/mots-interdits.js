@@ -76,7 +76,7 @@ Parachute|sauter|avion|tomber|ciel|voile
 Moustache|poils|nez|lèvre|barbe|homme
 Pyjama|dormir|nuit|lit|vêtement|rayé
 Banane|jaune|fruit|singe|éplucher|peau`;
-const CARDS = (isEn ? CARDS_EN : CARDS_FR).split('\n').map((l) => { const [w, ...f] = l.split('|'); return { w, f }; });
+export const CARDS = (isEn ? CARDS_EN : CARDS_FR).split('\n').map((l) => { const [w, ...f] = l.split('|'); return { w, f }; });
 
 for (const l of (isEn ? CARTES_PLUS_EN : CARTES_PLUS).split('\n')) { const [w, ...f] = l.split('|'); if (!CARDS.some((c) => c.w === w)) CARDS.push({ w, f }); }
 export default {
