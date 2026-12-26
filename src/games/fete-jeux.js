@@ -112,7 +112,7 @@ export function jeux(k) {
           // le dernier ne tombe pas : s'ils sortent ensemble, le plus près du bord passe devant
           fallen.sort((a, b) => Math.hypot(b[1].x, b[1].y) - Math.hypot(a[1].x, a[1].y)).forEach(([p, o]) => {
             if (list.length - out.length <= 1) return;
-            out.push(p); p.st.outs++; sfx.bad(); k.note(p, '💦 Dehors !', 200); o.box.classList.add('off'); msg.replaceChildren(...mix('{0} {1} est sorti !', ...faceOf(p, 44)));
+            out.push(p); p.st.outs++; sfx.bad(); k.note(p, '💦 Dehors !', 200); o.box.classList.add('off'); msg.replaceChildren(...mix('💦 {0} {1}, dehors !', ...faceOf(p, 44)));
           });
         }
         draw();
@@ -151,7 +151,7 @@ export function jeux(k) {
       await ctx.countdown(); if (!ctx.alive) return [];
       k.live((p, m) => { const b = B.get(p); if (b && (m.d === 1 || m.d === -1) && b.turn.length < 2) b.turn.push(m.d); });
       const alive = () => list.filter((p) => !out.includes(p)), t0 = now(); let wall = 0;
-      const crash = (p) => { out.push(p); p.st.outs++; const b = B.get(p); b.el.classList.add('off'); k.note(p, '💥 Accident !', 250); sfx.boom(); msg.replaceChildren(...mix('💥 {0} {1} est éliminé !', ...faceOf(p, 44))); };
+      const crash = (p) => { out.push(p); p.st.outs++; const b = B.get(p); b.el.classList.add('off'); k.note(p, '💥 Accident !', 250); sfx.boom(); msg.replaceChildren(...mix('💥 {0} {1} a percuté un mur !', ...faceOf(p, 44))); };
       while (alive().length > (list.length > 1 ? 1 : 0)) {
         const age = (now() - t0) / 1000; if (age > 90) break;
         const heads = new Map(), hit = [];
@@ -201,7 +201,7 @@ export function jeux(k) {
   }
   const mimes = () => deviner({ icon: '🎭', key: 'fete:mime', words: k.friends() ? [...MIMES.classic, ...MIMES.films] : [...MIMES.enfants, ...MIMES.classic], secret: (w) => `🎭 Mime : ${w}`, title: 'À {0} de mimer !', tip: '🤫 Interdit de parler ! Les autres répondent sur leur téléphone.' });
   const interdits = () => deviner({ icon: '🤐', key: 'fete:interdits', words: CARDS, secret: (c) => `🗣️ ${c.w} · 🚫 ${c.f.join(', ')}`, title: 'À {0} de faire deviner !', tip: '🚫 Sans dire les mots interdits, ni un mot de la même famille.' });
-  const quiSuisJe = () => deviner({ icon: '🤔', key: 'fete:qui', hide: true, words: k.friends() ? QUI.celebres : [...QUI.celebres.slice(0, 40), ...QUI.animaux], secret: (w) => `🤫 La réponse : ${w}`, title: '{0} ne sait pas qui se cache là !', tip: 'Pose des questions à voix haute : les autres répondent seulement par oui ou non.' });
+  const quiSuisJe = () => deviner({ icon: '🤔', key: 'fete:qui', hide: true, words: k.friends() ? QUI.celebres : [...QUI.celebres.slice(0, 40), ...QUI.animaux], secret: (w) => `🤫 La réponse : ${w}`, title: 'Qui est {0} ?', tip: 'Pose des questions à voix haute : les autres répondent seulement par oui ou non.' });
 
   // 🤥 Menteur express
   async function menteur() {
@@ -264,7 +264,7 @@ export function jeux(k) {
     const alive = () => start.filter((p) => !dead.includes(p) && !p.gone), pack = () => alive().filter((p) => wolves.includes(p));
     const village = (night) => h('div.fa-village', { class: night ? 'night' : '' }, h('span.sky', night ? '🌙' : '☀️'), h('div.homes', start.map((p) => h('div.home', { class: dead.includes(p) || p.gone ? 'off' : '' }, avatar(p, start.length > 10 ? 50 : 70), h('b', { translate: 'no' }, p.name), h('small', dead.includes(p) ? role(p) : '')))));
     pause('🧑‍🌾 Tu es villageois : démasque les loups !', { [seer.id]: '🔮 Tu es la voyante : chaque nuit, tu découvres un joueur', ...Object.fromEntries(wolves.map((w) => [w.id, nW > 1 ? `🐺 Tu es un loup, avec ${wolves.filter((x) => x !== w).map((x) => x.name).join(', ')}` : '🐺 Tu es le loup ! Ne te fais pas démasquer'])) });
-    scene.replaceChildren(banner('Regarde ton rôle en secret'), village(true), muted(`${nW} ${nW > 1 ? 'loups se cachent' : 'loup se cache'} dans le village`));
+    scene.replaceChildren(banner('Regarde ton rôle en secret'), village(true), muted(`🐺 Loups cachés dans le village : ${nW}`));
     await ctx.wait(calm(7000)); if (!ctx.alive) return [];
     const kill = (p) => { dead.push(p); p.st.outs++; sfx.bad(); vibrate(200); };
     const over = () => !pack().length || pack().length * 2 >= alive().length;
@@ -277,7 +277,7 @@ export function jeux(k) {
       const target = list[eaten ?? list.findIndex((p) => !W.includes(p))], known = look && list[look.k];
       pause('☀️ Le jour se lève', known ? { [seer.id]: `🔮 ${known.name} : ${wolves.includes(known) ? '🐺 C’est un loup !' : '😇 Pas un loup'}` } : undefined);
       kill(target);
-      scene.replaceChildren(head(`☀️ Jour ${day}`), banner(say('{0} a été dévoré cette nuit…', target.name)), village(false), fears == null ? '' : muted(say('🤔 Le village soupçonne surtout {0}.', list[fears].name)));
+      scene.replaceChildren(head(`☀️ Jour ${day}`), banner(say('Cette nuit, les loups ont dévoré {0}…', target.name)), village(false), fears == null ? '' : muted(say('🤔 Le village soupçonne surtout {0}.', list[fears].name)));
       await ctx.wait(calm(5000)); if (!ctx.alive) return [];
       if (over()) break;
       const now2 = alive();
@@ -287,7 +287,7 @@ export function jeux(k) {
       const v = topVote(votes, true); pause('Regarde l’écran');
       const by = byChoice(votes, now2.length), who = v == null ? null : now2[v];
       if (who) kill(who); else sfx.tick();
-      scene.replaceChildren(banner(who ? say('{0} est éliminé !', who.name) : 'Égalité : personne n’est éliminé'), who ? h('div.big-msg', role(who)) : '', chips(now2.map((p, i) => by[i].length && chip(p, ['🗳️ ', faces(by[i], 26)])).filter(Boolean)), village(false));
+      scene.replaceChildren(banner(who ? say('Le village élimine {0} !', who.name) : 'Égalité : personne n’est éliminé'), who ? h('div.big-msg', role(who)) : '', chips(now2.map((p, i) => by[i].length && chip(p, ['🗳️ ', faces(by[i], 26)])).filter(Boolean)), village(false));
       await ctx.wait(calm(4600)); if (!ctx.alive) return [];
     }
     const wolfWin = pack().length > 0; if (wolfWin) sfx.bad(); else sfx.win();

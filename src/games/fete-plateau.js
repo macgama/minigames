@@ -40,7 +40,7 @@ const quatre = {
       if (l.length >= 4) { s.win = me; s.line = l; }
     }
   },
-  draw: (s, vote) => cells(7, 'min(8.2vh, 11vw)', '', [...Array.from({ length: 7 }, (_, c) => h('span', vote && s.g[c] < 0 ? numb(c + 1) : '')), ...s.g.map((x, i) => h('span.fp-hole', { class: `${COTE[x] || ''} ${i === s.last || s.line.includes(i) ? 'new' : ''}` }))]),
+  draw: (s, vote) => cells(7, 'min(7.2vh, 11vw)', '', [...Array.from({ length: 7 }, (_, c) => h('span', vote && s.g[c] < 0 ? numb(c + 1) : '')), ...s.g.map((x, i) => h('span.fp-hole', { class: `${COTE[x] || ''} ${i === s.last || s.line.includes(i) ? 'new' : ''}` }))]),
   score: (s) => [+(s.win === 0), +(s.win === 1)],
 };
 // ——— ❌ Morpion ultime ———
@@ -72,7 +72,7 @@ const retourne = {
   turn: (s) => (canFlip(s.g, s.side).length ? s.side : canFlip(s.g, 1 - s.side).length ? (s.side = 1 - s.side) : -1), // une équipe bloquée passe son tour
   moves: (s) => canFlip(s.g, s.side).map((k, i) => ({ k, t: String(i + 1) })),
   play(s, k) { const l = flips(s.g, k, s.side); s.last = [k, ...l]; s.last.forEach((i) => { s.g[i] = s.side; }); s.side = 1 - s.side; },
-  draw(s, vote) { const m = vote ? canFlip(s.g, s.side) : []; return cells(N, 'min(9.6vh, 13vw)', 'green', s.g.map((x, i) => (m.includes(i) ? h('span', numb(m.indexOf(i) + 1)) : h('span.fp-hole', { class: `${COTE[x] || 'none'} ${s.last.includes(i) ? 'new' : ''}` })))); },
+  draw(s, vote) { const m = vote ? canFlip(s.g, s.side) : []; return cells(N, 'min(8.2vh, 13vw)', 'green', s.g.map((x, i) => (m.includes(i) ? h('span', numb(m.indexOf(i) + 1)) : h('span.fp-hole', { class: `${COTE[x] || 'none'} ${s.last.includes(i) ? 'new' : ''}` })))); },
   score: (s) => [0, 1].map((x) => s.g.filter((y) => y === x).length),
 };
 // ——— 🌰 Awalé : trous 0 à 5 pour le rouge (en bas), 6 à 11 pour le bleu ———
@@ -148,7 +148,7 @@ export function plateau(k) {
         pause('Regarde l’écran');
       }
       const name = moves.find((m) => m.k === pickK).t; G.play(s, pickK); sfx.pop();
-      scene.replaceChildren(bar2(side), banner(!votes ? 'Un seul coup possible' : votes.size ? `${icon} ${name}` : '🎲 Pas de vote : coup au hasard'), G.draw(s, false));
+      scene.replaceChildren(bar2(side), banner(!votes ? 'Un seul coup possible' : votes.size ? (icon === '🔥' ? name : `${icon} ${name}`) : '🎲 Pas de vote : coup au hasard'), G.draw(s, false));
       await ctx.wait(calm(1300)); if (!ctx.alive) return [];
     }
     const sc = G.score(s), w = sc[0] === sc[1] ? -1 : sc[0] > sc[1] ? 0 : 1;

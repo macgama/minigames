@@ -75,7 +75,21 @@
 .fete-step.hide > .block { transform: scaleY(0); }
 .fete-step:not(.hide) > .block { transition: transform 0.6s var(--ease); }
 .fete-step:not(.hide) > .who { animation: fete-bounce 0.9s 0.35s var(--spring) both; }
-.fete-awards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 10px; width: 100%; max-width: 1000px; }
+/* Fin de soirée : podium et classement complet, côte à côte quand l'écran est assez large */
+.fete-over { display: grid; gap: 18px 28px; width: 100%; max-width: 1400px; align-items: center; justify-items: center; }
+.fete-over .side { display: grid; gap: 18px; justify-items: center; width: 100%; min-width: 0; }
+@media (min-width: 1000px) { .fete-over { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); } }
+.fete-ranking { display: grid; gap: 8px; width: 100%; max-width: 760px; min-width: 0; }
+.fete-ranking h2 { font-size: clamp(20px, 2.2vw, 28px); text-align: center; }
+.fete-ranking .nm { flex: 1 1 34%; font-size: 19px; }
+.fete-ranking .ti { flex: 1 1 66%; min-width: 0; display: grid; line-height: 1.25; }
+.fete-ranking .ti > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fete-ranking .ti small { color: var(--text-2); }
+.fete-ranking .pts { flex: none; min-width: 58px; text-align: right; font-size: 19px; color: #ffd23f; }
+.fete-ranking.crowd { gap: 4px; }
+.fete-ranking.crowd .fete-row { min-height: 0; padding-block: 0; border-radius: 12px; }
+.fete-ranking.crowd .nm, .fete-ranking.crowd .pts { font-size: 17px; }
+.fete-ranking.crowd .ti small { display: none; }
 .fete-award { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 18px; background: rgba(255, 255, 255, 0.07); text-align: left; animation: pop 0.5s var(--spring) both; }
 .fete-award b { display: block; font-size: 18px; }
 .fete-award small { color: var(--text-2); }
@@ -376,3 +390,19 @@
 .fete-tally .fish { font-size: 34px; line-height: 1.2; }
 .fete-tally .one.off { opacity: 0.4; }
 .fete-tally .one.got .fish { font-size: 42px; animation: pop 0.25s; }
+
+/* Pendant une question : chaque joueur s'allume quand il a répondu */
+.fete-answered { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; }
+.fete-answered .fete-av { opacity: 0.45; transition: opacity 0.2s, transform 0.3s var(--spring), box-shadow 0.2s; }
+.fete-answered .fete-av.in { opacity: 1; transform: scale(1.12); box-shadow: 0 0 0 2px #3ddc97; }
+@media (max-height: 800px) { .fete-answered .fete-av { --s: 30px !important; } }
+
+/* Unité d'une estimation : la case à remplir sur le grand écran, le rappel sur le téléphone */
+.fete-unit { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 16px; padding: 8px 26px; border-radius: 22px; background: #fff; color: #14172e; font-size: clamp(30px, 5.4vw, 58px); font-weight: 900; line-height: 1.15; }
+.fete-unit .ic { font-size: 0.8em; }
+.fete-unit .slot { padding: 0 0.35em; border-bottom: 4px dashed #7c5cff; color: #7c5cff; }
+.fete-unit .word { font-size: 0.5em; font-weight: 700; }
+.fete-unit-tag { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 8px 20px; border-radius: 16px; background: #fff; color: #14172e; font-size: 24px; line-height: 1.15; text-align: center; }
+.fete-typed { display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: 0 12px; min-height: 64px; font-weight: 900; }
+.fete-typed b { font-size: 54px; line-height: 64px; }
+.fete-typed span { color: #ffd23f; font-size: 38px; }

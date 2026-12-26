@@ -23,7 +23,7 @@ export function medalRow(meta, board, got, compact = false) {
 }
 
 /** Score en cours d'après l'en-tête du jeu, pour le grand écran du Mode Fête : [nombre, texte] ou null. */
-const HUD_SCORE = ['pts', 'score', 'total', 's', 'stars', 'n', 'km', 'exits', 'len', 'm', 'time'];
+const HUD_SCORE = ['pts', 'score', 'total', 's', 'stars', 'n', 'km', 'exits', 'len', 'mass', 'm', 'time'];
 export function hudScore(items) {
   for (const k of HUD_SCORE) {
     const txt = items[k]; if (txt == null || /⏱|%| – |\/|:|\ds$|\d s$/.test(txt)) continue;
