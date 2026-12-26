@@ -45,7 +45,7 @@ export default {
         if (deck[a] === deck[b]) {
           state[a] = state[b] = 'done'; memory.delete(a); memory.delete(b);
           combo++; bestCombo = Math.max(bestCombo, combo);
-          const gain = 50 * combo; if (solo) score += gain; else pairs[turn]++;
+          const gain = 50 * combo; if (solo) { score += gain; ctx.live(score, `${score} pts`); } else pairs[turn]++;
           [a, b].forEach((k) => { cards[k].style.background = 'rgba(61,220,151,.35)'; cards[k].animate([{ transform: 'scale(1.15)' }, { transform: 'scale(1)' }], { duration: 250 }); });
           sfx.ok(); vibrate(15);
           if (solo) { const r = cards[b].getBoundingClientRect(), s = ctx.stage.getBoundingClientRect(); ctx.pop(combo > 1 ? `+${gain} combo ×${combo}` : `+${gain}`, r.left - s.left + r.width / 2, r.top - s.top, combo > 1 ? '#ffd23f' : '#3ddc97', 24); }

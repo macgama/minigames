@@ -177,11 +177,14 @@
 .fete-all { display: flex; gap: 8px; flex-wrap: wrap; }
 .fete-all .btn { flex: 1 1 200px; }
 .fete-all .btn-ghost { flex: 0 1 auto; }
-.fete-fam { display: grid; gap: 8px; margin-top: 8px; }
-.fete-fam .head { display: flex; align-items: center; gap: 10px; }
+.fete-fam { border-top: 1px solid rgba(255, 255, 255, 0.12); padding-top: 8px; }
+.fete-fam .head { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; min-height: 44px; }
+.fete-fam .head::-webkit-details-marker { display: none; }
+.fete-fam .head::before { content: '▸'; font-size: 18px; transition: transform 0.2s; }
+.fete-fam[open] .head::before { transform: rotate(90deg); }
 .fete-fam h3 { font-size: 16px; text-align: left; }
 .fete-fam .head .btn { margin-left: auto; flex: none; }
-.fete-fam .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 8px; }
+.fete-fam .grid { margin: 8px 0 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 8px; }
 @media (max-width: 620px) { .fete-fam .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fete-pick { padding-inline: 10px; font-size: 13px; } }
 .fete-pick > span:not(.faint) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fete-pick { justify-content: flex-start; text-align: left; gap: 6px; }
@@ -389,6 +392,12 @@
 .fete-tally .fish { font-size: 34px; line-height: 1.2; }
 .fete-tally .one.off { opacity: 0.4; }
 .fete-tally .one.got .fish { font-size: 42px; animation: pop 0.25s; }
+
+/* Pendant une question : chaque joueur s'allume quand il a répondu */
+.fete-answered { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; }
+.fete-answered .fete-av { opacity: 0.45; transition: opacity 0.2s, transform 0.3s var(--spring), box-shadow 0.2s; }
+.fete-answered .fete-av.in { opacity: 1; transform: scale(1.12); box-shadow: 0 0 0 2px #3ddc97; }
+@media (max-height: 800px) { .fete-answered .fete-av { --s: 30px !important; } }
 
 /* Unité d'une estimation : la case à remplir sur le grand écran, le rappel sur le téléphone */
 .fete-unit { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 16px; padding: 8px 26px; border-radius: 22px; background: #fff; color: #14172e; font-size: clamp(30px, 5.4vw, 58px); font-weight: 900; line-height: 1.15; }

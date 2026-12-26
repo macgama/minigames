@@ -24,7 +24,7 @@ async function party(names, picks = []) {
   const join = async (p, name) => { await p.locator('input.input').fill(name); await p.getByText('Rejoindre', { exact: true }).click(); };
   const pads = {};
   for (const n of names) { pads[n] = await phone(n); await join(pads[n], n); await pads[n].getByText('C’est bon !').waitFor(); }
-  for (const t of picks) await host.locator('.fete-pick', { hasText: t }).first().click();
+  for (const t of picks) await host.locator('.fete-pick', { hasText: t }).first().evaluate((b) => b.click()); // sa famille peut être repliée
   const list = async () => (await host.locator('.fete .players-list').first().locator('.player-row > b').allTextContents());
   return { context, host, phone, join, pads, list, shot: (p, n) => SHOTS && p.screenshot({ path: `${SHOTS}/${n}.png` }) };
 }
@@ -32,7 +32,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const has = (p, t, ms = 4000) => p.getByText(t).first().waitFor({ timeout: ms }).then(() => true, () => false);
 
 // ——— Au salon ———
-{
+const lobbyTest = async () => {
   const { context, host, phone, join, pads, list, shot } = await party(['Léa', 'Tom']);
   const lea = pads['Léa'];
   await lea.evaluate(() => window.dispatchEvent(new Event('beforeinstallprompt', { cancelable: true }))); await wait(800);
@@ -56,11 +56,11 @@ const has = (p, t, ms = 4000) => p.getByText(t).first().waitFor({ timeout: ms })
   await wait(5000); check((await list()).length === 2, 'le joueur retiré ne revient pas tout seul');
   await two.reload(); await wait(1500); check(await two.locator('input.input').count() === 1 && (await list()).length === 2, 'ni en rechargeant la page');
   await context.close();
-}
+};
 // ——— En pleine partie : depuis le grand écran pendant une question, puis depuis le téléphone du joueur 1 ———
-{
+const playTest = async () => {
   const { context, host, pads, shot } = await party(['Ana', 'Bob', 'Cleo', 'Dan'], ['Quiz express', 'Calcul mental']);
-  await host.getByText('Lancer 2 épreuves').click();
+  await host.getByText(/Lancer 2 /).click();
   await pads.Ana.getByText('▶ Lancer l’épreuve').click({ timeout: 8000 });
   await pads.Dan.locator('.fete-pad-tiles').waitFor({ timeout: 15000 });
   for (const n of ['Ana', 'Bob', 'Cleo']) await pads[n].locator('.fete-pad-tiles button').first().click();
@@ -84,11 +84,11 @@ const has = (p, t, ms = 4000) => p.getByText(t).first().waitFor({ timeout: ms })
   await host.getByText('Image souvenir et suite').waitFor({ timeout: 200000 });
   const end = await host.locator('.fete').innerText(); check(['Ana', 'Bob', 'Dan'].every((n) => end.includes(n)) && !end.includes('Cleo'), 'podium avec les bons joueurs');
   await context.close();
-}
+};
 // ——— Retrait au milieu d'épreuves à élimination, à 3 puis à 2 joueurs ———
-await Promise.all([['Patate chaude', 2], ['Qui est le plus', 3], ['La mine', 1], ['Course de fusées', 1], ['Plus ou moins', 1], ['Chaises', 2]].map(async ([t, min]) => {
+await Promise.all([lobbyTest(), playTest(), ...[['Patate chaude', 2], ['Qui est le plus', 3], ['La mine', 1], ['Course de fusées', 1], ['Plus ou moins', 1], ['Chaises', 2], ['Couleur Piège', 1]].map(async ([t, min]) => {
   const { context, host, pads } = await party(['Ana', 'Bob', 'Cleo'], [t]);
-  await host.getByText('Lancer 1 épreuve').click(); await pads.Ana.getByText('▶ Lancer l’épreuve').click({ timeout: 8000 }); await wait(5500);
+  await host.getByText(/Lancer 1 /).click(); await pads.Ana.getByText('▶ Lancer l’épreuve').click({ timeout: 8000 }); await wait(5500);
   await host.getByText('👥 Joueurs').click(); const b = host.locator('.fete-door .player-row', { hasText: 'Bob' }).locator('.fete-remove'); await b.click(); await b.click();
   await host.locator('.fete-door').getByText('Fermer').click();
   // Ana et Cleo tapent sans arrêt : certaines épreuves attendent un gagnant
@@ -96,7 +96,7 @@ await Promise.all([['Patate chaude', 2], ['Qui est le plus', 3], ['La mine', 1],
   const ok = await host.getByText('Image souvenir et suite').waitFor({ timeout: 150000 }).then(() => true, () => false), txt = await host.locator('.fete').innerText();
   check(ok && !txt.includes('Bob'), `${t} : la soirée va au bout sans Bob (min ${min})`);
   await context.close();
-}));
+})]);
 await browser.close();
 js.forEach((e) => console.log('✗ JavaScript : ' + e)); bad += js.length;
 console.log(bad ? `${bad} erreur(s)` : 'Tout est bon'); process.exit(bad ? 1 : 0);

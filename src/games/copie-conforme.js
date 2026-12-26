@@ -83,7 +83,7 @@ export default {
       const A = resample(ref), B = resample(drawn);
       const err = (chamfer(A, B) + chamfer(B, A)) / 2;
       const pct = Math.max(0, Math.min(100, Math.round(100 - err * 380)));
-      scores.push(pct); best = Math.max(best, pct); phase = 'result';
+      scores.push(pct); if (!survie) ctx.live(Math.round(scores.reduce((a, b) => a + b, 0) / ROUNDS), `${scores.length}/${ROUNDS} · ${pct} %`); best = Math.max(best, pct); phase = 'result';
       const st = stars(pct);
       label = `${name} : ${pct} %  ${'⭐'.repeat(st) || '·'}`;
       const b = box();

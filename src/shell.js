@@ -22,9 +22,22 @@ export function medalRow(meta, board, got, compact = false) {
     h('span.mi', m.icon), !compact && h('small', f(th[i], board)))));
 }
 
+/** Score en cours d'après l'en-tête du jeu, pour le grand écran du Mode Fête : [nombre, texte] ou null. */
+const HUD_SCORE = ['pts', 'score', 'total', 's', 'stars', 'n', 'km', 'exits', 'len', 'mass', 'm', 'time'];
+export function hudScore(items) {
+  for (const k of HUD_SCORE) {
+    const txt = items[k]; if (txt == null || /⏱|%| – |\/|:|\ds$|\d s$/.test(txt)) continue;
+    if ((k === 'm' || k === 'time') && !/\d m$/.test(txt)) continue;
+    const n = /-?\d+(\.\d+)?/.exec(String(txt).replace(/[\s\u202f\u00a0’']/g, '').replace(',', '.'));
+    if (n) return [Number(n[0]), String(txt)];
+  }
+  return null;
+}
+
 /**
- * party (Mode Fête, jeu solo sur une manette) : { seed, deal, mode, onEnd(res, lowerIsBetter), onQuit }.
- * Mode et graine imposés (même partie pour tous), pas de défi ni de « Rejouer » : le score part au grand écran.
+ * party (Mode Fête, jeu joué sur une manette) : { seed, deal, mode, onEnd(res, lowerIsBetter), onQuit, onLive(n, texte) }.
+ * Mode et graine imposés (même partie pour tous), pas de défi ni de « Rejouer » : le jeu démarre tout de suite, les règles ont été lues
+ * sur le grand écran, et le score en cours y part au fur et à mesure (en-tête du jeu, ou ctx.live(n, texte) quand il n'y figure pas).
  */
 export function mountGame(root, meta, party = null) {
   let cleanups = [];
@@ -58,7 +71,7 @@ export function mountGame(root, meta, party = null) {
       party ? h('button.btn.btn-icon.btn-ghost', { 'aria-label': 'Abandonner', html: icon('back'), onclick: () => party.onQuit?.() }) : h('a.btn.btn-icon.btn-ghost', { href: '#/', 'aria-label': 'Retour à l’accueil', html: icon('back') }),
       h('div.title', h('span.emoji', meta.emoji), h('h1', meta.title)),
       trialChip, hudEl, muteBtn,
-      h('button.btn.btn-icon.btn-ghost', { 'aria-label': 'Règles', html: icon('help'), onclick: () => { stop(); intro(); } })),
+      !party && h('button.btn.btn-icon.btn-ghost', { 'aria-label': 'Règles', html: icon('help'), onclick: () => { stop(); intro(); } })),
     stage);
   clear(root).append(shell);
   document.title = `${meta.title} · Minigames`;
@@ -72,11 +85,11 @@ export function mountGame(root, meta, party = null) {
       if (t === 'over') return locked(true);
       watchTrial();
     }
-    const saved = isParty && !party && savedParty();
+    const saved = isParty && savedParty();
     if (saved && saved.stage !== 'lobby') return resumeOffer(saved);
     // lien d'invitation à un duel en ligne (#/jeu/<id>?duel=ABCD) : mode « En ligne » d'office
-    let mode = party ? party.mode : challenge?.mode || (params.has('duel') && meta.modes?.some((m) => m.id === 'online') ? 'online' : meta.modes?.[0]?.id);
-    const seg = meta.modes && !challenge && !party && h('div.seg', { role: 'group', 'aria-label': 'Mode de jeu' }, meta.modes.map((m) => h('button', {
+    let mode = challenge?.mode || (params.has('duel') && meta.modes?.some((m) => m.id === 'online') ? 'online' : meta.modes?.[0]?.id);
+    const seg = meta.modes && !challenge && h('div.seg', { role: 'group', 'aria-label': 'Mode de jeu' }, meta.modes.map((m) => h('button', {
       'aria-pressed': String(m.id === mode), onclick: (e) => { mode = m.id; [...seg.children].forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); sfx.click(); paintModeDesc(); },
     }, m.label)));
     const modeDesc = h('p.faint', { style: { fontSize: '14px', minHeight: '1.2em' } });
@@ -86,13 +99,12 @@ export function mountGame(root, meta, party = null) {
     const card = h('div.card.intro-card',
       h('div.tile', meta.emoji), h('h2', meta.title), h('p.muted', meta.tagline),
       challenge && h('div.challenge-banner', h('span', '⚔️'), h('div', h('b', `${challenge.name} te défie !`), h('div', `Score à battre : ${challenge.display}`))),
-      party && h('div.challenge-banner', h('span', '🎉'), h('div', h('b', 'Mode Fête'), h('div', 'Même partie pour tout le monde. Ton score s’affichera sur le grand écran.'))),
       h('ol.rules', meta.rules.map((r, i) => h('li', h('span', i + 1), h('span', r)))),
-      seg, meta.modes && !party && modeDesc,
-      !party && medalRow(meta, null, bestMedal(meta.id)),
-      !party && meta.online && h('p.note', '🛰️ ', meta.online),
-      h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => { if (isParty && !canPartyNow()) { stop(); clear(stage); return intro(); } sfx.unlock(); sfx.go(); start(mode, party?.seed); } }, challenge ? 'Relever le défi' : 'Jouer'),
-      !party && best && h('p.faint', `Ton record : ${best.display}`));
+      seg, meta.modes && modeDesc,
+      medalRow(meta, null, bestMedal(meta.id)),
+      meta.online && h('p.note', '🛰️ ', meta.online),
+      h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => { if (isParty && !canPartyNow()) { stop(); clear(stage); return intro(); } sfx.unlock(); sfx.go(); start(mode); } }, challenge ? 'Relever le défi' : 'Jouer'),
+      best && h('p.faint', `Ton record : ${best.display}`));
     stage.append(h('div.overlay', card));
   }
 
@@ -141,8 +153,11 @@ export function mountGame(root, meta, party = null) {
   }
 
   function makeCtx(mode, seed) {
+    let ownLive = false; const shown = {}; // Mode Fête : ce qu'affiche l'en-tête, pour en tirer le score en cours
     const ctx = {
-      meta, mode, stage, alive: true, seed, rng: makeRng(seed), challenge,
+      meta, mode, stage, alive: true, seed, rng: makeRng(seed), challenge, party: !!party,
+      /** Mode Fête : score en cours (plus grand = mieux), affiché sur le grand écran. */
+      live(n, text = null) { if (party && ctx.alive) { ownLive = true; party.onLive?.(n, text); } },
       level: profile().lvl,
       onCleanup: (f) => cleanups.push(f),
       timeout(fn, ms) { const id = setTimeout(() => ctx.alive && fn(), ms); cleanups.push(() => clearTimeout(id)); return id; },
@@ -156,6 +171,7 @@ export function mountGame(root, meta, party = null) {
           if (!c) { c = h('span.chip', { 'data-k': k }); hudEl.append(c); }
           if (c.textContent !== String(v)) c.textContent = v;
         }
+        if (party && !ownLive) { Object.assign(shown, items); const s = hudScore(shown); if (s) party.onLive?.(...s); }
       },
       overlay(...kids) { const o = h('div.overlay', h('div.card', ...kids)); stage.append(o); return o; },
       /** Petit texte qui jaillit (ex. « +50 », « COMBO ×3 ») à une position de la scène. */
@@ -253,6 +269,6 @@ export function mountGame(root, meta, party = null) {
     stage.append(h('div.overlay', card));
   }
 
-  intro();
+  if (party) { sfx.unlock(); start(party.mode, party.seed); } else intro();
   return () => { destroyed = true; window.removeEventListener('minigames:son', paintMute); clearInterval(trialTimer); stop(); };
 }

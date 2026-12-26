@@ -41,7 +41,7 @@ export default {
     };
     P.forEach(zone);
     let hist = [], rule = folle ? R.pick(Object.keys(RULES)) : 'paire', live = false, matchAt = 0, over = false, nextT = null, delay = 1000, botT = null, quick = false;
-    const paint = () => { P.forEach((p) => (p.score.textContent = `${p.pts}`)); ruleEl.textContent = `Tape si : ${RULES[rule].txt}`; };
+    const paint = () => { P.forEach((p) => (p.score.textContent = `${p.pts}`)); if (bot) ctx.live(P[0].pts - P[1].pts, `${P[0].pts} – ${P[1].pts}`); ruleEl.textContent = `Tape si : ${RULES[rule].txt}`; };
     const newCard = () => {
       const prev = hist[hist.length - 1], prev2 = hist[hist.length - 2];
       let c;

@@ -162,7 +162,7 @@ export default {
         const meOk = [...survivors].some((x) => x.me);
         const myRank = all.findIndex((x) => x.me) + 1;
         if (meOk && myRank === keep) clutch = true;
-        const before = alive; alive = survivors.size; paintDots();
+        const before = alive; alive = survivors.size; paintDots(); ctx.live(101 - alive, `#${alive}`);
         arena.replaceChildren(h('div', { style: { textAlign: 'center', display: 'grid', gap: '8px', padding: '12px' } },
           h('div', { style: { fontSize: '56px', animation: 'pop .3s var(--spring) both' } }, meOk ? '✅' : '❌'),
           h('div.big-msg', { style: { fontSize: '28px' } }, mine === Infinity ? 'Raté !' : `${(mine * 1000) | 0} ms`),

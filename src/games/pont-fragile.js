@@ -12,7 +12,7 @@ const starsFor = (cost, budget) => 1 + (cost <= budget * 0.85) + (cost <= budget
 
 export default {
   start(ctx) {
-    const stars = loadStars();
+    const stars = ctx.party ? {} : loadStars(); // Mode Fête : tout le monde part du premier pont
     const total = () => LEVELS.reduce((s, _, i) => s + (stars[i] || 0), 0);
     let gotThree = false;
     const finish = () => {
@@ -174,7 +174,7 @@ export default {
         const c = cost();
         if (ok) {
           const st = starsFor(c, lv.budget); if (st === 3) gotThree = true;
-          const prev = stars[li] || 0; if (st > prev) { stars[li] = st; saveStars(stars); }
+          const prev = stars[li] || 0; if (st > prev) { stars[li] = st; if (!ctx.party) saveStars(stars); }
           sfx.win(); ctx.flash('rgba(61,220,151,.3)'); vibrate([20, 30, 20]);
           ctx.pop('★'.repeat(st) + '☆'.repeat(3 - st), view.w / 2, view.h * 0.35, '#ffd23f', 44);
           say(st > prev && prev ? 'Nouveau record !' : st === 3 ? 'Pont parfait !' : `Encore ${st === 1 ? '15' : '30'} % moins cher pour l’étoile suivante`);

@@ -1,12 +1,13 @@
 /**
- * Mode Fête : mini-jeux affichés sur le téléphone (secouer, garder à plat, taupes, lancer, flèches).
- * miniPad() les lance ; ils envoient leur avancement au grand écran avec send({ v }), send({ x, y }), send({ x }) ou send({ out: 1 }).
+ * Mode Fête : mini-jeux affichés sur le téléphone (secouer, garder à plat, taupes, lancer, flèches, guidon, dessin).
+ * miniPad() les lance ; ils envoient leur avancement au grand écran avec send({ v }), send({ x, y }), send({ x }), send({ out: 1 }), send({ d }) (tourner) ou send({ s: [encre, x, y, x, y…] }) (trait).
  * Sans capteur de mouvement (refusé, absent), chaque jeu a une version au doigt.
  */
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { onMotion, hasMotion, askMotion, mustAsk } from '../core/motion.js';
 import { moles, TAUPE, TAUPE_MS } from './fete-taupes.js';
+import { ROUGE, BLEU, VERT, JAUNE } from '../data/encres.js';
 import { arrows, arrowsMs, ARROW } from './fete-fleches.js';
 
 /** Pendant les règles : bouton d'autorisation du capteur sur iPhone, rien ailleurs ou si c'est déjà fait. */
@@ -29,7 +30,7 @@ export function miniPad(wrap, m, me, send) {
     clearTimeout(wait); const t = performance.now(), go = () => { last = performance.now(); if (on || now) send(msg); };
     if (now || t - last > 160) go(); else wait = setTimeout(go, 160 - (t - last));
   };
-  ({ bouteille, oeuf, taupe, tarte, fleches })[m.game]?.();
+  ({ bouteille, oeuf, taupe, tarte, fleches, guidon, dessin })[m.game]?.();
   return stop;
 
   async function bouteille() {
@@ -138,5 +139,27 @@ export function miniPad(wrap, m, me, send) {
       if (i !== cur) { cur = i; arrow.classList.toggle('on', i >= 0); if (i >= 0) { arrow.classList.remove('ok', 'ko'); tries = me.help ? 2 : 1; arrow.classList.toggle('red', seq[i].red); arrow.style.setProperty('--r', `${seq[i].dir * 90}deg`); } } // coup de pouce : un deuxième essai
       if (e > end) { push({ v }, true); stop(); wrap.replaceChildren(h('div', { style: { fontSize: '90px' } }, '🔀'), h('div.big-msg', `Score : ${v}`), h('p.muted', 'Regarde le grand écran.')); }
     });
+  }
+
+  // Ligne rouge : deux grands boutons, envoyés tout de suite (la moto n'attend pas)
+  function guidon() {
+    const btn = (d, txt, name) => h('button', { style: { '--pc': me.color }, 'aria-label': name, onpointerdown: (e) => { e.preventDefault(); if (!on) return; send({ d }); vibrate(12); e.currentTarget.animate([{ transform: 'scale(.93)' }, { transform: 'none' }], { duration: 130 }); } }, txt);
+    wrap.replaceChildren(h('div.big-msg', '🏍️ Tourne !'), h('div.fa-steer', btn(-1, '↰', 'Tourner à gauche'), btn(1, '↱', 'Tourner à droite')), h('p.muted', { style: { margin: 0 } }, 'Regarde le grand écran.'));
+  }
+
+  // Qui a dessiné ça ? : les traits partent au grand écran au fur et à mesure
+  function dessin() {
+    const INKD = ['#14172e', ROUGE, BLEU, VERT, JAUNE], c = h('canvas.fd-pad', { width: 320, height: 320 }), g = c.getContext('2d'), end = performance.now() + m.ms;
+    const wipe = () => { g.fillStyle = '#fff'; g.fillRect(0, 0, 320, 320); }; wipe(); g.lineCap = g.lineJoin = 'round'; g.lineWidth = 9;
+    let ink = 0, pts = null;
+    const at = (e) => { const r = c.getBoundingClientRect(), q = (v) => Math.max(0, Math.min(320, Math.round(v * 320))); return [q((e.clientX - r.left) / r.width), q((e.clientY - r.top) / r.height)]; };
+    const flush = () => { if (!pts || pts.length < 2) return; send({ s: [ink, ...pts] }); pts = pts.slice(-2); pts.sent = true; };
+    const line = (e) => { const [x, y] = at(e), n = pts.length; if (Math.hypot(x - pts[n - 2], y - pts[n - 1]) < 4) return; g.strokeStyle = INKD[ink]; g.beginPath(); g.moveTo(pts[n - 2], pts[n - 1]); g.lineTo(x, y); g.stroke(); pts.push(x, y); pts.sent = false; if (pts.length > 120) flush(); };
+    const up = () => { if (pts && !pts.sent) flush(); pts = null; };
+    c.onpointerdown = (e) => { e.preventDefault(); c.setPointerCapture?.(e.pointerId); pts = at(e); g.strokeStyle = INKD[ink]; g.beginPath(); g.moveTo(...pts); g.lineTo(pts[0] + 0.1, pts[1]); g.stroke(); };
+    c.onpointermove = (e) => { if (pts) line(e); }; c.onpointerup = up; c.onpointercancel = up;
+    const beat = setInterval(() => { if (pts && !pts.sent) flush(); left.textContent = `${Math.max(0, Math.ceil((end - performance.now()) / 1000))} s`; }, 250); offs.push(() => clearInterval(beat));
+    const left = h('b'), inks = h('div.fd-inks', INKD.map((col, i) => h('button', { style: { background: col }, 'aria-label': `Couleur ${i + 1}`, 'aria-pressed': String(!i), onclick: (e) => { ink = i; [...inks.children].forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); } })));
+    wrap.replaceChildren(h('div.big-msg', { style: { fontSize: '24px' } }, m.t), c, inks, h('div', { style: { display: 'flex', gap: '18px', alignItems: 'center' } }, h('button.btn', { onclick: () => { wipe(); send({ x: 1 }); } }, 'Tout effacer'), left));
   }
 }

@@ -28,8 +28,8 @@ export const MAX_ATTACKS = 2;
 const JOKER_OK = ['quiz', 'calc', 'capital', 'film', 'zoom', 'missing', 'airs', 'bruit', 'odd', 'gobelet', 'deforme'];
 /** Épreuves au gros bouton : une farce sur l'écran n'y changerait rien. */
 const TAP_ONLY = ['race', 'reflex', 'count', 'bomb', 'chrono', 'balloon', 'gauge', 'simon', 'rhythm', 'blind', 'nerves', 'soleil', 'saute', 'corde', 'tour', 'chaises', 'bouteille', 'oeuf', 'duel', 'tarte', 'peche'];
-/** Ce bonus sert-il à quelque chose dans cette épreuve ? G : { id, solo? } */
-export const usable = (id, G) => (id === 'joker' ? JOKER_OK.includes(G.id) : bonusOf(id).prank ? !G.solo && !TAP_ONLY.includes(G.id) : true);
+/** Ce bonus sert-il à quelque chose dans cette épreuve ? G : { id, jeu? } */
+export const usable = (id, G) => (id === 'joker' ? JOKER_OK.includes(G.id) : bonusOf(id).prank ? !G.jeu && !TAP_ONLY.includes(G.id) : true);
 
 /** Pioche une carte que le joueur n'a pas déjà. */
 export function drawBonus(hand, players, rand = Math.random) {
