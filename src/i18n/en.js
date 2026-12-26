@@ -7513,6 +7513,7 @@ export default {
   "Ex æquo ! {0} gagnent l’épreuve !": "It’s a tie! {0} win the challenge!",
   "Manche finale : points doublés ! 1er +6 · 2e +4 · 3e +2": "Final round: double points! 1st +6 · 2nd +4 · 3rd +2",
   "Classement de la soirée": "Party standings",
+  "Classement général": "Overall ranking",
   "Égalité en tête entre {0} !": "Tied for the lead: {0}!",
   "🔥 {0} prend la tête !": "🔥 {0} takes the lead!",
   "🚀 {0} remonte de {1} places !": "🚀 {0} climbs {1} places!",
