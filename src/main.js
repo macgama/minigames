@@ -11,15 +11,16 @@ import { setupAccount } from './core/compte.js';
 import { initI18n } from './core/i18n.js';
 
 const root = document.getElementById('app');
-let unmount = null;
+let unmount = null, turn = 0;
 
 function route() {
   unmount?.(); unmount = null;
+  const mine = ++turn; // page changée pendant un chargement : la première ne s'affiche plus
   const hash = location.hash.replace(/^#\/?/, '');
   const [page, arg] = hash.split(/[/?]/);
   window.scrollTo(0, 0);
   if (page === 'jeu' && byId(arg)) { unmount = mountGame(root, byId(arg)); return; }
-  if (page === 'manette') { import('./games/mode-fete.js').then((m) => { unmount = m.controller(root, new URLSearchParams(hash.split('?')[1] || '')); }); return; }
+  if (page === 'manette') { import('./games/mode-fete.js').then((m) => { if (mine === turn) unmount = m.controller(root, new URLSearchParams(hash.split('?')[1] || '')); }); return; }
   if (page === 'premium') return premiumPage(root);
   if (page === 'stats' || page === 'profil') return profilePage(root);
   home(root);
@@ -29,10 +30,11 @@ initI18n().catch(() => {}).then(start);
 function start() {
   setRerender(route);
   addEventListener('hashchange', route);
-  installPrompt.onChange(() => { if (!location.hash.startsWith('#/jeu')) route(); });
   setupPWA(isPremium);
   route();
   const rerender = () => { if (!/^#\/?(jeu|manette)\b/.test(location.hash)) route(); };
+  // Chrome Android propose l'installation après quelques secondes et un toucher : ni un jeu ni une manette ne doivent repartir de zéro
+  installPrompt.onChange(rerender);
   setupAccount(rerender);
   // offres : droits lus sur le serveur des comptes, relus à chaque connexion ou déconnexion
   setupShop();
