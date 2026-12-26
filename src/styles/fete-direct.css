@@ -48,7 +48,7 @@
 .fa-steer { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: min(94vw, 560px); }
 .fa-steer button { min-height: 46vh; border: 0; border-radius: 28px; font-size: 84px; color: #fff; background: var(--pc); touch-action: none; }
 .fp-lines { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 14px; width: min(94vw, 1150px); }
-.fp-line { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 14px; background: rgba(255, 255, 255, 0.07); font-weight: 800; }
+.fp-line { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 14px; background: rgba(255, 255, 255, 0.07); font-weight: 800; font-size: clamp(16px, 1.5vw, 24px); }
 .fp-line i { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 2px #0003; }
 .fp-line.best { box-shadow: inset 0 0 0 3px #ffd23f; }
 .fp-scale { position: relative; width: min(92vw, 1000px); height: 130px; border-radius: 24px; background: linear-gradient(90deg, #1b4b8f, #7c3aed, #e8112d); }
@@ -81,7 +81,7 @@
 .fp-board.sea > .sunk { background: #e8112d; }
 .fp-board.sea > .new { outline: 4px solid #ffd23f; }
 .fp-board.sea em { position: absolute; right: -8px; top: -8px; display: flex; font-size: 16px; }
-.fp-ultime { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 12px; border-radius: 22px; background: #243a9c; --c: min(6vh, 8vw); }
+.fp-ultime { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 12px; border-radius: 22px; background: #243a9c; --c: min(5.2vh, 8vw); }
 .fp-mini { position: relative; display: grid; grid-template-columns: repeat(3, var(--c)); gap: 4px; padding: 6px; border-radius: 12px; background: #14205e; opacity: 0.75; }
 .fp-mini.on { opacity: 1; box-shadow: 0 0 0 5px #ffd23f; }
 .fp-mini.r { background: #a3203c; }
@@ -100,7 +100,7 @@
 .fp-awale .store { display: grid; place-items: center; align-content: center; width: 84px; border-radius: 40px; font-size: 38px; font-weight: 900; }
 .fp-awale .store.r { background: #a3203c; }
 .fp-awale .store.b { background: #1f5fc4; }
-.fp-dots svg { display: block; height: min(58vh, 90vw); }
+.fp-dots svg { display: block; height: min(52vh, 90vw); }
 .fp-fire { display: grid; gap: 14px; justify-items: center; }
 .fp-fire .fp-count { max-width: 900px; }
 .fp-fire i { width: 16px; height: min(24vh, 190px); border-radius: 8px; background: linear-gradient(#e8112d 0 18%, #f3d9a4 18%); }

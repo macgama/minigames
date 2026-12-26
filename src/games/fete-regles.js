@@ -76,7 +76,7 @@ const RULES = {
   bruit: (c) => ['6 bruits', [both(e('🔊', 0.9), e('👂', 1.4)), 'Montez le son : écoutez bien'], [both(e('🐄', 0.8), e('🚗', 0.8), e('🔔', 0.8)), 'Animal, machine, objet ? Trouve d’où ça vient'], fast(c)],
   missing: (c) => ['', [h('span.plank', ['🍎', '⚽', '🔑'].map((x) => h('i', x))), 'Retiens bien tous les objets'], [h('span.plank', ['🍎', '', '🔑'].map((x) => h('i', { class: x ? '' : 'gone' }, x || '?'))), 'L’un d’eux disparaît : lequel ?'], fast(c)],
   price: () => ['3 manches', [tv(both(e('🎁', 1), big('?'))), 'Un prix en francs suisses à deviner'], [both(h('span.tally', e('☕', 0.9), big('5 CHF')), pad('?')), 'Aide-toi du prix de l’autre objet'], [both(e('🎯', 1.9)), 'À 15 % près, c’est gagné', 'ok']],
-  measure: () => ['3 manches', [tv(both(e('🦒', 1.1), e('📏', 0.8))), 'Hauteur, poids, durée… à deviner'], [both(h('span.tally', e('🚪', 0.9), big('2 m')), pad('?')), 'Aide-toi du repère affiché'], nearest],
+  measure: () => ['3 manches', [both(h('span.tally', e('🚪', 0.9), big('2 m')), h('span.tally', e('🦒', 1.3), big('? m'))), 'Une porte fait 2 m. Et une girafe ? Devine !'], [both(tv(big('? m')), pad('5 m')), 'L’unité s’affiche en grand : tape juste le nombre'], nearest],
   year: () => ['3 manches', [tv(e('📜', 1.2)), 'Un événement historique s’affiche'], [pad('1789'), 'Écris l’année'], nearest],
   unique: (c) => ['', [pad('1-10'), 'Choisis un nombre de 1 à 10'], [out(both(h('i.ball', '2'), c.face(0, 0.9), c.face(1, 0.9))), 'Choisi à plusieurs : il ne compte pas', 'ko'], [both(h('i.ball.win', '3'), c.face(2, 1.2)), 'Le plus petit nombre choisi par une seule personne gagne', 'ok']],
   mine: () => ['3 manches', [both(e('⛏️', 1.2), e('🪙', 1)), 'Creuse : ton sac se remplit d’or'], [beamMeter(1), '3e poutre cassée : tout s’écroule, ton sac est perdu', 'ko'], [both(e('🏠', 1.3), e('🪙', 1)), 'Rentre à temps : ton or est gardé', 'ok']],
@@ -97,15 +97,44 @@ const RULES = {
   foule: (c) => ['3 manches', [tv(h('span.trio', c.face(0, 0.85), c.face(0, 0.85), c.face(0, 0.85))), 'Des clones te ressemblent'], [h('span.crowned', e('👑', 0.8), c.face(0, 1.5)), 'Le vrai toi porte la couronne', 'ok'], [tiles(1), 'Touche vite la couleur de son coin']],
   deforme: (c) => ['', [tv(h('span.warp', c.face(1, 1.2))), 'Un joueur apparaît tout déformé'], [phone(h('span.faces4', [0, 1, 2, 3].map((i) => c.face(i, 0.62)), finger())), 'Reconnais-le le premier', 'ok'], [both(big('1'), tapper()), 'Une seule réponse par manche']],
   peche: () => ['5 manches', [both(h('span.water', art(BOUCHON, 0.6, 'shake')), quiet()), 'Le bouchon tremble : c’est un piège', 'ko'], [both(h('span.water.deep', art(BOUCHON, 0.6)), tapper()), 'Il plonge sous l’eau : tape !', 'ok'], [both(e('🐟', 1.2), e('💨', 0.9)), 'Trop tôt : le poisson s’enfuit']],
+  // ——— Jeux du catalogue sur le grand écran (fete-jeux.js, fete-plateau.js) ———
+  'dernier-debout': (c) => ['', [both(c.face(0, 1.4), h('i.then', '→'), tapper()), 'Ton sumo tourne : tape pour foncer là où il regarde'], [both(c.face(0, 1.1), e('💥', 0.9), out(c.face(1, 1.1))), 'Pousse les autres hors du cercle', 'ok'], [both(e('⭕', 1.5), then(), e('⭕', 0.8)), 'Le cercle rétrécit : reste au milieu']],
+  'ligne-rouge': (c) => ['2 manches', [stack([['↰', BLEU], ['↱', ROUGE]]), 'Tourne à gauche ou à droite'], [both(c.face(0, 1.2), h('i.then', '→'), e('🧱', 0.8)), 'Ta moto laisse un mur derrière elle'], [both(out(c.face(1, 1.3)), e('💥', 1)), 'Touche un mur : éliminé', 'ko']],
+  'mime-express': (c) => ['', [phone(e('🤫', 0.8)), 'À ton tour, lis le mot secret sur ton téléphone'], [both(e('🕺', 1.4), c.face(0, 1)), 'Mime-le, sans parler', 'ok'], [tiles(1), 'Les autres choisissent la bonne réponse']],
+  'mots-interdits': (c) => ['', [phone(e('🚫', 0.8)), 'À ton tour, lis le mot et les mots interdits'], [both(c.face(0, 1.1), e('🗣️', 1.2)), 'Fais-le deviner à voix haute, sans les dire', 'ok'], [tiles(2), 'Les autres choisissent la bonne réponse']],
+  'qui-suis-je': (c) => ['', [both(c.face(0, 1.3), big('?')), 'À ton tour, tu ne sais pas qui tu es'], [both(e('🗣️', 1), e('👍', 0.9), e('👎', 0.9)), 'Pose des questions : on répond par oui ou non'], [tiles(0), 'Choisis la bonne réponse', 'ok']],
+  'menteur-express': (c) => ['3 manches', [both(pad('12'), pad('12'), pad('40')), 'Même question pour tous, sauf un intrus'], [both(face3(c.face), e('🗣️', 1)), 'Comparez les réponses et débattez'], [both(e('🕵️', 1.2), c.face(2, 1.2)), 'Vote pour démasquer l’intrus', 'ok']],
+  'qui-a-dessine': (c) => ['', [phone(e('✏️', 0.8), { tap: true }), 'Tous dessinent le même sujet'], [tv(both(e('🐱', 0.8), e('🐈', 0.8))), 'Votez pour le meilleur dessin'], [both(e('🎨', 1), big('?'), c.face(0, 1)), 'Puis trouvez qui l’a dessiné', 'ok']],
+  'loup-garou': (c) => ['', [both(phone(e('🐺', 0.8)), phone(e('🧑‍🌾', 0.8))), 'Ton rôle secret est sur ton téléphone'], [both(e('🌙', 1), e('🐺', 1), out(c.face(1, 1.1))), 'La nuit, les loups dévorent un joueur', 'ko'], [both(e('☀️', 1), e('🗳️', 1.1)), 'Le jour, votez pour éliminer un loup', 'ok']],
+  'bombe-patate': (c) => ['', [both(c.face(0, 1.2), e('🧨', 1.2)), 'Tu as la bombe ? Dis un mot du thème'], [both(tapper(), then(), c.face(1, 1.1)), 'Puis tape pour la passer', 'ok'], [both(e('💥', 1.8)), 'Elle explose chez toi : raté !', 'ko']],
+  'encheres-folles': () => ['4 caisses', [both(e('📦', 1.4), big('?')), 'Que cache la caisse mystère ?'], [pad('250'), 'Mise en secret : la plus haute mise l’emporte'], [both(e('💎', 1.1), big('/', 'thin'), e('🧦', 1.1)), 'Trésor ou arnaque ? Le plus riche gagne', 'ok']],
+  'de-menteur': () => ['3 manches', [phone(big('⚂⚃')), 'Regarde tes dés cachés'], [tv(big('4 × ⚃')), 'L’annonce monte : y en a-t-il autant sur toute la table ?'], [stack([['👍', VERT], ['🤥', ROUGE]], 1), 'Dis « Menteur ! » dès qu’elle devient fausse, pas avant', 'ok']],
+  'nombre-mystere': () => ['2 nombres', [both(e('🔢', 1), big('?')), 'Un nombre est caché'], [pad('42'), 'Tout le monde propose le sien'], [both(big('30'), h('i.then', '→'), big('55')), 'Les limites se resserrent : trouve-le !', 'ok']],
+  'code-secret': () => ['', [tv(h('span.dots', [0, 1, 2, 3].map(() => h('i', { style: { background: '#ffffff44' } })))), '4 couleurs différentes sont cachées'], [phone(h('span.dots', [0, 1, 2, 3].map((i) => h('i', { style: { background: FOUR[i] } })))), 'Propose un code'], [both(e('✅', 1.2), e('🟡', 1.2)), 'Bien placée ou mal placée : sers-toi des essais des autres', 'ok']],
+  'bataille-navale': () => ['7 salves', [tv(both(e('🌊', 0.9), big('?'))), 'Une flotte est cachée dans la mer'], [phone(big('B4'), { tap: true }), 'Choisis une case : tout le monde tire en même temps'], [both(e('🚢', 1.1), e('🔥', 1.1), big('+2')), 'Touché : 2 points, et 2 de plus s’il coule', 'ok']],
+  'quatre-en-ligne': () => plateauRules(tv(both(e('🔴', 0.6), e('🔴', 0.6), e('🔴', 0.6), e('🔴', 0.6))), 'Aligne 4 pions pour gagner'),
+  'morpion-ultime': () => plateauRules(tv(both(e('❌', 0.8), e('❌', 0.8), e('❌', 0.8))), 'Gagne 3 petits morpions alignés'),
+  retournement: () => plateauRules(tv(both(e('🔴', 0.7), e('🔵', 0.7), e('🔴', 0.7))), 'Encadre les pions adverses : ils prennent ta couleur'),
+  awale: () => plateauRules(both(e('🌰', 0.9), big('2'), big('/', 'thin'), big('3')), 'Finis en face avec 2 ou 3 graines : tu les gagnes'),
+  'points-carres': () => plateauRules(both(e('🟦', 1.5), big('+1')), 'Ferme un carré : il est à toi et tu rejoues'),
+  allumettes: () => plateauRules(both(e('🔥', 1.4), h('i.no', '✕')), 'Ne prends pas la dernière allumette', 'ko'),
 };
+/** Jeux de plateau : même façon de jouer, seul le but change. */
+const plateauRules = (goal, txt, kind = 'ok') => ['2 équipes', [both(e('🔴', 1.1), e('⚔️', 0.8), e('🔵', 1.1)), 'Deux équipes jouent chacune à leur tour'], [tiles(1, ['1', '2', '3', '4']), 'Votez : le coup le plus choisi est joué'], [goal, txt, kind]];
 /** Phrase traduite, sans « : » ni « ! » tout seul en début de ligne. */
 const line = (txt) => t(txt).replace(/ ([:!?])/g, '\u00a0$1');
 /** Épreuves expliquées en images. */
 export const DRAWN = Object.keys(RULES);
 
+/** Règle du catalogue sans ce qui ne concerne pas un téléphone en Mode Fête : clavier, souris, parties à deux. */
+const ELSEWHERE = /clavier|keyboard|ordinateur|computer|souris|mouse|Espace|Space|← →|duel|soirée|en ligne|à deux|à plusieurs|two players|several players|flèches au|arrow keys/i;
+const onPhone = (r) => { const full = t(r), keep = full.replace(/ \(([^()]*)\)/g, (m, x) => (ELSEWHERE.test(x) ? '' : m)).split(/(?<=[.!?])\s+/).filter((x) => !ELSEWHERE.test(x)); return keep.length ? keep.join(' ') : full; };
+/** Jeu joué sur chaque téléphone : ses règles du catalogue, et la course à suivre sur le grand écran. */
+const jeuRules = (g) => ['📱 Chacun sur son téléphone', ...g.rules.slice(0, 3).map((r, i) => [i === 0 ? phone(e(g.emoji, 0.9), { tap: true }) : i === 1 ? both(e('👉', 1.2)) : both(e('🏆', 1.4)), onPhone(r)])];
+
 /** Règles en images d'une épreuve, avec les vrais joueurs dessus. Renvoie { el, tag, lines }, ou null si elle n'en a pas. */
-export function drawnRules(id, { players, slow }) {
-  const R = Object.hasOwn(RULES, id) && RULES[id]; if (!R) return null;
+export function drawnRules(id, { players, slow, jeu }) {
+  const R = Object.hasOwn(RULES, id) ? RULES[id] : jeu && (() => jeuRules(jeu)); if (!R) return null;
   const face = (i, size) => h('span.face', { style: { fontSize: `${size}em` } }, avatar(players[i % players.length], 40));
   const [tag, ...cards] = R({ slow, face });
   return {
