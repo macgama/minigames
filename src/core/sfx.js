@@ -1,5 +1,6 @@
 /** Petits sons synthétisés (aucun fichier audio : léger et hors ligne). */
 import { store } from './store.js';
+import { cast } from './cast-bus.js';
 let ac = null;
 let muted = store.get('muted', false);
 function ctx() {
@@ -46,4 +47,6 @@ export const sfx = {
   get muted() { return muted; },
   setMuted(v) { muted = v; store.set('muted', v); window.dispatchEvent(new Event('minigames:son')); },
 };
+// partie à distance : chaque bruitage est aussi joué chez les autres foyers
+for (const k of ['tap', 'click', 'ok', 'bad', 'tick', 'go', 'count', 'pop', 'boom', 'win', 'lose', 'note', 'whoosh', 'combo']) { const f = sfx[k]; sfx[k] = (...a) => { cast('sfx', k, ...a); return f(...a); }; }
 export const vibrate = (p = 15) => { try { navigator.vibrate?.(p); } catch { /* ignore */ } };

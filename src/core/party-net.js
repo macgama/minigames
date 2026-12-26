@@ -49,10 +49,10 @@ function base(room) {
  * Voie « relais » : salle Colyseus du serveur Pixel Sports. L'écran la crée avec le code, les manettes la rejoignent.
  * onState(up, err) à chaque changement. Se reconnecte toute seule.
  */
-function relay(code, role, deliver, onState) {
+function relay(code, role, deliver, onState, onView = null) {
   const url = relayUrl();
   let room = null, up = false, dead = false, timer = null, turn = 0;
-  if (!url) return { up: () => false, send() {}, renew() {}, close() {} };
+  if (!url) return { up: () => false, send() {}, sendView() {}, renew() {}, close() {} };
   const client = new Client(url);
   const set = (v, err) => { up = v; onState(v, err); };
   async function open() {
@@ -66,6 +66,7 @@ function relay(code, role, deliver, onState) {
       r.reconnection.enabled = false;
       room = r;
       r.onMessage('m', deliver);
+      r.onMessage('v', (m) => onView?.(m));
       r.onLeave(() => { if (room !== r) return; room = null; set(false); if (!dead) timer = setTimeout(open, 700); });
       set(true);
     } catch (err) {
@@ -78,6 +79,7 @@ function relay(code, role, deliver, onState) {
   return {
     up: () => up,
     send(m) { if (up && room) try { room.send('m', m); } catch { /* coupé, la reconnexion suit */ } },
+    sendView(m) { if (up && room) try { room.send('v', m); } catch { /* coupé : l'écran distant redemandera la scène */ } },
     /** Connexion peut-être morte sans le savoir (téléphone endormi, réseau changé) : on en ouvre une neuve. */
     renew() { if (dead) return; const old = room; room = null; if (up) set(false); try { old?.leave(); } catch { /* déjà coupée */ } open(); },
     close() { dead = true; clearTimeout(timer); room?.leave(); room = null; },
@@ -102,6 +104,8 @@ export function hostNet(code, onStatus = () => {}, keep = false) {
     relayUp = v; relayDown = !v; report();
   });
   if (!relayUrl()) relayDown = true;
+
+  const views = 'BroadcastChannel' in window ? new BroadcastChannel('mg-view-' + code) : null;
 
   let peer = null;
   function openPeer() {
@@ -132,7 +136,9 @@ export function hostNet(code, onStatus = () => {}, keep = false) {
       rel.send(s);
       conns.forEach((c) => { if (c.open) try { c.send(s); } catch { /* manette partie */ } });
     },
-    close() { dead = true; clearTimeout(retry); b.bc?.close(); b.subs.clear(); rel.close(); peer?.destroy(); },
+    /** Morceau de la copie du grand écran, pour les autres foyers (core/mirror.js). */
+    sendView(m) { views?.postMessage(m); rel.sendView(m); },
+    close() { dead = true; clearTimeout(retry); views?.close(); b.bc?.close(); b.subs.clear(); rel.close(); peer?.destroy(); },
   };
 }
 
@@ -203,6 +209,21 @@ export function padNet(code, onStatus = () => {}) {
     /** Plus de nouvelles de l'écran : on refait toutes les liaisons. */
     renew() { rel.renew(); const c = conn; conn = null; c?.close(); tries = 0; if (peer) again(300); report(); },
     close() { dead = true; clearTimeout(timer); b.bc?.close(); b.subs.clear(); rel.close(); peer?.destroy(); },
+  };
+}
+
+/**
+ * Écran d'un autre foyer (partie à distance) : reçoit la copie du grand écran, onChunk(morceau), et n'envoie que ses demandes.
+ * Passe toujours par le relais ; BroadcastChannel sert quand les deux écrans sont dans le même navigateur.
+ */
+export function viewNet(code, onChunk, onStatus = () => {}) {
+  const b = base(code), local = 'BroadcastChannel' in window ? new BroadcastChannel('mg-view-' + code) : null;
+  if (local) local.onmessage = (e) => onChunk(e.data);
+  const rel = relay(code, 'view', () => {}, (v, err) => onStatus(v ? 'online' : err && (err.code === 521 || /no rooms found/i.test(String(err.message))) ? 'noroom' : 'lost'), onChunk);
+  return {
+    send(m) { const s = b.stamp(m); b.bc?.postMessage(s); rel.send(s); },
+    renew() { rel.renew(); },
+    close() { local?.close(); b.bc?.close(); b.subs.clear(); rel.close(); },
   };
 }
 

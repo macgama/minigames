@@ -4,6 +4,7 @@
  */
 import { audioCtx, sfx } from './sfx.js';
 import { notesOf } from './tunes.js';
+import { cast } from './cast-bus.js';
 
 /** Timbres : harmoniques [rang, volume], attaque, chute (s) ou tenue, vibrato. */
 const TIMBRES = {
@@ -106,10 +107,10 @@ export async function renderSound(build, rate = 44100) {
 }
 let current = null, turn = 0;
 /** Coupe le son en cours. */
-export function stopSound() { turn++; const c = current; current = null; if (!c) return; c.g.gain.setTargetAtTime(0, c.ac.currentTime, .05); setTimeout(() => { try { c.s.stop(); } catch { /* déjà fini */ } }, 350); }
+export function stopSound() { cast('stop'); turn++; const c = current; current = null; if (!c) return; c.g.gain.setTargetAtTime(0, c.ac.currentTime, .05); setTimeout(() => { try { c.s.stop(); } catch { /* déjà fini */ } }, 350); }
 /** Joue un son calculé. Renvoie faux si le navigateur n'a pas encore autorisé le son (il faut toucher l'écran). */
 export async function playSound(sound) {
-  stopSound(); const mine = turn, ac = audioCtx(), snd = await sound; if (!ac || mine !== turn) return true;
+  stopSound(); const mine = turn, ac = audioCtx(), snd = await sound; if (snd?.desc && mine === turn) cast('play', snd.desc); if (!ac || !snd || mine !== turn) return true;
   if (sfx.muted) return true;
   const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = snd.buf; s.connect(g).connect(ac.destination); s.start(); current = { ac, s, g };
   if (ac.state !== 'running') await new Promise((r) => setTimeout(r, 300));
@@ -124,5 +125,7 @@ export function buildTune(ac, out, t0, air, max = 12) {
   return end;
 }
 /** Son d'un air ou d'un bruit, prêt pour playSound. */
-export const tuneSound = (air, max) => renderSound((ac, out, t) => buildTune(ac, out, t, air, max));
-export const noiseSound = (bruit) => renderSound(bruit[4]);
+export const tuneSound = (air, max) => described({ air, max }, (ac, out, t) => buildTune(ac, out, t, air, max));
+export const noiseSound = (bruit) => described({ bruit: (bruit.pair || [bruit]).map((b) => b[0]) }, bruit[4]);
+/** desc : de quoi recalculer le même son chez les joueurs à distance, prévenus d'avance pour qu'il parte à temps. */
+const described = async (desc, build) => { cast('prep', desc); const s = await renderSound(build); s.desc = desc; return s; };

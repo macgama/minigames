@@ -33,6 +33,8 @@
  * faces {used: [[id, emoji]], pics: [id]} : personnages pris et joueurs avec photo ; part mini-… : vignettes des photos pour les téléphones.
  * Emojis pour rigoler (fete-reactions.js) : manette → écran emo {id, e}.
  *
+ * Partie à distance (session.far) : core/mirror.js recopie l'écran chez les autres foyers, fete-distance.js l'affiche. Un écran distant envoie view {v, ask?, bye?}.
+ *
  * Photos des joueurs : gardées en mémoire seulement, effacées à la fin de la partie.
  * Chaque épreuve renvoie fin(valeur, détail, note) : valeurs égales = même place, valeur null = aucun point.
  */
@@ -45,6 +47,11 @@ import { confetti, toast } from '../core/fx.js';
 import { icon } from '../icons.js';
 import { ONE, kbd } from '../core/keys.js';
 import { hostNet, padNet, newRoomCode } from '../core/party-net.js';
+import { screenCaster } from '../core/mirror.js';
+import { TROP_JUSTE, EN_APPEL, TAILLE_FIXE } from '../data/fete-distance.js';
+import { share } from '../core/share.js';
+import { framed, tellFrame } from '../core/frame.js';
+import '../styles/fete-distance.css';
 import { pickFresh, nextDeal, rotated, rotate } from '../core/fresh.js';
 import { QS } from './quiz-duel.js';
 import { FACTS } from './vrai-ou-fake.js';
@@ -111,6 +118,8 @@ const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 
 // Le salon survit aux revanches : les manettes restent connectées.
 let session = null;
+/** Ferme le salon sur cette page sans l'arrêter : la page « tout sur ce téléphone » le rouvre dans son cadre. */
+export function releaseHost() { const s = session; if (!s) return; session = null; clearInterval(s.beat); s.caster?.close(); s.net?.close(); }
 const STATUS = {
   connecting: ['⏳', 'Ouverture du salon en ligne…'],
   online: ['🟢', 'Salon en ligne : les téléphones peuvent scanner le QR code (Wi-Fi ou 4G/5G).'],
@@ -168,7 +177,7 @@ export default {
     const saved = ctx.resume || (session ? null : savedParty());
     if (saved && session?.room !== saved.room) { session?.net?.close(); session = null; }
     const keep = !session && !!saved;
-    session ||= { room: saved?.room || newRoomCode(), players: new Map(), net: null, status: 'connecting', picked: [], flow: null, mins: 20, mood: 'family', pace: 'normal', bonus: true, vote: true, teams: false };
+    session ||= { room: saved?.room || newRoomCode(), players: new Map(), net: null, status: 'connecting', picked: [], flow: null, mins: 20, mood: 'family', pace: 'normal', bonus: true, vote: true, teams: false, far: false, call: true };
     if (saved) {
       Object.assign(session, saved.set); session.players.clear();
       session.picked = knownIds(session.picked);
@@ -181,6 +190,8 @@ export default {
         if (st === 'taken') { session.net.close(); session.room = newRoomCode(); openRoom(); listen(); lobby(); return; }
         session.status = st; session.onStatus?.();
       }, keep && session.room === saved.room);
+      session.caster ||= screenCaster((c) => session?.net?.sendView(c), () => session?.onViewers?.());
+      const net0 = session.net; net0.on((m) => { if (m.type === 'view') session?.caster?.onMessage(m); });
       // l'image souvenir peut être redemandée même après la fin de la partie
       clearInterval(session.beat);
       session.beat = setInterval(() => { if (session.net) session.net.send({ type: 'beat', ids: [...[...session.players.values()].filter((p) => !p.gone).map((p) => p.id), ...(session.late?.keys() || [])] }); }, 4000);
@@ -298,8 +309,8 @@ export default {
     let snap = null, clock = null; // dernière sauvegarde ; clock() : temps de jeu écoulé
     /** Garde l'état actuel. Les cartes bonus jouées mais pas encore comptées sont rendues ; gain : points sur le point d'être ajoutés. */
     const keepGame = (stage, game = null, gain = null) => {
-      const { picked, flow, mins, mood, pace, bonus, vote, teams } = session;
-      snap = { room: session.room, stage, game, set: { picked, flow, mins, mood, pace, bonus, vote, teams },
+      const { picked, flow, mins, mood, pace, bonus, vote, teams, far, call } = session;
+      snap = { room: session.room, stage, game, set: { picked, flow, mins, mood, pace, bonus, vote, teams, far, call },
         players: [...players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, emoji: p.emoji, local: p.local, team: p.team, help: !!p.help, pos: 0, pic: !!p.photo || !!p.wantPhoto,
           pts: Math.max(0, p.pts + (gain?.get(p) || 0)), st: p.st, hand: p.hand && [...p.hand, ...(gain ? [] : plays.filter((x) => x.p === p).map((x) => x.id))], fresh: p.fresh || null })) };
       snap = JSON.parse(JSON.stringify(snap)); // copie : la suite de l'épreuve ne doit pas la modifier
@@ -370,7 +381,32 @@ export default {
     if (!back) players.forEach((p) => { if (p.gone) players.delete(p.id); });
     if (!back && players.size) padState({ phase: 'lobby' });
     session.onStatus = () => lobby();
-    ctx.onCleanup(() => { unsub?.(); photos.clear(); session.onStatus = null; players.forEach((p) => { p.photo = p.mini = null; }); });
+    // ——— Partie à distance : copie de cet écran chez les autres foyers ———
+    session.onViewers = () => { if (session.caster.count && !session.far && phase === 'lobby') setFar(true); lobby(); };
+    ctx.onCleanup(() => { if (session) { session.caster?.end(); session.onViewers = null; } tellFrame({ part: 'host', phase: 'after' }); });
+    const setFar = (on) => { session.far = on; if (on) session.picked = session.picked.filter((id) => !unfit(id)); lobby(); };
+    /** Jeu à ne pas proposer à distance : injuste avec le retard de l'image, ou injouable sans se parler. */
+    const unfit = (id) => session.far && (TROP_JUSTE.includes(id) || (!session.call && EN_APPEL.includes(id)));
+    const farUrl = () => `${location.href.split('#')[0]}#/distance?room=${session.room}`;
+    /** Tout sur ce téléphone : cet écran en haut, sa manette en bas (fete-distance.js). */
+    const alone = () => { keepGame('lobby'); refresh(false); snap = null; const room = session.room; releaseHost(); location.hash = `#/distance?host=${room}`; };
+    const farPanel = () => h('div.fete-far', h('div.fete-set', h('b', 'Où sont les joueurs ?'), h('div.seg', { role: 'group', 'aria-label': 'Où sont les joueurs ?' }, [[false, '🏠 Tous ici'], [true, '🌍 À distance']].map(([v, txt]) => h('button', { 'aria-pressed': String(session.far === v), onclick: () => { sfx.click(); setFar(v); } }, txt)))),
+      session.far ? [
+        h('p.muted', { style: { margin: 0 } }, 'Envoie ce lien. Chez eux, le grand écran s’affiche en direct : sur un ordinateur ou une télé à plusieurs, ou sur un seul téléphone avec la manette.'),
+        h('button.btn.btn-primary', { onclick: () => { sfx.click(); share(`🎉 Rejoins ma soirée jeux à distance !\n${farUrl()}`); } }, '📨 Envoyer l’invitation'),
+        h('b.fete-far-n', session.caster?.count ? `🟢 ${session.caster.count} écran${session.caster.count > 1 ? 's' : ''} à distance` : '⏳ Aucun écran à distance pour l’instant'),
+        h('div.fete-set', h('b', 'En appel ?'), h('div.seg', { role: 'group', 'aria-label': 'En appel ?' }, [[true, '📞 Oui'], [false, 'Non']].map(([v, txt]) => h('button', { 'aria-pressed': String(session.call === v), onclick: () => { session.call = v; sfx.click(); setFar(true); } }, txt)))),
+        h('span.faint', { style: { fontSize: '13px' } }, session.call ? 'Un appel WhatsApp, Meet ou Discord à côté permet de se voir et de rigoler. Mets le son du jeu moins fort que l’appel.' : 'Sans appel, les jeux où il faut parler ou mimer ne sortent pas.'),
+        h('span.faint', { style: { fontSize: '13px' } }, `Les ${TROP_JUSTE.length} jeux de réflexe sur le grand écran ne sortent pas : l’image arrive un peu plus tard à distance. Tu peux les choisir à la main.`),
+      ] : '',
+      framed ? '' : h('button.btn.btn-sm.btn-ghost', { onclick: () => { sfx.click(); alone(); } }, '📱 Je n’ai que cet appareil : jouer ici aussi'));
+    /** À chaque changement de moment : ce que voient les autres foyers, et la page qui contient cet écran s'il est dans un cadre. */
+    const caster = () => {
+      if (phase === 'lobby') session.caster?.lobby({ room: session.room, players: [...players.values()].filter((p) => !p.gone).map((p) => ({ name: p.name, emoji: p.emoji, color: p.color, photo: p.photo || null })) });
+      else session.caster?.show(ctx.stage);
+      tellFrame({ part: 'host', phase, room: session.room });
+    };
+    ctx.onCleanup(() => { unsub?.(); photos.clear(); if (session) session.onStatus = null; players.forEach((p) => { p.photo = p.mini = null; }); });
     const locals = () => [...players.values()].filter((p) => p.local);
     // Joueurs sur cet écran : les 4 premiers ont aussi une touche du clavier (S, L, V, P)
     const keyOf = (p) => ONE[locals().indexOf(p)];
@@ -389,7 +425,7 @@ export default {
 
     function lobby() {
       if (phase !== 'lobby') return;
-      music('lobby');
+      music('lobby'); caster();
       if (players.size) keepGame('lobby');
       const room = session.room, url = roomUrl();
       const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
@@ -400,14 +436,14 @@ export default {
       /** Bouton d'une épreuve ou d'un jeu : numéro d'ordre, ou coche quand la soirée pioche au hasard. */
       const pickBtn = (id, title, txt, extra = '') => {
         const n = picked.indexOf(id) + 1;
-        return h('button.btn.btn-sm.fete-pick', { title, 'aria-pressed': String(n > 0), onclick: () => toggle(id) }, n ? h('b', mix || everything ? '✓' : `${n}.`) : '', h('span', txt), extra);
+        return h('button.btn.btn-sm.fete-pick', { title, class: unfit(id) ? 'unfit' : '', 'aria-pressed': String(n > 0), onclick: () => toggle(id) }, n ? h('b', mix || everything ? '✓' : `${n}.`) : '', h('span', txt), extra);
       };
       // Une famille : son titre, combien sont choisies, et un bouton pour tout prendre ou tout enlever ; elle s'ouvre d'un clic
       const epIds = EPREUVES.map((E) => E.id), packs = session.packs ||= new Set();
       const epFams = FAMILIES.map(([name, ids]) => {
         const n = ids.filter((id) => picked.includes(id)).length, all = n === ids.length;
         return h('details.fete-fam', { open: packs.has(name), ontoggle: (e) => { if (e.currentTarget.open) packs.add(name); else packs.delete(name); } },
-          h('summary.head', h('h3', name), h('span.faint', `${n}/${ids.length}`), h('button.btn.btn-sm', { onclick: (e) => { e.preventDefault(); pickAll(ids, !all); } }, all ? 'Tout enlever' : 'Tout choisir')),
+          h('summary.head', h('h3', name), h('span.faint', `${n}/${ids.length}`), h('button.btn.btn-sm', { onclick: (e) => { e.preventDefault(); pickAll(all ? ids : ids.filter((id) => !unfit(id)), !all); } }, all ? 'Tout enlever' : 'Tout choisir')),
           h('div.grid', ids.map(epreuve).map((E) => pickBtn(E.id, E.how, `${E.icon} ${E.name}`))));
       });
       const has = (ids) => ids.every((id) => picked.includes(id));
@@ -441,13 +477,13 @@ export default {
             list.length ? h('div.players-list', { class: `${list.length > 4 ? 'fete-two' : ''} ${list.length >= CROWD ? 'fete-dense' : ''}` }, list.map((p) => h('div.player-row', { class: p.gone ? 'gone' : '', style: teamed ? { cursor: 'pointer' } : {}, onclick: () => { if (teamed) { p.team = 1 - p.team; sfx.tick(); lobby(); } } }, p.local ? h('button.fete-av-btn', { type: 'button', 'aria-label': 'Changer de personnage', title: 'Changer de personnage', onclick: (e) => { e.stopPropagation(); chooseFace(p); } }, avatar(p, list.length >= CROWD ? 30 : 44)) : avatar(p, list.length >= CROWD ? 30 : 44), h('b', { style: { color: p.color, flex: 1, textAlign: 'left' } }, p.name), teamed ? h('span', { style: { fontSize: '20px' } }, TEAMS[p.team].e) : '', h('button.fete-help', { type: 'button', 'aria-pressed': String(!!p.help), 'aria-label': 'Coup de pouce', title: 'Coup de pouce : un avantage dans les épreuves de vitesse', onclick: (e) => { e.stopPropagation(); sfx.tick(); setHelp(p, !p.help); } }, '⏳'), p.gone ? h('button.btn.btn-sm', { onclick: (e) => { e.stopPropagation(); players.delete(p.id); tellFaces(); lobby(); } }, '📵 Retirer') : h('span.chip', list.length > 4 ? (p.local ? '🖥️' : '📱') : p.local ? 'sur cet écran' : '📱 manette', p.local && keyOf(p) ? kbd(keyOf(p)[0]) : ''))))
               : h('p.muted', 'En attente des manettes… Scanne le QR code avec un téléphone, ou ajoute des joueurs sur cet écran pour tester.'),
             h('button.btn', { onclick: () => addPlayer('local-' + players.size, null, true), disabled: players.size >= MAX_PLAYERS }, '+ Joueur sur cet écran'),
-            settings,
+            farPanel(), settings,
             h('button.btn.btn-primary.btn-lg', { disabled: players.size < 1, onclick: () => soiree([...picked], mix) }, launchTxt),
             h('p.note', { 'data-net': session.status }, `${dot} ${stText}`))),
         h('div.panel', { style: { padding: '18px 22px', display: 'grid', gap: '12px', width: '100%', maxWidth: '900px' } },
           h('div.fete-choose', h('h2', 'Choisis tes jeux'), h('span.faint', picked.length ? `${picked.length} choisi${picked.length > 1 ? 's' : ''}` : 'Sans choix, la soirée pioche parmi tous les jeux')),
           h('div.fete-all',
-            h('button.btn', { 'aria-pressed': String(has(epIds)), onclick: () => pickAll(epIds, !has(epIds)) }, `✅ Tous les jeux (${epIds.length})`),
+            h('button.btn', { 'aria-pressed': String(has(epIds)), onclick: () => pickAll(epIds.filter((id) => !unfit(id)), !has(epIds)) }, `✅ Tous les jeux (${epIds.length})`),
             h('button.btn.btn-ghost', { disabled: !picked.length, onclick: () => pickAll([...picked], false) }, '✖ Tout enlever')),
           epFams));
     }
@@ -467,7 +503,7 @@ export default {
       const friends = session.mood === 'friends', can = (E) => (!E.sound || !sfx.muted) && (!E.min || present() >= E.min) && (!E.phone || remote);
       const fresh = (list) => list.filter((id) => !done.includes(id));
       // au hasard : pas de culture trop difficile en famille, et en rythme tranquille pas de jeu dont la vitesse ne se règle pas (sauf s'il a été choisi)
-      let ids = EPREUVES.filter((E) => can(E) && (pool ? pool.includes(E.id) : (friends || !NOT_FAMILY.includes(E.id)) && (!slow() || !TROP_VITE.includes(E.id)))).map((E) => E.id);
+      let ids = EPREUVES.filter((E) => can(E) && (pool ? pool.includes(E.id) : (friends || !NOT_FAMILY.includes(E.id)) && !unfit(E.id) && (!slow() || !TROP_VITE.includes(E.id)))).map((E) => E.id);
       if (pool) {
         // sélection épuisée : on repart pour un tour, sans rejouer tout de suite la dernière
         if (!ids.length) { pool = null; return proposals(n, done); }
@@ -572,7 +608,7 @@ export default {
       if (ctx.alive) await ctx.wait(600);
     }
     async function soiree(order, mix, from = null) {
-      phase = 'play'; presence(); music(null);
+      phase = 'play'; presence(); music(null); caster();
       if (from) { await regroup(); if (!ctx.alive) return; } else players.forEach((p) => { if (p.gone) players.delete(p.id); });
       if (!players.size) { phase = 'lobby'; presence(); return; }
       const teams = from ? from.teams : session.teams && players.size >= 4;
@@ -604,7 +640,7 @@ export default {
         if (!ctx.alive) return;
         if (bonusOn()) players.forEach((p) => { if (!p.local && !p.gone && !p.hand) { p.hand = []; deal(p, START_HAND); } });
         next = null; keepGame('play', state(id)); rotate(TOUR, id);
-        const G = epreuve(id);
+        const G = epreuve(id); session.caster?.exact(TAILLE_FIXE.includes(id));
         const mins = Math.max(1, Math.round(left() / 60000));
         const head = manual ? (order.length > 1 ? `Épreuve ${done.length + 1} sur ${order.length}` : '') : double ? `Épreuve ${done.length + 1}` : `Épreuve ${done.length + 1} · encore ${mins} min environ`;
         if (double) { await enterFinal(); if (!ctx.alive) return; }
@@ -655,7 +691,7 @@ export default {
     }
     /** Podium, titres drôles et image souvenir. */
     async function finale(teams, done) {
-      phase = 'over'; presence(); music(null); hush(); keepGame('over', { order: [], pool: null, done, teams, next: null, spent: 0 }); onLive = onTap = onPick = onNum = onScore = null;
+      phase = 'over'; session.caster?.exact(false); presence(); music(null); hush(); keepGame('over', { order: [], pool: null, done, teams, next: null, spent: 0 }); onLive = onTap = onPick = onNum = onScore = null;
       const solo = ranking().map((e) => ({ ...e, members: [e.p] }));
       const all = teams ? teamRanking() : solo;
       const groups = all.some((g) => g.v) ? all.filter((g) => g.v || teams) : all; // pas de podium à zéro point
@@ -1566,6 +1602,7 @@ export function controller(root, params) {
   let me = null, name = '', joined = false, photo = null, last = null, end = null, stopCam = null, waitTimer = null, status = 'signal';
   const net = padNet(room, (st) => { status = st; showStatus(); if (st === 'online' && joined && !left) net.send({ type: 'join', id, name, dev, auto: !!me, face: favFace() }); });
   document.title = 'Manette · Minigames';
+  const tell = (phase) => tellFrame({ part: 'pad', phase, game: last?.game, joined: !!me && !left });
   const wrap = h('div.fete-pad');
   const statusEl = h('p.faint', { style: { position: 'fixed', left: 0, right: 0, bottom: '12px', margin: 0, fontSize: '13px', textAlign: 'center', pointerEvents: 'none' } });
   const gameRoot = h('div', { style: { position: 'fixed', inset: 0, zIndex: 10, display: 'none' } });
@@ -1696,8 +1733,8 @@ export function controller(root, params) {
     if (fx) { root.append(fxNote = h('div.fete-fx', say(fx[0] === 'flip' ? '🙃 {0} a retourné ton écran !' : '🌫️ {0} t’envoie du brouillard !', fx[1]))); vibrate([40, 40, 40]); } };
   const ready = (m) => {
     const mineToGo = m.boss === id || m.boss === '*';
-    wrap.replaceChildren(m.final ? h('div.fete-final', '🔥 POINTS DOUBLÉS') : '', h('div', { style: { fontSize: '60px', lineHeight: 1.1 } }, m.icon), h('div.big-msg', { style: { fontSize: '28px' } }, m.name),
-      h('div.panel', { style: { padding: '16px 18px', fontSize: '18px', lineHeight: 1.4, maxWidth: '420px' } }, m.how), m.motion ? motionBox() : '',
+    wrap.replaceChildren(m.final ? h('div.fete-final', '🔥 POINTS DOUBLÉS') : '', h('div.ic', { style: { fontSize: '60px', lineHeight: 1.1 } }, m.icon), h('div.big-msg', { style: { fontSize: '28px' } }, m.name),
+      h('div.panel.how', { style: { padding: '16px 18px', fontSize: '18px', lineHeight: 1.4, maxWidth: '420px' } }, m.how), m.motion ? motionBox() : '',
       mineToGo ? goBtn('▶ Lancer l’épreuve') : h('p.muted', `Lis bien les règles ! ${m.bossName || '…'} lance l’épreuve.`),
       mineToGo ? h('p.faint', { style: { margin: 0 } }, 'Attends que tout le monde ait lu les règles.') : '', bonusBox, helpButton(), m.boss === id ? qrButton() : '');
     paintBonus();
@@ -1754,7 +1791,7 @@ export function controller(root, params) {
     const key = (t, f, extra = {}) => h('button.btn', { style: { minHeight: '64px', fontSize: '26px', fontWeight: 800, ...extra }, onpointerdown: (e) => { e.preventDefault(); f(); vibrate(6); shown.textContent = v || '?'; } }, t);
     const send = () => { if (!v) return; net.send({ type: 'num', id, q: m.q, v: Number(v) }); wrap.replaceChildren(h('div', { style: { fontSize: '70px' } }, '🔢'), h('div.big-msg', `Envoyé : ${v}`), h('p.muted', 'Regarde le grand écran.')); };
     wrap.replaceChildren(h('div.big-msg', { style: { fontSize: '22px' } }, m.labels?.[id] || m.label || 'Ton nombre ?'), shown,
-      h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '8px', width: 'min(90vw,340px)' } },
+      h('div.fete-keys', { style: { display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '8px', width: 'min(90vw,340px)' } },
         [1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => key(String(d), () => { if (v.length < 4) v = (v === '0' ? '' : v) + d; })),
         key('⌫', () => { v = v.slice(0, -1); }), key('0', () => { if (v && v.length < 4) v += '0'; }), key('OK', send, { background: 'linear-gradient(135deg,#7c5cff,#00d1b2)', color: '#fff' })));
   };
@@ -1792,7 +1829,7 @@ export function controller(root, params) {
   /** Affiche l'état envoyé par le grand écran (null : accueil). */
   function show(m) {
     if (m?.phase === 'mini' && mini?.r === m.r) return; // manette reconnectée : le mini-jeu continue
-    stopCam?.(); stopMini(); last = m; paintPersos = null;
+    stopCam?.(); stopMini(); last = m; paintPersos = null; tell(m?.phase || 'home'); wrap.dataset.phase = m?.phase || 'home';
     if (['ready', 'result', 'lobby', 'end'].includes(m?.phase)) prank(null);
     if (m?.phase === 'jeu') { playGame(m); return; }
     stopGame();
@@ -1869,7 +1906,7 @@ export function controller(root, params) {
       h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => { ask.remove(); } }, 'Continuer à jouer'), h('button.btn.btn-ghost', { onclick: () => { ask.remove(); quit(); } }, 'Quitter'))));
   };
   const gone = (ic, title, again) => {
-    left = true; emos.show(false); stopCam?.(); stopGame(); stopMini(); prank(null); ask?.remove(); lock?.release();
+    left = true; tell('gone'); emos.show(false); stopCam?.(); stopGame(); stopMini(); prank(null); ask?.remove(); lock?.release();
     wrap.replaceChildren(h('div', { style: { fontSize: '60px' } }, ic), h('div.big-msg', title), h('button.btn.btn-primary.btn-lg', { onclick: () => { me = null; enter(); } }, again));
   };
   const quit = () => { net.send({ type: 'leave', id, dev }); gone('👋', 'Tu as quitté la partie', 'Revenir dans la partie'); };

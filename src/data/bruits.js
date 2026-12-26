@@ -171,11 +171,11 @@ export const BRUITS = [
   ['Un compte à rebours', '⏳', 'fiction', 'bip.reveil', (ac, o, t) => { at(t, [0, .8, 1.6], (x) => voice(ac, o, x, .16, { type: 'square', f: 660, vol: .18 })); voice(ac, o, t + 2.4, .8, { type: 'square', f: 1320, vol: .18 }); return 3.3; }],
 ];
 /** Deux bruits joués ensemble ; le plus court est répété pour rester audible jusqu'au bout. */
-export const mixNoises = (a, b) => [`${a[0]} + ${b[0]}`, a[1] + b[1], '', '', (ac, o, t) => {
+export const mixNoises = (a, b) => Object.assign([`${a[0]} + ${b[0]}`, a[1] + b[1], '', '', (ac, o, t) => {
   const da = a[4](ac, o, t), db = b[4](ac, o, t + .25) + .25, [short, d, max] = da < db ? [a, da, db] : [b, db, da];
   if (d + .3 + d <= max + .8) short[4](ac, o, t + d + .3);
   return Math.max(max, d + .3 + d <= max + .8 ? d * 2 + .3 : 0);
-}];
+}], { pair: [a, b] });
 /** Trois mauvaises réponses pour un bruit : jamais un bruit ressemblant, un peu de la même famille pour que ce ne soit pas évident. */
 export function pickDecoys(b, shuffle) {
   const words = new Set(b[3].split('.')), alike = (x) => x[3].split('.').some((w) => words.has(w));
