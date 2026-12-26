@@ -103,6 +103,8 @@
 /* Réglages de la soirée (salon) */
 .fete-set { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; }
 .fete-set .seg button { height: 34px; padding: 0 13px; font-size: 14px; }
+.fete-draw .seg { flex: 1 1 100%; flex-wrap: nowrap; }
+.fete-draw .seg button { flex: 1 1 auto; padding: 0 4px; }
 
 /* Manette */
 .fete-pad { position: fixed; inset: 0 0 36px; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 18px; padding: calc(16px + var(--safe-top)) 16px 12px; text-align: center; overflow-y: auto; }

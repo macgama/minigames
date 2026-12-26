@@ -1,5 +1,5 @@
 // Présence des joueurs du Mode Fête : jamais deux places pour une personne, retrait d'un joueur en pleine partie.
-// Usage : npx vite --port 5173 &  puis  node scripts/test-joueurs-fete.mjs
+// Usage : npx vite --port 5173 &  puis  node scripts/test-joueurs-fete.mjs [salon]
 // Chaque téléphone est une page du même navigateur, avec son propre stockage simulé.
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
@@ -39,7 +39,7 @@ const lobbyTest = async () => {
   check(await lea.locator('input.input').count() === 0, 'la proposition d’installation d’Android ne ramène pas au prénom');
   await lea.reload();
   check(await has(lea, 'C’est bon !') && await lea.locator('input.input').count() === 0, 'page rechargée : retour direct à sa place');
-  const tab = await phone('Léa'); await tab.evaluate(() => 0);
+  const tab = await phone('Léa'); await tab.locator('input.input').or(tab.getByText('C’est bon !')).first().waitFor();
   if (await tab.locator('input.input').count()) await join(tab, 'lea ');
   check(await has(tab, 'C’est bon !'), 'même téléphone, même prénom : place reprise');
   check((await list()).join() === 'Léa,Tom', 'toujours 2 joueurs : ' + await list());
@@ -86,7 +86,8 @@ const playTest = async () => {
   await context.close();
 };
 // ——— Retrait au milieu d'épreuves à élimination, à 3 puis à 2 joueurs ———
-await Promise.all([lobbyTest(), playTest(), ...[['Patate chaude', 2], ['Qui est le plus', 3], ['La mine', 1], ['Course de fusées', 1], ['Plus ou moins', 1], ['Chaises', 2], ['Couleur Piège', 1]].map(async ([t, min]) => {
+const only = process.argv[2]; // « salon » : seulement les contrôles du salon
+await Promise.all(only === 'salon' ? [lobbyTest()] : [lobbyTest(), playTest(), ...[['Patate chaude', 2], ['Qui est le plus', 3], ['La mine', 1], ['Course de fusées', 1], ['Plus ou moins', 1], ['Chaises', 2], ['Couleur Piège', 1]].map(async ([t, min]) => {
   const { context, host, pads } = await party(['Ana', 'Bob', 'Cleo'], [t]);
   await host.getByText(/Lancer 1 /).click(); await pads.Ana.getByText('▶ Lancer l’épreuve').click({ timeout: 8000 }); await wait(5500);
   await host.getByText('👥 Joueurs').click(); const b = host.locator('.fete-door .player-row', { hasText: 'Bob' }).locator('.fete-remove'); await b.click(); await b.click();
