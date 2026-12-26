@@ -138,6 +138,25 @@ export function podium(groups, wait) {
   return { box, reveal };
 }
 
+/** Place à afficher : médaille ou numéro ; pas de médaille à zéro point. */
+export const placeTxt = (e) => (e.v ? medal(e.place) : `${e.place}.`);
+
+/** Classement final : tous les joueurs, avec points et titre drôle, dévoilés du dernier au premier. ranked = [{ p, v, place }] classés ; height : hauteur de l'écran. */
+export function finalRanking({ ranked, titles, teams, height }) {
+  // à partir de 9 joueurs, les lignes se serrent pour tenir à l'écran à côté du podium
+  const crowd = ranked.length > 8, rowH = innerWidth < 1000 ? 35 : Math.max(26, Math.min(35, Math.floor((height - 165) / ranked.length) - 4)), step = Math.min(500, 4500 / ranked.length);
+  const rows = ranked.map((e, i) => {
+    const a = titles.get(e.p), at = 500 + (ranked.length - 1 - i) * step;
+    const row = h('div.fete-row', { class: e.v && e.place === 1 ? 'top' : '', style: crowd ? { height: `${rowH}px` } : {} }, h('span.rk', placeTxt(e)), avatar(e.p, crowd ? rowH - 6 : 42),
+      h('span.nm', { translate: 'no', style: { color: e.p.color } }, teams ? `${TEAMS[e.p.team]?.e ?? ''} ` : '', e.p.name),
+      h('span.ti', h('b', `${a.icon} `, h('span', a.title)), h('small', a.desc)), h('b.pts', ptsTxt(e.v)));
+    row.animate([{ opacity: 0, transform: 'translateX(60px)' }, { opacity: 1, transform: 'none' }], { duration: 350, delay: at, easing: 'ease-out', fill: 'backwards' });
+    setTimeout(() => row.isConnected && sfx.pop(), at);
+    return row;
+  });
+  return { box: h('div.fete-ranking', { class: crowd ? 'crowd' : '' }, h('h2', 'Classement général'), rows), ms: 500 + ranked.length * step };
+}
+
 const loadImg = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
 /** Petite copie carrée d'une photo (2 à 3 ko), pour les téléphones des autres joueurs. */
 export async function thumb(src) {
@@ -146,8 +165,8 @@ export async function thumb(src) {
   const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, 80, 80);
   return c.toDataURL('image/jpeg', 0.7);
 }
-/** Image souvenir (portrait 4:5) : podium, photos, titres et adresse du site. Renvoie un canvas. */
-export async function souvenir({ groups, titles, headline }) {
+/** Image souvenir (portrait 4:5) : podium, photos, classement complet avec les titres et adresse du site. Renvoie un canvas. */
+export async function souvenir({ groups, ranked, titles, headline }) {
   const W = 1080, H = 1350, c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d'), F = getComputedStyle(document.body).fontFamily;
   const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#3a1f8f'); bg.addColorStop(0.5, '#171a38'); bg.addColorStop(1, '#7a1e5c'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
@@ -190,13 +209,13 @@ export async function souvenir({ groups, titles, headline }) {
       if (k === 1 && n <= 2) text('👑', x, y - r - 16, 54, { raw: true });
     }
   }
-  // titres
-  const list = [...titles], nc = list.length > 8 ? 3 : list.length > 4 ? 2 : 1, cw = [760, 500, 336][nc - 1], lh = nc === 3 ? 61 : 88, k = nc === 3 ? 0.72 : 1;
+  // classement complet, avec les titres
+  const list = ranked, nc = list.length > 8 ? 3 : list.length > 4 ? 2 : 1, cw = [760, 500, 336][nc - 1], lh = nc === 3 ? 61 : 88, k = nc === 3 ? 0.72 : 1;
   for (let i = 0; i < list.length; i++) {
-    const [p, a] = list[i], x = (W - (nc * cw + (nc - 1) * 16)) / 2 + (i % nc) * (cw + 16), y = 856 + Math.floor(i / nc) * lh, max = cw - 160 * k;
+    const { p, v } = list[i], a = titles.get(p), x = (W - (nc * cw + (nc - 1) * 16)) / 2 + (i % nc) * (cw + 16), y = 856 + Math.floor(i / nc) * lh, max = cw - 160 * k;
     g.fillStyle = 'rgba(255,255,255,.1)'; g.beginPath(); g.roundRect(x, y, cw, lh - 12 * k, 22 * k); g.fill();
     await face(p, x + 44 * k, y + 38 * k, 28 * k);
-    text(p.name, x + 86 * k, y + 25 * k, 24 * k, { align: 'left', color: p.color, raw: true, max }); text(a.title, x + 86 * k, y + 53 * k, 25 * k, { align: 'left', max });
+    text(`${placeTxt(list[i])} ${p.name} · ${ptsTxt(v)}`, x + 86 * k, y + 25 * k, 24 * k, { align: 'left', color: p.color, raw: true, max }); text(a.title, x + 86 * k, y + 53 * k, 25 * k, { align: 'left', max });
     text(a.icon, x + cw - 40 * k, y + 38 * k, 36 * k, { raw: true });
   }
   g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, H - 118, W, 118);

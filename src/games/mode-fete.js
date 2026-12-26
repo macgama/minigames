@@ -65,7 +65,7 @@ import { tabSeat, knownSeats, saveSeat } from '../core/seat.js';
 import { blobSender, blobReceiver, isImageData } from '../core/blobs.js';
 import { t as tr } from '../core/i18n.js';
 import { canParty, trialLeft } from '../core/premium.js';
-import { TEAMS, avatar, mix, faceOf, faces, persoGrid, thumb, chip, chips, names, withPlaces, endScene, newsOf, awards, podium, souvenir, shrink, souvenirCard, ptsTxt, say, bonusScene } from './fete-ui.js';
+import { TEAMS, avatar, mix, faceOf, faces, persoGrid, thumb, chip, chips, names, withPlaces, endScene, newsOf, awards, podium, placeTxt, finalRanking, souvenir, shrink, souvenirCard, ptsTxt, say, bonusScene } from './fete-ui.js';
 import { EPREUVES_ACTION, epreuves } from './fete-epreuves.js';
 import { miniPad, motionBox } from './fete-manette.js';
 import { reactionLayer, reactionBar } from './fete-reactions.js';
@@ -275,7 +275,7 @@ export default {
       if (phase === 'lobby') { door = false; card.hidden = panel.hidden = true; lobby(); return; }
       const list = away(), key = list.map((p) => p.id).join();
       if (!list.length) hidden = '';
-      panel.hidden = !door; card.hidden = door || !list.length || hidden === key;
+      panel.hidden = !door; card.hidden = door || phase === 'over' || !list.length || hidden === key; // soirée finie : rien ne doit couvrir le podium, le bouton « QR code » reste
       if (door) panel.replaceChildren(h('div.panel', qrBox(), h('div.side', h('h2', 'Revenir dans la partie'), h('p', 'Scanne le code, puis touche ton prénom : tu retrouves ta place et tes points.'),
         h('div.fete-code', h('span.faint', 'Code du salon'), h('b.mono', { translate: 'no' }, session.room)),
         h('div.players-list', [...players.values()].filter((p) => !p.local).sort((a, b) => !!b.gone - !!a.gone).map((p) => h('div.player-row', { class: p.gone ? 'gone' : '' }, avatar(p, 30), h('b', { translate: 'no', style: { color: p.color, flex: 1, textAlign: 'left' } }, p.name),
@@ -656,7 +656,7 @@ export default {
       music(null, 0.3); drumRoll(); ctx.timeout(() => speak(['Manche finale !', 'Points doublés !']), 1300);
       await ctx.wait(calm(5600, 1.3));
     }
-    /** Podium, titres drôles et image souvenir. */
+    /** Podium, classement complet avec titres drôles et image souvenir. */
     async function finale(teams, done) {
       phase = 'over'; presence(); music(null); hush(); keepGame('over', { order: [], pool: null, done, teams, next: null, spent: 0 }); onLive = onTap = onPick = onNum = onScore = null;
       const solo = ranking().map((e) => ({ ...e, members: [e.p] }));
@@ -672,17 +672,21 @@ export default {
       scene.replaceChildren(head, box); scene.scrollTop = 0;
       await ctx.wait(900); await reveal(); if (!ctx.alive) return;
       head.textContent = headline; music('podium'); speak([headline], { named: true });
-      const list = h('div.fete-awards'); const bar = h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center' } });
-      scene.append(bar, list);
+      // le podium se range à gauche (ou en haut) et laisse la place au classement complet
+      const bar = h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center' } });
+      const full = finalRanking({ ranked: solo, titles, teams, height: scene.clientHeight }), from = box.getBoundingClientRect();
+      scene.append(h('div.fete-over', h('div.side', box, bar), full.box));
+      const to = box.getBoundingClientRect();
+      box.animate([{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px)` }, { transform: 'none' }], { duration: 500, easing: 'ease-out' });
       let url = null;
-      const pic = souvenir({ groups, titles, headline }).then((c) => {
+      const pic = souvenir({ groups, ranked: solo, titles, headline }).then((c) => {
         url = shrink(c, 1080, 0.86);
         // version plus légère envoyée aux téléphones, pour l'enregistrer ou la partager
         if ([...players.values()].some((p) => !p.local)) session.sender.send('souvenir-' + Date.now(), shrink(c, 760, 0.72));
       }).catch((e) => console.error(e));
       const rows = solo.map((e) => [e.p.id, e.place, titles.get(e.p).icon, titles.get(e.p).title, e.v]);
       padState({ phase: 'end', rows, phrase, who, won: winners.map((p) => p.id) });
-      for (const [p, a] of titles) { list.append(h('div.fete-award', avatar(p, 50), h('div', h('b', a.title), h('small', { translate: 'no', style: { color: p.color, fontWeight: 800 } }, p.name), h('small', ' · '), h('small', a.desc)), h('span.ic', a.icon))); sfx.pop(); await ctx.wait(Math.min(700, 5600 / titles.size)); if (!ctx.alive) return; }
+      await ctx.wait(full.ms); if (!ctx.alive) return;
       await pic; if (!ctx.alive) return;
       const finish = () => { stopParty(snap); snap = null; ctx.end({ emoji: teams && top.length === 1 ? (top[0].label === TEAMS[0].name ? '🔴' : '🔵') : winners[0].photo ? avatar(winners[0], 88) : winners[0].emoji, title: headline, display: '🏆', label: `${players.size} joueur${players.size > 1 ? 's' : ''} · ${done.length} épreuve${done.length > 1 ? 's' : ''}`, win: true, multi: true, extra: url ? souvenirCard(url) : null }); };
       bar.append(h('button.btn.btn-primary.btn-lg', { onclick: finish }, '📸 Image souvenir et suite'));
@@ -1702,7 +1706,7 @@ export function controller(root, params) {
     const r = (end.rows || []).find((x) => x[0] === id);
     const won = (end.won || []).includes(id);
     wrap.replaceChildren(h('div', { class: won ? 'fete-winner' : '' }, avatar({ ...me, photo: end.photo }, 110)), h('div.big-msg', { style: { fontSize: '26px' } }, won ? '🏆 Tu gagnes la soirée !' : say(end.phrase || '', tr(end.who || ''))),
-      r ? h('div.fete-award', h('div', h('b', r[3]), h('small', ptsTxt(r[4]))), h('span.ic', r[2])) : '',
+      r ? h('div.fete-award', h('div', h('b', r[3]), h('small', `${placeTxt({ place: r[1], v: r[4] })} · ${ptsTxt(r[4])}`)), h('span.ic', r[2])) : '',
       end.pic ? souvenirCard(end.pic) : h('p.muted', '📸 L’image souvenir arrive…'),
       ...(end.lobby ? [h('p.muted', 'Une nouvelle partie se prépare !'), ...photoButtons()] : []));
   };
