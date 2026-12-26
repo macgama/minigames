@@ -21,6 +21,7 @@ function route() {
   window.scrollTo(0, 0);
   if (page === 'jeu' && byId(arg)) { unmount = mountGame(root, byId(arg)); return; }
   if (page === 'manette') { import('./games/mode-fete.js').then((m) => { if (mine === turn) unmount = m.controller(root, new URLSearchParams(hash.split('?')[1] || '')); }); return; }
+  if (page === 'distance') { import('./games/fete-distance.js').then((m) => { if (mine === turn) unmount = m.distance(root, new URLSearchParams(hash.split('?')[1] || '')); }); return; }
   if (page === 'premium') return premiumPage(root);
   if (page === 'stats' || page === 'profil') return profilePage(root);
   home(root);
@@ -32,7 +33,7 @@ function start() {
   addEventListener('hashchange', route);
   setupPWA(isPremium);
   route();
-  const rerender = () => { if (!/^#\/?(jeu|manette)\b/.test(location.hash)) route(); };
+  const rerender = () => { if (!/^#\/?(jeu|manette|distance)\b/.test(location.hash)) route(); };
   // Chrome Android propose l'installation après quelques secondes et un toucher : ni un jeu ni une manette ne doivent repartir de zéro
   installPrompt.onChange(rerender);
   setupAccount(rerender);

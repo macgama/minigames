@@ -1,12 +1,15 @@
 /** Effets visuels partagés : toast, confettis. */
 import { h } from './dom.js';
+import { cast } from './cast-bus.js';
 let toastWrap;
 export function toast(msg, ms = 2200) {
+  if (typeof msg === 'string') cast('toast', msg, ms);
   if (!toastWrap) { toastWrap = h('div.toast-wrap', { role: 'status', 'aria-live': 'polite' }); document.body.append(toastWrap); }
   const t = h('div.toast', msg); toastWrap.replaceChildren(t);
   setTimeout(() => t.remove(), ms);
 }
 export function confetti({ count = 140, colors = ['#7c5cff', '#ff4fa3', '#ffb547', '#4cc9f0', '#3ddc97'] } = {}) {
+  cast('confetti');
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const c = h('canvas.confetti'); document.body.append(c);
   const dpr = Math.min(2, devicePixelRatio || 1); const W = innerWidth, H = innerHeight;
