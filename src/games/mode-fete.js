@@ -5,7 +5,7 @@
  * Messages écran → manettes :
  *   state {phase:'play', label, per?, out?}      gros bouton TAPE (per : texte propre à certains joueurs ; out : comme pour choose)
  *   state {phase:'choose', q, label, choices, count?, out?} boutons de réponse (count : nombre de touches avant verrouillage ; out : texte des joueurs qui ne répondent pas)
- *   state {phase:'number', q, label}              pavé numérique
+ *   state {phase:'number', q, label, unit?}       pavé numérique (unit : unité affichée en grand, voir UNITES)
  *   state {phase:'mini', game, r, …}              mini-jeu sur le téléphone (fete-manette.js) ; r : manche
  *   state {phase:'pause'|'countdown', text, per?} (per : texte propre à certains joueurs)
  *   state {phase:'ready', boss, name, icon, how}   règles ; le joueur 1 (boss) lance l'épreuve
@@ -32,7 +32,7 @@
  * faces {used: [[id, emoji]], pics: [id]} : personnages pris et joueurs avec photo ; part mini-… : vignettes des photos pour les téléphones.
  * Emojis pour rigoler (fete-reactions.js) : manette → écran emo {id, e}.
  *
- * Photos des joueurs : gardées en mémoire seulement, effacées à la fin de la partie.
+ * Photos des joueurs : gardées en mémoire seulement. L'écran les oublie à la fin de la partie ; à la revanche, chaque téléphone renvoie la sienne.
  * Chaque épreuve renvoie fin(valeur, détail, note) : valeurs égales = même place, valeur null = aucun point.
  */
 import qrcode from 'qrcode-generator';
@@ -58,14 +58,14 @@ import { bonusOf, START_HAND, MAX_HAND, usable, drawBonus, defend, applyBonus } 
 import { INKS, ROUGE, BLEU, VERT, JAUNE, SUR_JAUNE } from '../data/encres.js';
 import { AIRS, FAMILLES, INSTRUMENTS } from '../data/airs.js';
 import { BRUITS, pickDecoys, mixNoises } from '../data/bruits.js';
-import { MESURES, UNITES } from '../data/mesures.js';
+import { MESURES, UNITES, withUnit } from '../data/mesures.js';
 import { tuneSound, noiseSound, playSound, stopSound } from '../core/synth.js';
 import { savedParty, saveParty, stopParty } from '../core/party-save.js';
 import { tabSeat, knownSeats, saveSeat } from '../core/seat.js';
 import { blobSender, blobReceiver, isImageData } from '../core/blobs.js';
 import { t as tr } from '../core/i18n.js';
 import { canParty, trialLeft } from '../core/premium.js';
-import { TEAMS, avatar, mix, faceOf, faces, persoGrid, thumb, chip, chips, names, withPlaces, endScene, newsOf, awards, podium, souvenir, shrink, souvenirCard, ptsTxt, say, bonusScene } from './fete-ui.js';
+import { TEAMS, unitPlate, avatar, mix, faceOf, faces, persoGrid, thumb, chip, chips, names, withPlaces, endScene, newsOf, awards, podium, placeTxt, finalRanking, souvenir, shrink, souvenirCard, ptsTxt, say, bonusScene } from './fete-ui.js';
 import { EPREUVES_ACTION, epreuves } from './fete-epreuves.js';
 import { miniPad, motionBox } from './fete-manette.js';
 import { reactionLayer, reactionBar } from './fete-reactions.js';
@@ -143,7 +143,7 @@ export const EPREUVES = [
   { id: 'bruit', icon: '👂', name: 'Quel est ce bruit ?', how: 'Montez le son ! Animal, machine, objet… Écoutez bien et trouvez d’où vient le bruit. 6 bruits.', sound: true },
   { id: 'missing', icon: '👀', name: 'Qu’est-ce qui a disparu ?', how: 'Mémorisez les objets : l’un d’eux va disparaître. Lequel ?' },
   { id: 'price', icon: '💰', name: 'Le juste prix', how: 'Un prix en francs suisses à deviner, avec celui d’un autre objet comme repère. À 15 % près, c’est gagné. 3 manches.' },
-  { id: 'measure', icon: '📏', name: 'À vue de nez', how: 'Hauteur, poids, longueur, durée… Aidez-vous du repère affiché et tapez votre estimation. Le plus proche gagne. 3 manches.' },
+  { id: 'measure', icon: '📏', name: 'À vue de nez', how: 'Devinez une mesure : la taille d’une girafe, le poids d’un piano… L’unité (mètres, kilos, jours…) s’affiche en grand, tapez juste le nombre. Le plus proche gagne. 3 manches.' },
   { id: 'year', icon: '📅', name: 'En quelle année ?', how: 'Un événement historique : tapez l’année. Le plus proche gagne. 3 manches.' },
   { id: 'unique', icon: '🤫', name: 'Le nombre unique', how: 'Choisissez un nombre de 1 à 10. Le plus petit nombre choisi par une seule personne gagne !' },
   { id: 'who', icon: '🫵', name: 'Qui est le plus susceptible… ?', how: 'Votez pour un joueur. Ceux qui votent comme la majorité marquent.', min: 3 },
@@ -202,6 +202,7 @@ export default {
     const welcome = (p) => net.send({ type: 'welcome', id: p.id, name: p.name, color: p.color, emoji: p.emoji, help: !!p.help, photo: p.wantPhoto ? 1 : 0, room: session.room });
     // ——— Personnages : un par joueur, au choix ; les photos sont aussi montrées en petit sur les téléphones ———
     const tellFaces = () => net.send({ type: 'faces', used: [...players.values()].map((p) => [p.id, p.emoji]), pics: [...players.values()].filter((p) => p.photo).map((p) => p.id) });
+    const greeted = new Set(); // téléphones pas encore entrés, qui ont déjà reçu les photos des places à reprendre
     const sendMini = (p) => { if (p.mini) session.sender.send(p.mini.key, p.mini.data); };
     async function shareFace(p) {
       const src = p.photo, data = await thumb(src);
@@ -275,7 +276,7 @@ export default {
       if (phase === 'lobby') { door = false; card.hidden = panel.hidden = true; lobby(); return; }
       const list = away(), key = list.map((p) => p.id).join();
       if (!list.length) hidden = '';
-      panel.hidden = !door; card.hidden = door || !list.length || hidden === key;
+      panel.hidden = !door; card.hidden = door || phase === 'over' || !list.length || hidden === key; // soirée finie : rien ne doit couvrir le podium, le bouton « QR code » reste
       if (door) panel.replaceChildren(h('div.panel', qrBox(), h('div.side', h('h2', 'Revenir dans la partie'), h('p', 'Scanne le code, puis touche ton prénom : tu retrouves ta place et tes points.'),
         h('div.fete-code', h('span.faint', 'Code du salon'), h('b.mono', { translate: 'no' }, session.room)),
         h('div.players-list', [...players.values()].filter((p) => !p.local).sort((a, b) => !!b.gone - !!a.gone).map((p) => h('div.player-row', { class: p.gone ? 'gone' : '' }, avatar(p, 30), h('b', { translate: 'no', style: { color: p.color, flex: 1, textAlign: 'left' } }, p.name),
@@ -354,7 +355,7 @@ export default {
       if (m.type === 'num' && !stale) num(m.id, m.v);
       if (m.type === 'live' && onLive && m.r === lastPad?.r && players.has(m.id)) onLive(players.get(m.id), m);
       if (m.type === 'score' && onScore && players.has(m.id)) onScore(players.get(m.id), m);
-      if (m.type === 'hello') { const known = Array.isArray(m.known) ? m.known : []; net.send({ type: 'seats', to: m.id, list: [...players.values()].filter((p) => !p.local && (p.gone || known.includes(p.id))).map((p) => [p.id, p.name, p.emoji, p.color, p.gone ? 1 : 0]) }); }
+      if (m.type === 'hello') { const known = Array.isArray(m.known) ? m.known : []; net.send({ type: 'seats', to: m.id, list: [...players.values()].filter((p) => !p.local && (p.gone || known.includes(p.id))).map((p) => [p.id, p.name, p.emoji, p.color, p.gone ? 1 : 0]) }); if (!greeted.has(m.id)) { greeted.add(m.id); players.forEach((p) => { if (p.gone) sendMini(p); }); } }
     }
     ctx.stage.append(card, panel, stopBox); ctx.stage.parentElement.querySelector('.game-header').lastElementChild.before(musicBtn, voiceBtn, doorBtn, stopBtn);
     ctx.onCleanup(openSound()); ctx.onCleanup(onVoices(() => { paintSound(); lobby(); })); paintSound();
@@ -656,7 +657,7 @@ export default {
       music(null, 0.3); drumRoll(); ctx.timeout(() => speak(['Manche finale !', 'Points doublés !']), 1300);
       await ctx.wait(calm(5600, 1.3));
     }
-    /** Podium, titres drôles et image souvenir. */
+    /** Podium, classement complet avec titres drôles et image souvenir. */
     async function finale(teams, done) {
       phase = 'over'; presence(); music(null); hush(); keepGame('over', { order: [], pool: null, done, teams, next: null, spent: 0 }); onLive = onTap = onPick = onNum = onScore = null;
       const solo = ranking().map((e) => ({ ...e, members: [e.p] }));
@@ -672,17 +673,21 @@ export default {
       scene.replaceChildren(head, box); scene.scrollTop = 0;
       await ctx.wait(900); await reveal(); if (!ctx.alive) return;
       head.textContent = headline; music('podium'); speak([headline], { named: true });
-      const list = h('div.fete-awards'); const bar = h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center' } });
-      scene.append(bar, list);
+      // le podium se range à gauche (ou en haut) et laisse la place au classement complet
+      const bar = h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center' } });
+      const full = finalRanking({ ranked: solo, titles, teams, height: scene.clientHeight }), from = box.getBoundingClientRect();
+      scene.append(h('div.fete-over', h('div.side', box, bar), full.box));
+      const to = box.getBoundingClientRect();
+      box.animate([{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px)` }, { transform: 'none' }], { duration: 500, easing: 'ease-out' });
       let url = null;
-      const pic = souvenir({ groups, titles, headline }).then((c) => {
+      const pic = souvenir({ groups, ranked: solo, titles, headline }).then((c) => {
         url = shrink(c, 1080, 0.86);
         // version plus légère envoyée aux téléphones, pour l'enregistrer ou la partager
         if ([...players.values()].some((p) => !p.local)) session.sender.send('souvenir-' + Date.now(), shrink(c, 760, 0.72));
       }).catch((e) => console.error(e));
       const rows = solo.map((e) => [e.p.id, e.place, titles.get(e.p).icon, titles.get(e.p).title, e.v]);
       padState({ phase: 'end', rows, phrase, who, won: winners.map((p) => p.id) });
-      for (const [p, a] of titles) { list.append(h('div.fete-award', avatar(p, 50), h('div', h('b', a.title), h('small', { translate: 'no', style: { color: p.color, fontWeight: 800 } }, p.name), h('small', ' · '), h('small', a.desc)), h('span.ic', a.icon))); sfx.pop(); await ctx.wait(Math.min(700, 5600 / titles.size)); if (!ctx.alive) return; }
+      await ctx.wait(full.ms); if (!ctx.alive) return;
       await pic; if (!ctx.alive) return;
       const finish = () => { stopParty(snap); snap = null; ctx.end({ emoji: teams && top.length === 1 ? (top[0].label === TEAMS[0].name ? '🔴' : '🔵') : winners[0].photo ? avatar(winners[0], 88) : winners[0].emoji, title: headline, display: '🏆', label: `${players.size} joueur${players.size > 1 ? 's' : ''} · ${done.length} épreuve${done.length > 1 ? 's' : ''}`, win: true, multi: true, extra: url ? souvenirCard(url) : null }); };
       bar.append(h('button.btn.btn-primary.btn-lg', { onclick: finish }, '📸 Image souvenir et suite'));
@@ -741,14 +746,14 @@ export default {
         ctx.timeout(finish, ms);
       });
     }
-    function askNumber({ label, ms, draw }) {
+    function askNumber({ label, unit, ms, draw }) {
       ms = paced(ms);
       return new Promise((res) => {
         const got = new Map(), q = ++qNow;
         settled = (p) => got.has(p);
         const info = answered(got);
         draw(info.el, timerBar(ms), localNumbers());
-        padState({ phase: 'number', q, label });
+        padState({ phase: 'number', q, label, unit });
         let over = false;
         const finish = () => { if (over) return; over = true; onNum = settled = null; res(got); };
         onNum = (p, v) => { if (got.has(p)) return; got.set(p, v); sfx.tick(); info.update(); if (allIn(got)) ctx.timeout(finish, 400); };
@@ -1403,19 +1408,19 @@ export default {
     }
     /**
      * Estimations au pavé numérique : le plus proche +3, puis +2, +1, dans le mille +2. À égalité d'écart, mêmes points.
-     * items : { emoji, q, label, answer, unit?, hint? (repère affiché), lo?, hi? (marge acceptée comme juste), note? }
+     * items : { emoji, q, label, answer, unit? (voir UNITES, montrée en grand), hint? (repère affiché), lo?, hi? (marge acceptée comme juste), note? }
      */
     async function estimateRounds({ title, kind, items }) {
       const score = new Map();
       for (let r = 0; r < items.length; r++) {
-        const it = items[r], { unit = '', lo = it.answer, hi = it.answer } = it;
+        const it = items[r], { unit, lo = it.answer, hi = it.answer } = it;
         const off = (v) => (v >= lo && v <= hi ? 0 : Math.abs(v - it.answer));
-        const got = await askNumber({ label: it.label, ms: 20000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `${title} · ${r + 1} sur ${items.length}`), showcase(it.emoji, kind), qText(it.q, 38), it.hint ? h('div.fete-hint', h('b', '💡 Repère'), h('span', it.hint)) : '', bar, info, loc) });
+        const got = await askNumber({ label: it.label, unit, ms: 20000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `${title} · ${r + 1} sur ${items.length}`), showcase(it.emoji, kind), qText(it.q, 38), unit ? unitPlate(unit) : '', it.hint ? h('div.fete-hint', h('b', '💡 Repère'), h('span', it.hint)) : '', bar, info, loc) });
         if (!ctx.alive) return [];
         const ranked = [...got].sort((a, b) => off(a[1]) - off(b[1]));
         ranked.forEach(([p, v]) => { const ahead = ranked.filter(([, w]) => off(w) < off(v)).length; score.set(p, (score.get(p) || 0) + Math.max(0, 3 - ahead) + (off(v) === 0 ? 2 : 0)); });
         pause('Regarde l’écran'); sfx.ok();
-        scene.replaceChildren(h('div', { style: { fontSize: '70px' } }, it.emoji), qText(it.q, 26), banner(`Réponse : ${it.answer}${unit}`), it.note ? h('p.muted', it.note) : '', ranked.length ? '' : h('p.muted', 'Personne n’a répondu 😅'), rows(ranked.map(([p]) => p), (p) => `${off(got.get(p)) === 0 ? '🎯 ' : ''}${got.get(p)}${unit}`));
+        scene.replaceChildren(h('div', { style: { fontSize: '70px' } }, it.emoji), qText(it.q, 26), banner(`Réponse : ${withUnit(it.answer, unit)}`), it.note ? h('p.muted', it.note) : '', ranked.length ? '' : h('p.muted', 'Personne n’a répondu 😅'), rows(ranked.map(([p]) => p), (p) => `${off(got.get(p)) === 0 ? '🎯 ' : ''}${withUnit(got.get(p), unit)}`));
         await ctx.wait(calm(3800)); if (!ctx.alive) return [];
       }
       return finScore(score);
@@ -1431,13 +1436,13 @@ export default {
         const near = others.filter((o) => gap(o) >= Math.log(1.4) && gap(o) <= Math.log(4));
         const side = shuffle([true, false]).map((up) => near.filter((o) => o[2] > price === up)).find((l) => l.length);
         const ref = side ? pickN(side, 1)[0] : others.filter((o) => gap(o) >= Math.log(1.4)).sort((a, b) => gap(a) - gap(b))[0];
-        return { emoji, q: `${name} : combien de francs ?`, label: '💰 Prix en CHF ?', answer, unit: ' CHF', lo, hi, hint: `${ref[1]} : environ ${Math.round(ref[2])} CHF`, note: `De ${lo} à ${hi} CHF, c’est gagné 🎯` };
+        return { emoji, q: `${name} : combien de francs ?`, label: name, answer, unit: { icon: '💰', sym: 'CHF', word: 'francs suisses' }, lo, hi, hint: `${ref[1]} : environ ${Math.round(ref[2])} CHF`, note: `De ${lo} à ${hi} CHF, c’est gagné 🎯` };
       });
       return estimateRounds({ title: '💰 Le juste prix', kind: 'price', items });
     }
     // 📏 À vue de nez : des mesures vérifiables, avec un repère (à 2 % près, c'est dans le mille)
     async function measureGame() {
-      const items = pickNew('fete:mesures', MESURES, 3).map(([emoji, q, answer, u, hint]) => ({ emoji, q, hint, answer, label: `📏 ${UNITES[u][0]}`, unit: UNITES[u][1], lo: Math.ceil(answer * 0.98), hi: Math.floor(answer * 1.02) }));
+      const items = pickNew('fete:mesures', MESURES, 3).map(([emoji, q, answer, u, hint]) => ({ emoji, q, hint, answer, label: q, unit: UNITES[u], lo: Math.ceil(answer * 0.98), hi: Math.floor(answer * 1.02) }));
       return estimateRounds({ title: '📏 À vue de nez', kind: 'measure', items });
     }
     // 📅 En quelle année ?
@@ -1568,7 +1573,7 @@ export function controller(root, params) {
 
   // places à reprendre : mises à jour sans toucher au prénom en cours de saisie
   const seatBox = h('div.fete-seats');
-  const paintSeats = () => seatBox.replaceChildren(...(seats.length ? [h('b', '👋 Tu jouais déjà ? Reprends ta place'), h('div.fete-targets', seats.map(([to, n, emoji, color]) => h('button', { style: { '--pc': color }, onclick: () => { id = to; name = n; enter(); } }, h('span', emoji), h('b', { translate: 'no' }, n)))), h('small.faint', 'Sinon, entre dans la partie :')] : []));
+  const paintSeats = () => seatBox.replaceChildren(...(seats.length ? [h('b', '👋 Tu jouais déjà ? Reprends ta place'), h('div.fete-targets', seats.map(([to, n, emoji, color]) => h('button', { style: { '--pc': color }, onclick: () => { id = to; name = n; enter(); } }, other(to, emoji, color, 36), h('b', { translate: 'no' }, n)))), h('small.faint', 'Sinon, entre dans la partie :')] : []));
   const hello = () => net.send({ type: 'hello', id, known: [tabSeat(room)?.id, ...knownSeats(room).map((x) => x.id)].filter(Boolean) });
   const join = () => {
     const input = h('input.input', { placeholder: 'Ton prénom', maxLength: 14, value: name, style: { textAlign: 'center', fontSize: '20px', width: 'min(100%,340px)' } });
@@ -1619,8 +1624,7 @@ export function controller(root, params) {
     if (mirror) { g.translate(240, 0); g.scale(-1, 1); }
     g.imageSmoothingQuality = 'high'; g.drawImage(src, (w - side) / 2, (hgt - side) / 2, side, side, 0, 0, 240, 240);
     let q = 0.75; do { photo = c.toDataURL('image/jpeg', q); q -= 0.12; } while (photo.length > 24000 && q > 0.3);
-    sender.clear(); sender.send('photo-' + Math.random().toString(36).slice(2, 8), photo);
-    vibrate(20); show(last);
+    sendPhoto(); vibrate(20); show(last);
   };
   const pickFile = () => {
     const inp = h('input', { type: 'file', accept: 'image/*', style: { display: 'none' } }); inp.setAttribute('capture', 'user');
@@ -1645,14 +1649,12 @@ export function controller(root, params) {
         h('p.muted', { style: { maxWidth: '340px' } }, 'Autorise la caméra dans ton navigateur, ou passe par l’appareil photo du téléphone.'), h('button.btn.btn-primary.btn-lg', { onclick: pickFile }, 'Ouvrir l’appareil photo'), h('button.btn', { onclick: () => show(last) }, 'Annuler'));
     }
   };
-  /** Revanche : reprend la photo de la partie précédente, seulement si le joueur le demande. */
-  const keepPhoto = () => { photo = end.photo; sender.clear(); sender.send('photo-' + Math.random().toString(36).slice(2, 8), photo); vibrate(20); show(last); };
+  const sendPhoto = () => { sender.clear(); sender.send('photo-' + Math.random().toString(36).slice(2, 8), photo); };
   const photoButtons = () => [
-    !photo && end?.photo ? h('button.btn.btn-lg.btn-primary', { onclick: keepPhoto }, '📸 Garder ma photo') : '',
-    h('button.btn.btn-lg', { class: photo || end?.photo ? '' : 'btn-primary', onclick: camera }, photo || end?.photo ? '📸 Refaire la photo' : '📸 Prendre ma photo'),
+    h('button.btn.btn-lg', { class: photo ? '' : 'btn-primary', onclick: camera }, photo ? '📸 Refaire la photo' : '📸 Prendre ma photo'),
     photo ? '' : h('button.btn', { onclick: choosePerso }, '🎭 Changer de personnage'),
     photo ? h('button.btn.btn-sm.btn-ghost', { onclick: () => { photo = null; sender.clear(); net.send({ type: 'nophoto', id }); show(last); } }, 'Retirer la photo') : '',
-    h('p.faint', { style: { maxWidth: '330px', fontSize: '13px', margin: 0 } }, 'Facultatif. Ta photo remplace ton personnage sur le grand écran, les téléphones des joueurs et l’image souvenir, puis elle est effacée à la fin de la partie.'),
+    h('p.faint', { style: { maxWidth: '330px', fontSize: '13px', margin: 0 } }, 'Facultatif. Ta photo remplace ton personnage sur le grand écran, les téléphones des joueurs et l’image souvenir. Elle n’est enregistrée nulle part : elle disparaît quand on ferme la page.'),
   ];
   /** Coup de pouce : chacun peut le demander ou l'enlever sur son téléphone, à l'accueil et pendant les règles. */
   const helpButton = () => h('button.btn.btn-sm.fete-help-pad', { 'aria-pressed': String(!!me.help), onclick: () => { net.send({ type: 'help', id, on: !me.help }); vibrate(10); } }, me.help ? '⏳ Coup de pouce activé' : '⏳ Trop rapide ? Coup de pouce');
@@ -1710,13 +1712,13 @@ export function controller(root, params) {
   const ending = () => {
     const r = (end.rows || []).find((x) => x[0] === id);
     const won = (end.won || []).includes(id);
-    wrap.replaceChildren(h('div', { class: won ? 'fete-winner' : '' }, avatar({ ...me, photo: end.photo }, 110)), h('div.big-msg', { style: { fontSize: '26px' } }, won ? '🏆 Tu gagnes la soirée !' : say(end.phrase || '', tr(end.who || ''))),
-      r ? h('div.fete-award', h('div', h('b', r[3]), h('small', ptsTxt(r[4]))), h('span.ic', r[2])) : '',
+    wrap.replaceChildren(h('div', { class: won ? 'fete-winner' : '' }, avatar({ ...me, photo: end.lobby ? photo : end.photo }, 110)), h('div.big-msg', { style: { fontSize: '26px' } }, won ? '🏆 Tu gagnes la soirée !' : say(end.phrase || '', tr(end.who || ''))),
+      r ? h('div.fete-award', h('div', h('b', r[3]), h('small', `${placeTxt({ place: r[1], v: r[4] })} · ${ptsTxt(r[4])}`)), h('span.ic', r[2])) : '',
       ...(end.lobby ? [h('p.muted', { style: { margin: 0 } }, photo ? 'C’est bon ! Une nouvelle partie se prépare !' : 'Une nouvelle partie se prépare !'), ...photoButtons()] : []),
       end.pic ? souvenirCard(end.pic) : h('p.muted', '📸 L’image souvenir arrive…'));
   };
   const pictures = blobReceiver((m, data) => {
-    if (m.key.startsWith('mini-')) { const who = m.key.slice(5, m.key.lastIndexOf('-')); if (isImageData(data) && last?.phase !== 'end') minis.set(who, data); return; }
+    if (m.key.startsWith('mini-')) { const who = m.key.slice(5, m.key.lastIndexOf('-')); if (isImageData(data) && last?.phase !== 'end') { minis.set(who, data); if (!joined) paintSeats(); } return; }
     if (m.key.startsWith('face-')) { if (m.key.startsWith(`face-${id}-`) && isImageData(data) && !photo) { photo = data; if (!stopCam && (!last || last.phase === 'lobby')) show(last); } return; }
     if (end && isImageData(data)) { end.pic = data; if (last?.phase === 'end' || last?.phase === 'lobby') { if (!stopCam) ending(); } } }, (need) => net.send({ type: 'need', to: 'host', ...need }));
   const pad = (msg) => {
@@ -1744,10 +1746,11 @@ export function controller(root, params) {
   // Pavé numérique (estimations)
   const numberPad = (m) => {
     let v = '';
-    const shown = h('div.mono', { style: { fontSize: '54px', fontWeight: 900, minHeight: '64px' } }, '?');
-    const key = (t, f, extra = {}) => h('button.btn', { style: { minHeight: '64px', fontSize: '26px', fontWeight: 800, ...extra }, onpointerdown: (e) => { e.preventDefault(); f(); vibrate(6); shown.textContent = v || '?'; } }, t);
-    const send = () => { if (!v) return; net.send({ type: 'num', id, q: m.q, v: Number(v) }); wrap.replaceChildren(h('div', { style: { fontSize: '70px' } }, '🔢'), h('div.big-msg', `Envoyé : ${v}`), h('p.muted', 'Regarde le grand écran.')); };
-    wrap.replaceChildren(h('div.big-msg', { style: { fontSize: '22px' } }, m.label || 'Ton nombre ?'), shown,
+    const u = m.unit, shown = h('div.fete-typed'), show = () => shown.replaceChildren(h('b.mono', v ? withUnit(v, { k: u?.k }) : u?.k ? '? 000' : '?'), u?.sym ? h('span', u.sym) : '');
+    show();
+    const key = (t, f, extra = {}) => h('button.btn', { style: { minHeight: 'clamp(46px,8vh,64px)', fontSize: '26px', fontWeight: 800, ...extra }, onpointerdown: (e) => { e.preventDefault(); f(); vibrate(6); show(); } }, t);
+    const send = () => { if (!v) return; net.send({ type: 'num', id, q: m.q, v: Number(v) }); wrap.replaceChildren(h('div', { style: { fontSize: '70px' } }, '🔢'), h('div.big-msg', `Envoyé : ${withUnit(v, u)}`), h('p.muted', 'Regarde le grand écran.')); };
+    wrap.replaceChildren(h('div.big-msg', { style: { fontSize: u ? 'clamp(17px,2.8vh,22px)' : '22px' } }, m.label || 'Ton nombre ?'), u?.word ? h('div.fete-unit-tag', h('span', u.icon), h('b', u.word)) : '', shown,
       h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '8px', width: 'min(90vw,340px)' } },
         [1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => key(String(d), () => { if (v.length < 4) v = (v === '0' ? '' : v) + d; })),
         key('⌫', () => { v = v.slice(0, -1); }), key('0', () => { if (v && v.length < 4) v += '0'; }), key('OK', send, { background: 'linear-gradient(135deg,#7c5cff,#00d1b2)', color: '#fff' })));
@@ -1783,14 +1786,14 @@ export function controller(root, params) {
     stopGame();
     if (m && !['end', 'lobby'].includes(m.phase)) end = null;
     if (!m) return home();
-    if (m.phase === 'lobby') { if (end) { end.lobby = true; ending(); } else home(); }
+    if (m.phase === 'lobby') { if (end) { if (photo && !end.lobby) sendPhoto(); end.lobby = true; ending(); } else home(); }
     if (m.phase === 'mini') mini = { r: m.r, stop: miniPad(wrap, m, me, (x) => net.send({ type: 'live', id, r: m.r, ...x })) };
     if (m.phase === 'play') { if (m.out?.[id]) hold(m.out[id]); else pad((m.per && m.per[id]) || m.label || 'GO !'); }
     if (m.phase === 'choose') { if (m.out?.[id]) hold(m.out[id]); else choose(m); }
     if (m.phase === 'number') numberPad(m);
     if (m.phase === 'ready') ready(m);
     if (m.phase === 'result') result(m);
-    if (m.phase === 'end') { if (!end) { end = { ...m, photo: null }; end.photo = photo; photo = null; sender.clear(); minis.clear(); } ending(); }
+    if (m.phase === 'end') { if (!end) { end = { ...m, photo }; sender.clear(); minis.clear(); } ending(); }
     if (m.phase === 'countdown') wrap.replaceChildren(h('div.countdown', '3…'));
     if (m.phase === 'pause') hold(m.per?.[id] || m.text || 'Regarde l’écran');
   }
@@ -1817,12 +1820,13 @@ export function controller(root, params) {
     if (m.type === 'welcome' && m.id === id) {
       if (left) return;
       saveSeat(room, id, m.name || name);
-      if (m.photo) { photo ||= end?.photo; if (photo) { sender.clear(); sender.send('photo-' + Math.random().toString(36).slice(2, 8), photo); } }
+      if (m.photo && photo) sendPhoto();
       const first = !me, helped = !!me?.help !== !!m.help, changed = me && me.emoji !== m.emoji; me = m; clearTimeout(waitTimer); emos.show(true);
       if (first) { show(null); vibrate(30); }
       else if (changed && !stopCam && (!last || last.phase === 'lobby')) show(last);
       else if (helped) document.querySelector('.fete-help-pad')?.replaceWith(helpButton());
     }
+    if (!joined && m.type === 'part' && m.to === 'pads' && String(m.key).startsWith('mini-')) pictures.part(m);
     if (!me || left) return;
     if (m.type === 'need' && m.to === id) sender.onNeed(m);
     if (m.type === 'part' && m.to === 'pads') pictures.part(m);
