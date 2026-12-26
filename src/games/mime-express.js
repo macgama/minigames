@@ -3,7 +3,7 @@ import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { teamGame } from './tour-equipe.js';
 
-const WORDS = {
+export const WORDS = {
   classic: [
     'Brosse à dents', 'Parapluie', 'Guitare', 'Aspirateur', 'Trottinette', 'Appareil photo', 'Téléphone', 'Ciseaux', 'Marteau', 'Échelle',
     'Kangourou', 'Pingouin', 'Éléphant', 'Serpent', 'Crabe', 'Singe', 'Poule', 'Girafe', 'Pieuvre', 'Escargot',

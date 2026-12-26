@@ -163,11 +163,14 @@
 .fete-all { display: flex; gap: 8px; flex-wrap: wrap; }
 .fete-all .btn { flex: 1 1 200px; }
 .fete-all .btn-ghost { flex: 0 1 auto; }
-.fete-fam { display: grid; gap: 8px; margin-top: 8px; }
-.fete-fam .head { display: flex; align-items: center; gap: 10px; }
+.fete-fam { border-top: 1px solid rgba(255, 255, 255, 0.12); padding-top: 8px; }
+.fete-fam .head { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; min-height: 44px; }
+.fete-fam .head::-webkit-details-marker { display: none; }
+.fete-fam .head::before { content: '▸'; font-size: 18px; transition: transform 0.2s; }
+.fete-fam[open] .head::before { transform: rotate(90deg); }
 .fete-fam h3 { font-size: 16px; text-align: left; }
 .fete-fam .head .btn { margin-left: auto; flex: none; }
-.fete-fam .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 8px; }
+.fete-fam .grid { margin: 8px 0 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 8px; }
 @media (max-width: 620px) { .fete-fam .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fete-pick { padding-inline: 10px; font-size: 13px; } }
 .fete-pick > span:not(.faint) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fete-pick { justify-content: flex-start; text-align: left; gap: 6px; }

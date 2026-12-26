@@ -37,6 +37,12 @@ export default {
     const daily = ctx.mode === 'jour';
     const prog = store.get('gravite:prog', {}); // niveau -> { stars, time }
     if (daily) return play(ctx, { k: 0, N: 9, seed: 'gravite-jour-' + todayKey(), holes: 3, daily: true });
+    // Mode Fête : la même suite de labyrinthes pour tous, jusqu'à la fin du temps (100 par sortie, 20 par gemme)
+    if (ctx.party) {
+      let pts = 0;
+      const next = (i) => play(ctx, { k: i, N: Math.min(9, 4 + i), seed: `fete-${ctx.seed}-${i}`, holes: Math.min(3, i - 1), done: (gems) => { pts += 100 + gems * 20; ctx.live(pts, `${pts} pts`); ctx.stage.replaceChildren(); next(i + 1); } });
+      ctx.live(0, '0 pts'); return next(1);
+    }
     // Sélecteur de niveau
     const unlocked = (k) => k === 1 || !!prog[k - 1];
     const total = Object.values(prog).reduce((a, p) => a + p.stars, 0);
@@ -62,11 +68,11 @@ function play(ctx, L) {
     const ball = { x: 0.5, y: 0.5, vx: 0, vy: 0 };
     const goal = { x: N - 0.5, y: N - 0.5 };
     let theta = 0, omega = 0, t = 0, started = false, done = false, tilt = null, falls = 0;
-    const ghost = store.get('ghost:' + SEED); // { time, path: [[x,y],...] } à 30 Hz
+    const ghost = L.done ? null : store.get('ghost:' + SEED); // { time, path: [[x,y],...] } à 30 Hz
     // Fantômes des meilleurs joueurs du monde (serveur Pixel Sports), s'ils arrivent à temps
     const TRACK = L.daily ? 'gravite-' + todayKey() : 'gravite-n' + L.k;
     let world = [], worldHz = 15;
-    fetchGhosts(TRACK).then((r) => { if (r?.ghosts?.length && !started) { world = r.ghosts; worldHz = r.hz || 15; ctx.hud({ world: `🌍 ${(world[0].value / 100).toFixed(1).replace('.', ',')} s` }); } });
+    if (!L.done) fetchGhosts(TRACK).then((r) => { if (r?.ghosts?.length && !started) { world = r.ghosts; worldHz = r.hz || 15; ctx.hud({ world: `🌍 ${(world[0].value / 100).toFixed(1).replace('.', ',')} s` }); } });
     const path = []; let rec = 0;
     const keys = new Set();
     ctx.on(window, 'keydown', (e) => { keys.add(e.code); if (e.code.startsWith('Arrow')) e.preventDefault(); });
@@ -139,6 +145,7 @@ function play(ctx, L) {
     }
     function win() {
       done = true; vibrate([30, 30, 60]);
+      if (L.done) { sfx.win(); ctx.timeout(() => { stop(); view.destroy(); L.done(gems.filter((q) => q.got).length); }, 700); return; }
       const prev = ghost?.time; const beat = !prev || t < prev;
       if (beat) store.set('ghost:' + SEED, { time: t, path });
       const nGems = gems.filter((q) => q.got).length;

@@ -7,7 +7,7 @@ import { playerSetup } from '../core/players.js';
 import { passTo, scoreTable } from './kit.js';
 
 // [indice, contenu révélé, valeur]
-const LOTS = [
+export const LOTS = [
   ['📦 Une vieille malle de grenier, très lourde', '🪙 Une collection de pièces anciennes', 850], ['📦 Une malle de grenier, très lourde', '🧱 Des briques… juste des briques', 0],
   ['🖼️ Un tableau couvert d’un drap', '🎨 Une toile d’un peintre reconnu', 900], ['🖼️ Un cadre doré sous un drap', '🖍️ Un dessin d’enfant (très réussi)', 20],
   ['🎻 Un étui à violon', '🎻 Un violon de maître', 700], ['🎻 Un étui à violon cabossé', '🐀 Une famille de souris', 0],

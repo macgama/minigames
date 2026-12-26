@@ -46,9 +46,11 @@ export default {
       if (!started) { started = true; t0 = performance.now(); }
       const step = er === pr ? (pc > ec ? 1 : -1) : (pr > er ? N : -N);
       while (empty !== p) { const q = empty + step; tiles[empty] = tiles[q]; tiles[q] = N * N - 1; empty = q; moves++; }
-      place(); sfx.tap(); vibrate(4); hud();
+      place(); sfx.tap(); vibrate(4); hud(); live();
       if (tiles.every((x, i) => x === i)) win();
     };
+    // Mode Fête : pièces à leur place, tant que le puzzle n'est pas fini
+    const live = () => { const ok = tiles.filter((x, i) => x === i && x !== N * N - 1).length; ctx.live(ok, `🧩 ${ok}/${N * N - 1}`); };
     const hud = () => ctx.hud({ moves: `${moves} coups`, time: started ? `${Math.floor((performance.now() - t0) / 1000)} s` : '0 s' });
     ctx.interval(() => { if (started && !done) hud(); }, 250);
     const keys = { ArrowUp: N, ArrowDown: -N, ArrowLeft: 1, ArrowRight: -1 };
@@ -59,13 +61,13 @@ export default {
       els.forEach((el) => (el.style.boxShadow = 'none')); sfx.win(); ctx.flash('rgba(61,220,151,.3)'); vibrate([20, 40, 20]);
       board.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.04)' }, { transform: 'scale(1)' }], { duration: 500 });
       ctx.timeout(() => ctx.end({
-        score, display: `${score} pts`, emoji: '🧩', board: N === 3 && mode !== 'jour' ? null : mode,
+        score: ctx.party ? score + 100 : score, display: `${score} pts`, emoji: '🧩', board: N === 3 && mode !== 'jour' ? null : mode,
         title: score >= 750 ? 'Doigts de fée' : score >= 450 ? 'Joli puzzle' : 'Reconstitué, c’est l’essentiel',
         label: `${N} × ${N} · ${Math.round(sec)} s · ${moves} coups`,
         feats: [N === 3 && sec < 30 && 'rapide', N === 4 && 'quatre', N === 5 && 'cinq'].filter(Boolean),
       }), 1100);
     };
     ctx.stage.append(h('div.center-stage', { style: { gap: '12px' } }, h('div', { style: { display: 'flex', gap: '12px', alignItems: 'center' } }, ghost, h('div.muted', { style: { maxWidth: '200px' } }, 'Touche une pièce sur la ligne ou la colonne de la case vide.')), board));
-    place(); hud();
+    place(); hud(); live();
   },
 };

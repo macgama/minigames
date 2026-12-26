@@ -81,7 +81,7 @@ export default {
         else if (dict.words.has(w)) {
           const now = performance.now(); combo = now - lastT < 5000 ? combo + 1 : 1; lastT = now; bestCombo = Math.max(bestCombo, combo);
           const mult = combo >= 5 ? 2 : combo >= 3 ? 1.5 : 1; const gain = Math.round(PTS[w.length] * mult);
-          found.unshift(w); score += gain; totalFound++;
+          found.unshift(w); score += gain; totalFound++; ctx.live(score, `${score} pts`);
           if (w.length >= 6) { left += 5; ctx.pop('+5 s ⏱️', ctx.stage.clientWidth / 2, ctx.stage.clientHeight * 0.18, '#4cc9f0', 22); }
           if (w.length === base.length) { gotFull++; ctx.flash('rgba(61,220,151,.3)'); sfx.win(); }
           if (hinted && w.startsWith(hinted.slice(0, 2))) hinted = '';
