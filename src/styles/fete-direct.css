@@ -106,5 +106,5 @@
 .fp-fire i { width: 16px; height: min(24vh, 190px); border-radius: 8px; background: linear-gradient(#e8112d 0 18%, #f3d9a4 18%); }
 .fp-fire i.gone { opacity: 0.18; transform: translateY(-14px); }
 /* Téléphone : temps qui reste dans un jeu */
-.fete-left { position: fixed; z-index: 30; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 8px 18px; border-radius: 999px; background: #e8112d; color: #fff; font-weight: 900; font-size: 20px; pointer-events: none; animation: pulse 1s infinite; }
+.fete-left { position: fixed; z-index: 30; left: 52px; top: 11px; padding: 7px 14px; border-radius: 999px; background: #e8112d; color: #fff; font-weight: 900; font-size: 18px; pointer-events: none; animation: pulse 1s infinite; }
 .fete-left[hidden] { display: none; }

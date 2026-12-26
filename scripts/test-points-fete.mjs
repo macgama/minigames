@@ -7,7 +7,7 @@ import { execSync } from 'node:child_process';
 const require = createRequire(import.meta.url);
 const pw = (() => { try { return require('playwright'); } catch { return require(execSync('npm root -g').toString().trim() + '/playwright'); } })();
 const BASE = process.env.BASE || 'http://localhost:5173/';
-const ALL = ['race', 'reflex', 'count', 'quiz', 'fake', 'stroop', 'calc', 'poll', 'guess', 'memo', 'bomb', 'chrono', 'balloon', 'gauge', 'simon', 'rhythm', 'blind', 'nerves', 'higher', 'capital', 'film', 'compare', 'odd', 'zoom', 'airs', 'bruit', 'missing', 'price', 'measure', 'year', 'unique', 'who', 'mine', 'soleil', 'saute', 'corde', 'tour', 'chaises', 'sol', 'bouteille', 'oeuf', 'taupe', 'chifoumi', 'gobelet', 'duel', 'tarte', 'fleches', 'foule', 'deforme', 'peche', 'solo:couleur-piege', 'solo:dix-secondes'];
+const ALL = ['race', 'reflex', 'count', 'quiz', 'fake', 'stroop', 'calc', 'poll', 'guess', 'memo', 'bomb', 'chrono', 'balloon', 'gauge', 'simon', 'rhythm', 'blind', 'nerves', 'higher', 'capital', 'film', 'compare', 'odd', 'zoom', 'airs', 'bruit', 'missing', 'price', 'measure', 'year', 'unique', 'who', 'mine', 'soleil', 'saute', 'corde', 'tour', 'chaises', 'sol', 'bouteille', 'oeuf', 'taupe', 'chifoumi', 'gobelet', 'duel', 'tarte', 'fleches', 'foule', 'deforme', 'peche', 'puzzle-glissant', 'slalom', 'curling'];
 const wanted = process.argv[2] && process.argv[2] !== 'all' ? [...new Set(process.argv[2].split(','))] : ALL;
 const TURNS = Number(process.argv[3] || 1), SPEED = 4;
 
@@ -98,10 +98,12 @@ function referee({ ids, opt }) {
         E.nums = new Map(); E.waitNum = true; const base = { unique: [1, 2, 2, 3], guess: [20, 26, 26, 32], price: [20, 90, 90, 900], measure: [20, 90, 90, 900], year: [1700, 1900, 1900, 1950] }[E.id].sort(() => Math.random() - 0.5);
         bots.forEach((b) => later(() => { send({ type: 'num', id: b.id, v: base[b.i], q: m.q }); E.nums.set(b, base[b.i]); }, 200 + b.i * 150));
       }
-      if (m.phase === 'solo') {
-        const low = m.game === 'dix-secondes', v = [30, 10, 30, 20].sort(() => Math.random() - 0.5);
-        bots.forEach((b) => { if (b.i === 3) return later(() => send({ type: 'score', id: b.id, round: m.round, quit: true }), 300); E.sc[b.i] = low ? 1000 - v[b.i] : v[b.i]; later(() => send({ type: 'score', id: b.id, round: m.round, score: v[b.i], display: String(v[b.i]), lower: low }), 300 + b.i * 100); });
-        later(() => send({ type: 'score', id: bots[0].id, round: 'ancien', score: low ? 0 : 9999, display: 'x' }), 50);
+      if (m.phase === 'jeu') { // un robot finit, un autre abandonne (il garde son score), les deux derniers sont coupés par la fin du temps
+        const low = m.game === 'slalom', diff = m.game === 'curling', v = [30, 10, 20, diff ? -5 : 0].sort(() => Math.random() - 0.5), told = (b, n) => send({ type: 'live', id: b.id, r: m.r, v: n, t: `${n} pts` });
+        bots.forEach((b) => { [5, v[b.i]].forEach((n, i) => later(() => told(b, n), 400 + i * 1500 + b.i * 60)); E.sc[b.i] = diff ? 100 + v[b.i] : v[b.i]; });
+        later(() => { send({ type: 'score', id: bots[0].id, round: m.r, score: low ? 50 : 25, display: '25', lower: low }); E.sc[0] = low ? 1e6 : diff ? 125 : 25; told(bots[0], 9999); }, 3500);
+        later(() => { send({ type: 'score', id: bots[1].id, round: m.r, quit: true }); told(bots[1], 9999); }, 3600);
+        later(() => { send({ type: 'score', id: bots[2].id, round: 'ancien', score: 9999, display: 'x' }); send({ type: 'live', id: bots[2].id, r: 'ancien', v: 9999 }); }, 3700);
       }
       const live = (b, x) => send({ type: 'live', id: b.id, r: m.r, ...x });
       if (m.phase === 'mini') {
@@ -257,9 +259,9 @@ function referee({ ids, opt }) {
     if (opt.ghost) setTimeout(() => send({ type: 'join', id: ghost.id, name: ghost.name, dev: ghost.id }), 600);
     const press = (re) => { const b = [...document.querySelectorAll('.fete button')].find((x) => re.test(x.textContent.trim())); if (!b) { over = true; done({ checks, errors: ['bouton introuvable ' + re], log }); return; } b.click(); };
     setTimeout(async () => {
-      const { EPREUVES } = await import('/src/games/mode-fete.js'), { byId } = await import('/src/games/index.js');
+      const { EPREUVES } = await import('/src/games/mode-fete.js');
       press(opt.slow ? /Tranquille/ : /Normal/); press(opt.bonus ? /🎁 Avec/ : /^Sans$/);
-      for (const id of ids) { const n = id.startsWith('solo:') ? byId(id.slice(5)).title : EPREUVES.find((x) => x.id === id).name; [...document.querySelectorAll('.fete-pick')].find((x) => x.querySelector('span').textContent.endsWith(' ' + n)).click(); }
+      for (const id of ids) { const n = EPREUVES.find((x) => x.id === id).name; [...document.querySelectorAll('.fete-pick')].find((x) => x.querySelector('span').textContent.endsWith(' ' + n)).click(); }
       if (ids.length > 1) press(/Tout, dans l’ordre/);
       press(/Lancer/);
     }, 1200);
