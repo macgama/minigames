@@ -702,7 +702,13 @@ export default {
     const calm = (ms, k = 1.6) => (slow() ? Math.round(ms * k) : ms);
     const rows = (list, val) => h('div.fete-list', { class: list.length >= CROWD ? 'wide' : '' }, list.map((p) => h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '10px', padding: '8px 12px', borderRadius: '12px', background: 'rgba(255,255,255,.05)' } }, h('span', { style: { display: 'flex', gap: '10px', alignItems: 'center' } }, avatar(p, 32), h('span', p.name)), h('b', val(p)))));
     const timerBar = (ms) => { const bar = h('div', { style: { height: '100%', width: '100%', background: 'linear-gradient(90deg,#7c5cff,#00d1b2)', borderRadius: '8px' } }); bar.animate([{ width: '100%' }, { width: '0%' }], { duration: ms, easing: 'linear', fill: 'forwards' }); return h('div', { style: { width: 'min(90vw,640px)', height: '10px', borderRadius: '8px', background: 'rgba(255,255,255,.08)', overflow: 'hidden' } }, bar); };
-    const answered = (got, n = present()) => h('p.faint', { style: { textAlign: 'center' } }, `Réponses : ${got.size}/${n}`);
+    /** Qui a déjà répondu : le compte, et chaque joueur (photo ou personnage) qui s'allume dès sa réponse. */
+    const answered = (got, due = () => [...players.values()].filter((p) => !p.gone)) => {
+      const txt = h('span', ''), who = new Map(due().map((p) => [p, avatar(p, players.size >= CROWD ? 30 : 40)]));
+      const update = () => { txt.textContent = `Réponses : ${got.size}/${due().length || 1}`; who.forEach((el, p) => el.classList.toggle('in', got.has(p))); };
+      update();
+      return { el: h('div.fete-answered.faint', txt, [...who.values()]), update };
+    };
 
     /**
      * Pose une question à choix. Résout avec Map joueur -> {k, t} (k : réponse, ou tableau si count > 1 ; t : ms).
@@ -719,8 +725,8 @@ export default {
       return new Promise((res) => {
         const got = new Map(), seqs = new Map(), t0 = performance.now(), q = ++qNow;
         settled = (p) => got.has(p);
-        const info = answered(got, due().length || 1);
-        draw(info, timerBar(ms), localChoices(choices.map((c, i) => ({ ...c, s: c.s || c.t, k: c.k ?? i })), only));
+        const info = answered(got, due);
+        draw(info.el, timerBar(ms), localChoices(choices.map((c, i) => ({ ...c, s: c.s || c.t, k: c.k ?? i })), only));
         padState({ phase: 'choose', q, label, out, count, cols, slow: slow(), cut: jokers(choices.length, good), choices: choices.map((c, i) => ({ k: c.k ?? i, t: c.t, c: c.c, f: c.f, s: c.s, p: c.p })) });
         let over = false;
         const finish = () => { if (over) return; over = true; onPick = settled = null; res(got); };
@@ -729,7 +735,7 @@ export default {
           if (count > 1) { const s = i === 0 ? [] : seqs.get(p) || []; s.push(k); // i = 0 : il recommence sa suite (téléphone reconnecté)
             seqs.set(p, s); if (s.length < count) return; k = s; }
           got.set(p, { k, t: (performance.now() - t0) * (p.help ? 0.5 : 1) }); sfx.tick(); // coup de pouce : son temps compte moitié moins
-          info.textContent = `Réponses : ${got.size}/${due().length || 1}`;
+          info.update();
           if (due().every((p) => got.has(p))) ctx.timeout(finish, 400);
         };
         ctx.timeout(finish, ms);
@@ -741,11 +747,11 @@ export default {
         const got = new Map(), q = ++qNow;
         settled = (p) => got.has(p);
         const info = answered(got);
-        draw(info, timerBar(ms), localNumbers());
+        draw(info.el, timerBar(ms), localNumbers());
         padState({ phase: 'number', q, label });
         let over = false;
         const finish = () => { if (over) return; over = true; onNum = settled = null; res(got); };
-        onNum = (p, v) => { if (got.has(p)) return; got.set(p, v); sfx.tick(); info.textContent = `Réponses : ${got.size}/${present()}`; if (allIn(got)) ctx.timeout(finish, 400); };
+        onNum = (p, v) => { if (got.has(p)) return; got.set(p, v); sfx.tick(); info.update(); if (allIn(got)) ctx.timeout(finish, 400); };
         ctx.timeout(finish, ms);
       });
     }
@@ -758,7 +764,7 @@ export default {
     /** Réponses en 2 colonnes, dans le même ordre et les mêmes couleurs que sur les téléphones. by[i] : joueurs qui ont choisi i. */
     const tilesGrid = (choices, good = null, by = null) => h('div.fete-tiles', { class: choices.length > 8 ? 'many crowd' : choices.length > 4 ? 'many' : '' },
       choices.map((c, i) => h('div.fete-tile', { class: good == null ? '' : good === i ? 'good' : 'off', style: { background: c.c, color: c.f || '' } }, c.s && c.s !== c.t ? h('span.s', c.s) : '', h('span', c.t),
-        by?.[i]?.length ? h('span', { style: { display: 'flex', gap: '4px', flexWrap: 'wrap', justifyContent: 'center' } }, by[i].map((p) => avatar(p, 34))) : '')));
+        by?.[i]?.length ? h('span', { style: { display: 'flex', gap: '4px', flexWrap: 'wrap', justifyContent: 'center' } }, by[i].map((p) => avatar(p, good == null && choices.length <= 8 ? 48 : 34))) : '')));
     /** Qui a choisi quoi, pour l'affichage de la réponse. */
     const byChoice = (got, n) => Array.from({ length: n }, (_, i) => [...got].filter(([, a]) => a.k === i).map(([p]) => p));
     /** Épreuve générique de questions à choix (quiz, vrai/fake, calcul). */
@@ -1639,8 +1645,11 @@ export function controller(root, params) {
         h('p.muted', { style: { maxWidth: '340px' } }, 'Autorise la caméra dans ton navigateur, ou passe par l’appareil photo du téléphone.'), h('button.btn.btn-primary.btn-lg', { onclick: pickFile }, 'Ouvrir l’appareil photo'), h('button.btn', { onclick: () => show(last) }, 'Annuler'));
     }
   };
+  /** Revanche : reprend la photo de la partie précédente, seulement si le joueur le demande. */
+  const keepPhoto = () => { photo = end.photo; sender.clear(); sender.send('photo-' + Math.random().toString(36).slice(2, 8), photo); vibrate(20); show(last); };
   const photoButtons = () => [
-    h('button.btn.btn-lg', { class: photo ? '' : 'btn-primary', onclick: camera }, photo ? '📸 Refaire la photo' : '📸 Prendre ma photo'),
+    !photo && end?.photo ? h('button.btn.btn-lg.btn-primary', { onclick: keepPhoto }, '📸 Garder ma photo') : '',
+    h('button.btn.btn-lg', { class: photo || end?.photo ? '' : 'btn-primary', onclick: camera }, photo || end?.photo ? '📸 Refaire la photo' : '📸 Prendre ma photo'),
     photo ? '' : h('button.btn', { onclick: choosePerso }, '🎭 Changer de personnage'),
     photo ? h('button.btn.btn-sm.btn-ghost', { onclick: () => { photo = null; sender.clear(); net.send({ type: 'nophoto', id }); show(last); } }, 'Retirer la photo') : '',
     h('p.faint', { style: { maxWidth: '330px', fontSize: '13px', margin: 0 } }, 'Facultatif. Ta photo remplace ton personnage sur le grand écran, les téléphones des joueurs et l’image souvenir, puis elle est effacée à la fin de la partie.'),
@@ -1684,7 +1693,7 @@ export function controller(root, params) {
     wrap.replaceChildren(m.final ? h('div.fete-final', '🔥 POINTS DOUBLÉS') : '', h('div', { style: { fontSize: '60px', lineHeight: 1.1 } }, m.icon), h('div.big-msg', { style: { fontSize: '28px' } }, m.name),
       h('div.panel', { style: { padding: '16px 18px', fontSize: '18px', lineHeight: 1.4, maxWidth: '420px' } }, m.how), m.motion ? motionBox() : '',
       mineToGo ? goBtn('▶ Lancer l’épreuve') : h('p.muted', `Lis bien les règles ! ${m.bossName || '…'} lance l’épreuve.`),
-      mineToGo ? h('p.faint', { style: { margin: 0 } }, 'Attends que tout le monde ait lu les règles.') : '', bonusBox, helpButton(), m.boss === id ? qrButton() : '');
+      mineToGo ? h('p.faint', { style: { margin: 0 } }, 'Attends que tout le monde ait lu les règles.') : '', bonusBox, photo ? '' : h('button.btn.btn-sm', { onclick: camera }, '📸 Prendre ma photo'), helpButton(), m.boss === id ? qrButton() : '');
     paintBonus();
   };
   const result = (m) => {
@@ -1703,8 +1712,8 @@ export function controller(root, params) {
     const won = (end.won || []).includes(id);
     wrap.replaceChildren(h('div', { class: won ? 'fete-winner' : '' }, avatar({ ...me, photo: end.photo }, 110)), h('div.big-msg', { style: { fontSize: '26px' } }, won ? '🏆 Tu gagnes la soirée !' : say(end.phrase || '', tr(end.who || ''))),
       r ? h('div.fete-award', h('div', h('b', r[3]), h('small', ptsTxt(r[4]))), h('span.ic', r[2])) : '',
-      end.pic ? souvenirCard(end.pic) : h('p.muted', '📸 L’image souvenir arrive…'),
-      ...(end.lobby ? [h('p.muted', 'Une nouvelle partie se prépare !'), ...photoButtons()] : []));
+      ...(end.lobby ? [h('p.muted', { style: { margin: 0 } }, photo ? 'C’est bon ! Une nouvelle partie se prépare !' : 'Une nouvelle partie se prépare !'), ...photoButtons()] : []),
+      end.pic ? souvenirCard(end.pic) : h('p.muted', '📸 L’image souvenir arrive…'));
   };
   const pictures = blobReceiver((m, data) => {
     if (m.key.startsWith('mini-')) { const who = m.key.slice(5, m.key.lastIndexOf('-')); if (isImageData(data) && last?.phase !== 'end') minis.set(who, data); return; }

@@ -6070,6 +6070,7 @@ export default {
   "{0} gagne : {1} {2} !": "{0} wins: {1} {2}!",
   "{0} est le roi de la soirée !": "{0} is the king of the party!",
   "{0} joueur{1} · aucune appli installée": "{0} player{1} · no app installed",
+  "📸 Garder ma photo": "📸 Keep my photo", "C’est bon ! Une nouvelle partie se prépare !": "All set! A new game is coming up!",
   "Réponses : {0}/{1}": "Answers: {0}/{1}",
   "{0} · {1} sur {2}": "{0} · {1} of {2}",
   "Regarde l’écran": "Look at the screen",
