@@ -388,6 +388,12 @@
 .fete-tally .one.off { opacity: 0.4; }
 .fete-tally .one.got .fish { font-size: 42px; animation: pop 0.25s; }
 
+/* Pendant une question : chaque joueur s'allume quand il a répondu */
+.fete-answered { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; }
+.fete-answered .fete-av { opacity: 0.45; transition: opacity 0.2s, transform 0.3s var(--spring), box-shadow 0.2s; }
+.fete-answered .fete-av.in { opacity: 1; transform: scale(1.12); box-shadow: 0 0 0 2px #3ddc97; }
+@media (max-height: 800px) { .fete-answered .fete-av { --s: 30px !important; } }
+
 /* Unité d'une estimation : la case à remplir sur le grand écran, le rappel sur le téléphone */
 .fete-unit { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 16px; padding: 8px 26px; border-radius: 22px; background: #fff; color: #14172e; font-size: clamp(30px, 5.4vw, 58px); font-weight: 900; line-height: 1.15; }
 .fete-unit .ic { font-size: 0.8em; }
