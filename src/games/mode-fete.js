@@ -89,6 +89,8 @@ const COLORS = [...PCOLORS, '#999999', '#3377dd', '#a67c52', '#c9b3ff', '#e0368c
 /** Couleur assombrie : un texte blanc reste lisible dessus. */
 const darker = (hex) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.66).toString(16).padStart(2, '0')).join('');
 const DURATIONS = [10, 20, 40]; // minutes
+const ALL = 999; // bouton « Tous »
+const DRAWS = [25, 30, 40, 50, 75, 100]; // nombre de jeux tirés au hasard, en un clic
 const LAST_MS = 3 * 60_000; // il reste moins que ça : l'épreuve suivante est la manche finale
 // Couleurs + formes des réponses (lisibles même pour les daltoniens)
 const TILES = [{ c: ROUGE, s: '▲' }, { c: BLEU, s: '◆' }, { c: JAUNE, f: SUR_JAUNE, s: '●' }, { c: VERT, s: '■' }];
@@ -299,8 +301,8 @@ export default {
     let snap = null, clock = null; // dernière sauvegarde ; clock() : temps de jeu écoulé
     /** Garde l'état actuel. Les cartes bonus jouées mais pas encore comptées sont rendues ; gain : points sur le point d'être ajoutés. */
     const keepGame = (stage, game = null, gain = null) => {
-      const { picked, flow, mins, mood, pace, bonus, vote, teams } = session;
-      snap = { room: session.room, stage, game, set: { picked, flow, mins, mood, pace, bonus, vote, teams },
+      const { picked, flow, draw, mins, mood, pace, bonus, vote, teams } = session;
+      snap = { room: session.room, stage, game, set: { picked, flow, draw, mins, mood, pace, bonus, vote, teams },
         players: [...players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, emoji: p.emoji, local: p.local, team: p.team, help: !!p.help, pos: 0, pic: !!p.photo || !!p.wantPhoto,
           pts: Math.max(0, p.pts + (gain?.get(p) || 0)), st: p.st, hand: p.hand && [...p.hand, ...(gain ? [] : plays.filter((x) => x.p === p).map((x) => x.id))], fresh: p.fresh || null })) };
       snap = JSON.parse(JSON.stringify(snap)); // copie : la suite de l'épreuve ne doit pas la modifier
@@ -396,12 +398,13 @@ export default {
       const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
       const [dot, stText] = STATUS[session.status] || STATUS.connecting;
       const list = [...players.values()];
-      const picked = session.picked;
+      redraw();
+      const picked = session.picked, draw = session.draw;
       const mix = picked.length > 0 && isMix(), everything = fullSet(picked);
       /** Bouton d'une épreuve ou d'un jeu : numéro d'ordre, ou coche quand la soirée pioche au hasard. */
       const pickBtn = (id, title, txt, extra = '') => {
         const n = picked.indexOf(id) + 1;
-        return h('button.btn.btn-sm.fete-pick', { title, 'aria-pressed': String(n > 0), onclick: () => toggle(id) }, n ? h('b', mix || everything ? '✓' : `${n}.`) : '', h('span', txt), extra);
+        return h('button.btn.btn-sm.fete-pick', { title, 'aria-pressed': String(n > 0), onclick: () => toggle(id) }, n ? h('b', mix || everything || draw ? '✓' : `${n}.`) : '', h('span', txt), extra);
       };
       // Une famille : son titre, combien sont choisies, et un bouton pour tout prendre ou tout enlever ; elle s'ouvre d'un clic
       const epIds = EPREUVES.map((E) => E.id), packs = session.packs ||= new Set();
@@ -420,7 +423,9 @@ export default {
         seg('Rythme', 'pace', [['normal', '⚡ Normal'], ['slow', '🐢 Tranquille']]),
         session.pace === 'slow' ? h('span.faint', { style: { fontSize: '13px' } }, 'Beaucoup plus de temps pour lire, répondre et réagir. Aux questions, répondre juste suffit : pas besoin d’être le plus rapide.') : '',
         list.length ? h('span.faint', { style: { fontSize: '13px' } }, '⏳ Coup de pouce : touche le sablier d’un joueur pour l’avantager dans les épreuves de vitesse.') : '',
-        picked.length > 1 ? h('div.fete-set', h('b', 'Déroulé'), h('div.seg', { role: 'group', 'aria-label': 'Déroulé' }, [[true, '🎲 Au hasard'], [false, everything ? '🔀 Tout jouer, ordre mélangé' : '➡️ Tout, dans l’ordre']].map(([v, txt]) => h('button', { 'aria-pressed': String(mix === v), onclick: () => { session.flow = v; sfx.click(); lobby(); } }, txt)))) : '',
+        h('div.fete-set.fete-draw', h('b', 'Jeux au hasard'), h('div.seg', { role: 'group', 'aria-label': 'Jeux au hasard' }, [...DRAWS, ALL].map((n) => h('button', { 'aria-pressed': String(draw === n), onclick: () => { session.draw = n; session.drawn = null; sfx.pop(); lobby(); } }, n === ALL ? 'Tous' : String(n))))),
+        draw ? h('span.faint', { style: { fontSize: '13px' } }, `${picked.length} jeux tirés au hasard, joués une fois chacun. Touche encore le bouton pour un autre tirage.`) : '',
+        picked.length > 1 && !draw ? h('div.fete-set', h('b', 'Déroulé'), h('div.seg', { role: 'group', 'aria-label': 'Déroulé' }, [[true, '🎲 Au hasard'], [false, everything ? '🔀 Tout jouer, ordre mélangé' : '➡️ Tout, dans l’ordre']].map(([v, txt]) => h('button', { 'aria-pressed': String(mix === v), onclick: () => { session.flow = v; sfx.click(); lobby(); } }, txt)))) : '',
         mix ? h('span.faint', { style: { fontSize: '13px' } }, `La soirée pioche parmi tes ${picked.length} jeux choisis, jusqu’à la fin du temps.`) : '',
         picked.length && !mix ? '' : seg('Durée', 'mins', DURATIONS.map((d) => [d, `${d} min`])),
         picked.length && !mix ? '' : seg('Épreuve suivante', 'vote', [[true, '🗳️ Vote'], [false, '🎲 Hasard']]),
@@ -455,20 +460,45 @@ export default {
     /** Déroulé : au hasard dans la sélection (par défaut dès qu'elle est longue), ou toute la sélection dans l'ordre. */
     /** Toutes les épreuves sont choisies (celles qui demandent plus de joueurs peuvent manquer) : l'ordre de la liste n'est pas un choix. */
     function fullSet(ids) { return EPREUVES.every((E) => ids.includes(E.id) || (E.min && players.size < E.min)); }
-    function isMix() { return session.picked.length > 1 && (session.flow ?? session.picked.length > 8); }
-    function pickAll(ids, on) { session.picked = on ? [...session.picked, ...ids.filter((id) => !session.picked.includes(id))] : session.picked.filter((id) => !ids.includes(id)); session.flow = null; sfx.pop(); lobby(); }
-    function toggle(id) { const picked = session.picked; const i = picked.indexOf(id); if (i >= 0) picked.splice(i, 1); else picked.push(id); sfx.tick(); lobby(); }
+    function isMix() { return !session.draw && session.picked.length > 1 && (session.flow ?? session.picked.length > 8); }
+    /** Sélection retouchée à la main : un tirage modifié se joue quand même en entier, une fois chaque jeu. */
+    function handPicked() { session.flow = session.draw && session.picked.length ? false : null; session.draw = null; }
+    function pickAll(ids, on) { session.picked = on ? [...session.picked, ...ids.filter((id) => !session.picked.includes(id))] : session.picked.filter((id) => !ids.includes(id)); handPicked(); sfx.pop(); lobby(); }
+    function toggle(id) { const picked = session.picked; const i = picked.indexOf(id); if (i >= 0) picked.splice(i, 1); else picked.push(id); if (session.draw) handPicked(); sfx.tick(); lobby(); }
     let pool = null; // jeux parmi lesquels la soirée pioche, ou null pour toutes les épreuves
     /** Mémoire des jeux passés, gardée d'une soirée à l'autre. */
     const TOUR = 'fete:tour';
     const inTurn = (ids, n) => (ids.length ? rotated({ shuffle }, TOUR, ids, n) : []);
+    /** Jouable avec les joueurs présents et le son actuel. */
+    const playable = (E) => (!E.sound || !sfx.muted) && (!E.min || present() >= E.min) && (!E.phone || [...players.values()].some((p) => !p.local && !p.gone));
+    /** Convient à un tirage au hasard : pas de culture trop difficile en famille, et en rythme tranquille pas de jeu dont la vitesse ne se règle pas. */
+    const suits = (E) => (session.mood === 'friends' || !NOT_FAMILY.includes(E.id)) && (!slow() || !TROP_VITE.includes(E.id));
+    /** Alterne les jeux : ceux où chacun regarde son téléphone sont répartis entre les autres. */
+    function spreadOut(ids) {
+      const games = ids.filter((id) => epreuve(id).jeu), house = ids.filter((id) => !epreuve(id).jeu), step = ids.length / games.length;
+      const at = new Set(games.map((_, i) => Math.floor((i + 0.5) * step)));
+      return ids.map((_, i) => (at.has(i) ? games : house).shift());
+    }
+    /** Tirage des boutons 25, 30, 40… : refait quand on touche un bouton, après une soirée, ou quand les jeux possibles changent (joueurs, son, ambiance, rythme). */
+    function redraw() {
+      const n = session.draw;
+      if (!n || phase !== 'lobby') return;
+      const can = EPREUVES.filter((E) => !players.size || playable(E)), key = `${n}:${can.filter(suits).map((E) => E.id)}:${can.length}`;
+      if (session.drawn === key) return;
+      session.drawn = key;
+      const count = Math.min(n, can.length), pickIn = (ok, k) => inTurn(can.filter(ok).map((E) => E.id), Math.max(k, 1)).slice(0, Math.max(k, 0));
+      // un jeu sur trois au plus les yeux sur son téléphone, tant qu'il reste assez d'autres jeux
+      const house = pickIn((E) => suits(E) && !E.jeu, count), games = pickIn((E) => suits(E) && E.jeu, count);
+      const g = Math.min(games.length, Math.max(Math.floor(count / 3), count - house.length));
+      const ids = [...house.slice(0, count - g), ...games.slice(0, g)];
+      if (ids.length < count) ids.push(...pickIn((E) => !ids.includes(E.id), count - ids.length)); // pas assez de jeux adaptés : on complète
+      session.picked = spreadOut(shuffle(ids));
+    }
     /** Épreuves possibles pour la suite, tirées selon l'ambiance, sans reprendre celles déjà jouées, et d'abord celles des soirées les plus anciennes. */
     function proposals(n, done) {
-      const remote = [...players.values()].some((p) => !p.local && !p.gone);
-      const friends = session.mood === 'friends', can = (E) => (!E.sound || !sfx.muted) && (!E.min || present() >= E.min) && (!E.phone || remote);
+      const friends = session.mood === 'friends';
       const fresh = (list) => list.filter((id) => !done.includes(id));
-      // au hasard : pas de culture trop difficile en famille, et en rythme tranquille pas de jeu dont la vitesse ne se règle pas (sauf s'il a été choisi)
-      let ids = EPREUVES.filter((E) => can(E) && (pool ? pool.includes(E.id) : (friends || !NOT_FAMILY.includes(E.id)) && (!slow() || !TROP_VITE.includes(E.id)))).map((E) => E.id);
+      let ids = EPREUVES.filter((E) => playable(E) && (pool ? pool.includes(E.id) : suits(E))).map((E) => E.id);
       if (pool) {
         // sélection épuisée : on repart pour un tour, sans rejouer tout de suite la dernière
         if (!ids.length) { pool = null; return proposals(n, done); }
@@ -582,9 +612,9 @@ export default {
       else {
         players.forEach((p) => { p.pts = 0; p.st = newStats(); p.hand = p.fresh = null; });
         order = order.filter((id) => { const E = epreuve(id); return E && (!E.min || players.size >= E.min); });
-        pool = mix && order.length ? order : null;
+        pool = mix && order.length ? order : null; session.drawn = null; // la prochaine soirée aura un autre tirage
         if (mix) order = [];
-        else if (fullSet(order)) {
+        else if (!session.draw && fullSet(order)) {
           // toutes les épreuves : jamais deux fois le même déroulé, et d'abord celles qu'on n'a pas jouées depuis longtemps
           order = inTurn(order, 1);
         }

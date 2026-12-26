@@ -4378,6 +4378,8 @@ export default {
   "Déroulé": "Running order",
   "🎲 Au hasard": "🎲 Random",
   "➡️ Tout, dans l’ordre": "➡️ All, in order",
+  "Jeux au hasard": "Random games",
+  "{0} jeux tirés au hasard, joués une fois chacun. Touche encore le bouton pour un autre tirage.": "{0} games drawn at random, each played once. Tap the button again for a different draw.",
   "La soirée pioche parmi tes {0} jeux choisis, jusqu’à la fin du temps.": "The party draws from your {0} chosen games until time runs out.",
   "Choisis tes jeux": "Choose your games",
   "{0} choisi{1}": "{0} selected",
