@@ -86,6 +86,8 @@ export function mountGame(root, meta, party = null) {
       watchTrial();
     }
     const saved = isParty && savedParty();
+    // écran dans un cadre (tout sur un téléphone) : il s'ouvre tout seul, le salon est déjà prêt
+    if (isParty && params.has('auto') && canPartyNow() && (!saved || saved.stage === 'lobby')) { start(null); return; }
     if (saved && saved.stage !== 'lobby') return resumeOffer(saved);
     // lien d'invitation à un duel en ligne (#/jeu/<id>?duel=ABCD) : mode « En ligne » d'office
     let mode = challenge?.mode || (params.has('duel') && meta.modes?.some((m) => m.id === 'online') ? 'online' : meta.modes?.[0]?.id);

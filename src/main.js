@@ -20,6 +20,7 @@ function route() {
   window.scrollTo(0, 0);
   if (page === 'jeu' && byId(arg)) { unmount = mountGame(root, byId(arg)); return; }
   if (page === 'manette') { import('./games/mode-fete.js').then((m) => { unmount = m.controller(root, new URLSearchParams(hash.split('?')[1] || '')); }); return; }
+  if (page === 'distance') { import('./games/fete-distance.js').then((m) => { unmount = m.distance(root, new URLSearchParams(hash.split('?')[1] || '')); }); return; }
   if (page === 'premium') return premiumPage(root);
   if (page === 'stats' || page === 'profil') return profilePage(root);
   home(root);
@@ -29,10 +30,10 @@ initI18n().catch(() => {}).then(start);
 function start() {
   setRerender(route);
   addEventListener('hashchange', route);
-  installPrompt.onChange(() => { if (!location.hash.startsWith('#/jeu')) route(); });
+  installPrompt.onChange(() => { if (!/^#\/(jeu|manette|distance)/.test(location.hash)) route(); });
   setupPWA(isPremium);
   route();
-  const rerender = () => { if (!/^#\/?(jeu|manette)\b/.test(location.hash)) route(); };
+  const rerender = () => { if (!/^#\/?(jeu|manette|distance)\b/.test(location.hash)) route(); };
   setupAccount(rerender);
   // offres : droits lus sur le serveur des comptes, relus à chaque connexion ou déconnexion
   setupShop();

@@ -7,6 +7,7 @@
 import { audioCtx, sfx } from '../core/sfx.js';
 import { note, hiss, voice } from '../core/synth.js';
 import { store } from '../core/store.js';
+import { cast } from '../core/cast-bus.js';
 import { t, isEn } from '../core/i18n.js';
 
 let musicOn = store.get('fete:musique', true), voiceOn = store.get('fete:voix', true);
@@ -99,9 +100,10 @@ function sync(fade = 0.5) {
   fill(); live = { name, ac, out, timer: setInterval(fill, 150) };
 }
 /** Musique voulue : 'lobby', 'rules', 'podium', ou null pour le silence. */
-export function music(name, fade) { wanted = name; sync(fade); }
+export function music(name, fade) { cast('music', name, fade); wanted = name; sync(fade); }
 /** Roulement de caisse claire et grand coup : entrée de la manche finale. Suit le bouton du son, pas celui de la musique. */
 export function drumRoll(secs = 0.8) {
+  cast('drum', secs);
   if (sfx.muted) return; const ac = audioCtx(); if (!ac) return;
   const t0 = ac.currentTime + 0.03, n = Math.round(secs * 22);
   for (let i = 0; i < n; i++) hiss(ac, ac.destination, t0 + (i / n) * secs, 0.07, { f: 1500, q: 0.7, vol: 0.04 + 0.16 * (i / n) });
@@ -125,10 +127,10 @@ const clean = (s) => s.replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').
 const duck = (on) => { talking = on; if (live) live.out.gain.setTargetAtTime(level(live.name), live.ac.currentTime, 0.15); };
 let turn = 0;
 /** Coupe la parole. */
-export function hush() { turn++; if (!synth) return; synth.cancel(); if (talking) duck(false); }
+export function hush() { cast('hush'); turn++; if (!synth) return; synth.cancel(); if (talking) duck(false); }
 /** Dit des phrases à la suite. named : elles contiennent un prénom, donc seulement avec une voix qui reste sur l'appareil. */
 export function say(lines, { named = false } = {}) {
-  hush(); if (!synth || !voiceOn || sfx.muted) return;
+  hush(); cast('say', lines, { named }); if (!synth || !voiceOn || sfx.muted) return;
   const v = bestVoice(named), list = lines.map((x) => clean(t(x))).filter(Boolean); if (!v || !list.length) return;
   const mine = turn, last = () => { if (mine === turn) duck(false); };
   // une phrase à la fois : Chrome se tait au milieu des longs textes
