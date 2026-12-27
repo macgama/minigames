@@ -160,8 +160,9 @@ export default {
       if (phase === 'aim') {
         if (path.length > 1) { g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 4; g.beginPath(); path.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.stroke(); }
         g.fillStyle = '#fff'; g.font = '800 15px Outfit, sans-serif'; g.textAlign = 'center';
-        g.fillText(P().ball ? 'Deuxième boule : vise les quilles restantes' : 'Glisse vers le haut sur la piste (courbe = effet)', LW / 2, LH - 24, LW - 20);
-        if (spinK) g.fillText(`Effet ${spinK > 0 ? '↪' : '↩'} ${Math.round(Math.abs(spinK) * 100)} %`, LW / 2, LH - 46);
+        g.strokeStyle = 'rgba(16,10,32,.75)'; g.lineWidth = 4; g.lineJoin = 'round';
+        const tip = P().ball ? 'Deuxième boule : vise les quilles restantes' : 'Glisse vers le haut sur la piste (courbe = effet)'; g.strokeText(tip, LW / 2, LH - 42, LW - 20); g.fillText(tip, LW / 2, LH - 42, LW - 20);
+        if (spinK) g.fillText(`Effet ${spinK > 0 ? '↪' : '↩'} ${Math.round(Math.abs(spinK) * 100)} %`, LW / 2, LH - 78);
         if (charging) { g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(LW / 2 - 80, LH - 66, 160, 8); g.fillStyle = '#ffd23f'; g.fillRect(LW / 2 - 80, LH - 66, 160 * charge, 8); }
       }
       // tableau des scores

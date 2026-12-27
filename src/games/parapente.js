@@ -95,7 +95,7 @@ export default {
       g.fillStyle = '#1b1450'; g.beginPath(); g.arc(0, 2, 5, 0, 7); g.fill();
       g.restore();
       if (me.inThermal) { g.fillStyle = '#ffd23f'; g.font = '800 14px Outfit, sans-serif'; g.fillText(`↑ +${Math.round(me.gain)} m`, gx, gy - 40); }
-      if (!started) { g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, H * 0.18 - 34, W, 68); g.fillStyle = '#fff'; g.font = '800 18px Outfit, sans-serif'; g.fillText('Maintiens pour piquer · relâche pour planer', W / 2, H * 0.18 - 4); g.font = '600 14px Outfit, sans-serif'; g.fillText('Dans les colonnes dorées, relâche pour monter', W / 2, H * 0.18 + 20); }
+      if (!started) { g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, H * 0.18 - 34, W, 68); g.fillStyle = '#fff'; g.font = '800 18px Outfit, sans-serif'; g.fillText('Maintiens pour piquer · relâche pour planer', W / 2, H * 0.18 - 4, W - 20); g.font = '600 14px Outfit, sans-serif'; g.fillText('Dans les colonnes dorées, relâche pour monter', W / 2, H * 0.18 + 20, W - 20); }
     };
     ctx.hud({ km: '0,0 km', alt: '⛰️ 2100 m' });
     const stop = loop((dt) => { if (!over) { step(dt / 2); step(dt / 2); } draw(); });

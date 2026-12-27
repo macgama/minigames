@@ -57,7 +57,7 @@ export default {
     };
     const draw = () => {
       g.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); g.fillStyle = '#0b2a3a'; g.fillRect(0, 0, view.w, view.h);
-      F.begin(g);
+      g.save(); F.begin(g); g.beginPath(); g.rect(0, 0, LW, LH); g.clip(); // rien ne dépasse de la colonne de jeu sur grand écran
       const sky = g.createLinearGradient(0, 0, 0, LH); sky.addColorStop(0, '#16324f'); sky.addColorStop(0.7, '#2f7f6f'); sky.addColorStop(1, '#a6e3a1'); g.fillStyle = sky; g.fillRect(0, 0, LW, LH);
       g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.arc(320, 90, 30, 0, 7); g.fill();
       g.fillStyle = 'rgba(20,70,60,.6)'; for (let i = 0; i < 8; i++) { const x = ((i * 70 - t * 20) % 560 + 560) % 560 - 80; g.beginPath(); g.ellipse(x, WATER, 70, 40, 0, Math.PI, 0); g.fill(); }
@@ -79,7 +79,7 @@ export default {
       g.fillStyle = '#111'; g.beginPath(); g.arc(12, -2, 2.5, 0, 7); g.fill();
       g.restore();
       if (!started) { g.fillStyle = '#fff'; g.font = '800 20px Outfit, sans-serif'; g.textAlign = 'center'; g.fillText('Tape pour battre des ailes', LW / 2, LH * 0.3); }
-      F.end(g);
+      F.end(g); g.restore();
     };
     paint();
     const stop = loop((dt) => { if (!over) step(dt); draw(); }); ctx.onCleanup(stop);

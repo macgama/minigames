@@ -90,7 +90,7 @@ export default {
       g.globalCompositeOperation = 'source-over';
       g.textAlign = 'center'; g.textBaseline = 'middle';
       for (const x of texts) { g.globalAlpha = Math.min(1, x.life * 2); g.fillStyle = x.col; g.font = '900 18px system-ui'; g.fillText(x.txt, x.x, x.y); } g.globalAlpha = 1;
-      if (t < 0) { g.fillStyle = '#fff'; g.font = '800 20px system-ui'; g.fillText('Fais éclater les fusées à leur sommet !', view.w / 2, view.h / 2); }
+      if (t < 0) { g.fillStyle = '#fff'; g.font = '800 20px system-ui'; g.fillText('Fais éclater les fusées à leur sommet !', view.w / 2, view.h / 2, view.w - 20); }
     };
     paint(); const stop = loop((dt) => { step(dt); draw(); }); ctx.onCleanup(stop);
   },
