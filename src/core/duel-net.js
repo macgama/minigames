@@ -8,7 +8,7 @@
  * side 0 joue en premier (tiré au sort par le serveur).
  */
 import { Client } from '@colyseus/sdk';
-import { h } from './dom.js';
+import { h, foreign } from './dom.js';
 import { onlineName } from './online.js';
 import { newRoomCode } from './party-net.js';
 
@@ -48,7 +48,7 @@ export function joinDuel(ctx) {
         if (settled) { r.leave(); return; }
         room = r;
         status.textContent = code ? 'En attente de ton ami… Il doit choisir « J’ai un code » et taper ce code.' : 'En attente d’un adversaire…';
-        r.onMessage('mv', (m) => (moveSubs.length ? moveSubs.forEach((f) => f(m)) : early.push(m)));
+        r.onMessage('mv', (m) => (foreign(m), moveSubs.length ? moveSubs.forEach((f) => f(m)) : early.push(m)));
         // l'adversaire qui gagne quitte la salle tout de suite : on lui laisse le temps de finir d'afficher son dernier coup ici
         const later = (m) => setTimeout(() => leftSubs.forEach((f) => f(m)), 2500);
         r.onMessage('left', (m) => { if (ready) later(m); });

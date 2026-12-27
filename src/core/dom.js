@@ -1,5 +1,16 @@
+/**
+ * Messages venus du réseau (autre joueur, salon inconnu). Un objet reçu à la place d'un texte ne doit jamais servir d'attributs
+ * à h() : { html: … } ou { onclick: … } ferait exécuter du code dans la page. foreign(m) marque tout le message, h() refuse ces objets.
+ */
+const outside = new WeakSet();
+export function foreign(m) {
+  if (m && typeof m === 'object' && !ArrayBuffer.isView(m)) { outside.add(m); Object.values(m).forEach(foreign); }
+  return m;
+}
+
 /** Mini helper de création DOM : h('div.card#id', {onclick}, enfants...) */
 export function h(sel, attrs, ...kids) {
+  if (outside.has(attrs) && !Array.isArray(attrs)) attrs = '';
   if (attrs == null || typeof attrs !== 'object' || attrs instanceof Node || Array.isArray(attrs)) {
     if (attrs != null) kids.unshift(attrs);
     attrs = {};

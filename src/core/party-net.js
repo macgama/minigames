@@ -14,6 +14,7 @@
  */
 import { Peer } from 'peerjs';
 import { Client } from '@colyseus/sdk';
+import { foreign } from './dom.js';
 
 const PREFIX = 'manigames-minigames-fete-';
 const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' }];
@@ -37,6 +38,7 @@ function base(room) {
   const deliver = (m) => {
     if (!m || typeof m !== 'object' || !m.type) return;
     if (m.mid) { if (seen.has(m.mid)) return; seen.add(m.mid); order.push(m.mid); if (order.length > 3000) seen.delete(order.shift()); }
+    foreign(m);
     subs.forEach((f) => f(m));
   };
   const bc = 'BroadcastChannel' in window ? new BroadcastChannel('mg-party-' + room) : null;

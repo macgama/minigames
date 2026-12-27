@@ -1,11 +1,11 @@
 import { h } from '../core/dom.js';
 import { createCanvas, loop } from '../core/canvas.js';
 import { sfx, vibrate } from '../core/sfx.js';
+import { store } from '../core/store.js';
 import { LEVELS, createSim, costOf, isRoad, beamLen, GRID } from './pont-sim.js';
 
-const KEY = 'mg:pont';
-const loadStars = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-const saveStars = (s) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
+const loadStars = () => store.get('pont') || {};
+const saveStars = (s) => store.set('pont', s);
 const MAX_LEN = 4.5;
 const NAMES = ['Le ruisseau', 'La rivière', 'Le rocher', 'Le torrent', 'Les deux rives', 'Le grand fossé', 'Les deux piliers', 'Le canyon'];
 const starsFor = (cost, budget) => 1 + (cost <= budget * 0.85) + (cost <= budget * 0.7);

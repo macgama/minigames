@@ -23,7 +23,7 @@ export function createCanvas(stage, { onResize } = {}) {
 /** Boucle d'animation avec dt (s), stoppable. */
 export function loop(fn) {
   let id, last = performance.now(), on = true;
-  const step = (t) => { if (!on) return; const dt = Math.min(0.05, (t - last) / 1000); last = t; fn(dt, t); id = requestAnimationFrame(step); };
+  const step = (t) => { if (!on) return; const dt = Math.max(0, Math.min(0.05, (t - last) / 1000)); /* la première image peut être datée d'avant le départ */ last = t; fn(dt, t); id = requestAnimationFrame(step); };
   id = requestAnimationFrame(step);
   return () => { on = false; cancelAnimationFrame(id); };
 }
