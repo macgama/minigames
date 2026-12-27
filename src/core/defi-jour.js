@@ -61,7 +61,9 @@ export function noteDefi(game, board, day, res) {
   const [y, m, d] = day.split('-').map(Number);
   if (defiGame(new Date(y, m - 1, d)).id !== game.id) return false;
   const s = state();
-  if (!s.played[day]) {
+  const prev = s.played[day];
+  // un zéro n'entre pas au classement : la partie suivante peut encore compter
+  if (!prev || (!game.lowerIsBetter && prev.score <= 0 && !prev.done)) {
     s.played[day] = { id: game.id, score: res.score, display: res.display ?? String(res.score), pid: account()?.id || playerId() };
     for (const k of Object.keys(s.played)) if (Date.now() - officialAt(k) > 9 * DAY) delete s.played[k];
     store.set('defi', s);

@@ -52,7 +52,7 @@ function start() {
       if (!got.length) return;
       const { rank, game } = got[got.length - 1], r = REWARDS[rank - 1];
       rerender(); confetti();
-      toast(`${r.icon} ${rank === 1 ? 'Tu as gagné' : `Tu finis ${rank}e`} le Défi du jour (${game.title}) ! +${r.xp} XP`, 6000);
+      toast(rank === 1 ? `🥇 Tu as gagné le Défi du jour, ${game.title} ! +${r.xp} XP` : `${r.icon} Tu finis ${rank}e du Défi du jour, ${game.title} ! +${r.xp} XP`, 6000);
     }).catch(() => {});
   };
   claim(); addEventListener('hashchange', claim);
