@@ -17842,7 +17842,7 @@ export default {
   "Le Mode Fête et ses {0} jeux, sans limite": "Party Mode and its {0} games, with no limits",
   "Le Mode Fête, sans limite": "Party Mode, unlimited",
   "Rejoindre une partie avec ton téléphone : rien à installer": "Join a game with your phone: nothing to install",
-  "Paiement sécurisé par Stripe (carte, TWINT, Apple Pay, Google Pay). Achat rattaché à ton compte ManiGames, valable sur tous tes appareils. Pas d’abonnement : tu paies une fois.": "Secure payment by Stripe (card, TWINT, Apple Pay, Google Pay). The purchase is linked to your ManiGames account and works on all your devices. No subscription: you pay once.",
+  "Paiement sécurisé par Stripe (carte bancaire ou Apple Pay). Achat rattaché à ton compte ManiGames, valable sur tous tes appareils. Pas d’abonnement : tu paies une fois.": "Secure payment by Stripe (bank card or Apple Pay). The purchase is linked to your ManiGames account and works on all your devices. No subscription: you pay once.",
   "Les {0} jeux de l’accueil sont gratuits, et tes invités ne paient jamais rien. Le jeu complet, acheté une fois, débloque le Mode Fête sans limite et ton meilleur score au classement mondial. Sans pub, pour toujours.": "All {0} games on the home page are free, and your guests never pay anything. The full game, bought once, unlocks unlimited Party Mode and your best score in the world rankings. No ads, forever.",
   "Les {0} jeux, Mode Fête compris, sont offerts à tous en ce moment. Le jeu complet arrive bientôt.": "All {0} games, including Party Mode, are free for everyone right now. The full game is coming soon.",
   "Courbes de progression et comparaison avec tes amis, avec le jeu complet.": "Progress charts and comparison with your friends, with the full game.",
