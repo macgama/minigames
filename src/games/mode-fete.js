@@ -60,6 +60,7 @@ import { QS } from './quiz-duel.js';
 import { FACTS } from './vrai-ou-fake.js';
 import { Q as POLLS } from './majorite.js';
 import { GAMES, byId } from './index.js';
+import { recordGame } from '../core/progress.js';
 import { FILMS, EXPRESSIONS } from './emoji-rebus.js';
 import { ITEMS } from './prix-juste.js';
 import { EVENTS } from './frise-chrono.js';
@@ -222,7 +223,7 @@ export default {
     let phase = 'lobby';
     const scene = h('div.center-stage.fete'); ctx.stage.append(scene);
 
-    const newStats = () => ({ right: 0, time: 0, taps: 0, outs: 0, hits: 0, places: [], ranks: [], climb: 0 });
+    const newStats = () => ({ right: 0, time: 0, taps: 0, outs: 0, hits: 0, places: [], ranks: [], climb: 0, did: [] });
     const welcome = (p) => net.send({ type: 'welcome', id: p.id, name: p.name, color: p.color, emoji: p.emoji, help: !!p.help, photo: p.wantPhoto ? 1 : 0, room: session.room });
     // ——— Personnages : un par joueur, au choix ; les photos sont aussi montrées en petit sur les téléphones ———
     const tellFaces = () => net.send({ type: 'faces', used: [...players.values()].map((p) => [p.id, p.emoji]), pics: [...players.values()].filter((p) => p.photo).map((p) => p.id) });
@@ -713,11 +714,12 @@ export default {
           order = inTurn(order, 1);
         }
       }
-      const manual = order.length > 0, done = from ? [...from.done] : [], t0 = Date.now() - (from?.spent || 0);
+      const manual = order.length > 0, done = from ? [...from.done] : [], uid = from?.uid || Math.random().toString(36).slice(2, 12),  t0 = Date.now() - (from?.spent || 0);
       let next = from?.next || null; // épreuve interrompue : elle recommence aux règles
       clock = () => Date.now() - t0;
-      const state = (id = null) => ({ order, pool, done, teams, next: id, spent: clock() });
-      if (back?.stage === 'over' && from) { await finale(teams, done); return; }
+      let far = !!from?.far; // au moins un écran à distance pendant la soirée
+      const state = (id = null) => { far ||= !!(session.far && session.caster?.count); return { order, pool, done, teams, next: id, spent: clock(), uid, far }; };
+      if (back?.stage === 'over' && from) { await finale(teams, done, uid, far); return; }
       const left = () => Math.min(manual ? Infinity : session.mins * 60_000 - (Date.now() - t0), canParty() ? Infinity : trialLeft() - 45_000);
       let final = false;
       while (!final) {
@@ -748,6 +750,7 @@ export default {
         const before = ranking();
         entries.forEach((e) => { e.gain = e.v == null ? 0 : Math.max(0, (entries.length >= CROWD ? 6 : 4) - e.place) * (double ? 2 : 1); });
         done.push(id);
+        entries.forEach((e) => { if (!(absent.includes(e.p) && e.p.gone)) (e.p.st.did ||= []).push(done.length - 1); }); // jeux vraiment joués, pour les succès de chacun
         const won = entries.filter((e) => e.gain && e.place === 1).map((e) => e.p);
         const bonus = plays.length ? applyBonus({ plays, hits, gains: new Map(entries.map((e) => [e.p, e.gain])), bank: (p) => p.pts, winners: won }) : null;
         hits.forEach((x) => { if (x.how !== 'shield') x.by.st.hits++; });
@@ -775,7 +778,7 @@ export default {
           await waitGo(calm(5200)); if (!ctx.alive) return;
         }
       }
-      await finale(teams, done);
+      await finale(teams, done, uid, far);
     }
     /** Rideau, projecteurs et joueurs en tête, juste avant la dernière épreuve. */
     async function enterFinal() {
@@ -785,8 +788,8 @@ export default {
       await ctx.wait(calm(5600, 1.3));
     }
     /** Podium, classement complet avec titres drôles et image souvenir. */
-    async function finale(teams, done) {
-      sweep(); phase = 'over'; session.caster?.exact(false); presence(); music(null); hush(); keepGame('over', { order: [], pool: null, done, teams, next: null, spent: 0 }); onLive = onTap = onPick = onNum = onScore = null;
+    async function finale(teams, done, uid, far) {
+      sweep(); phase = 'over'; session.caster?.exact(false); presence(); music(null); hush(); keepGame('over', { order: [], pool: null, done, teams, next: null, spent: 0, uid, far }); onLive = onTap = onPick = onNum = onScore = null;
       const solo = ranking().map((e) => ({ ...e, members: [e.p] }));
       const all = teams ? teamRanking() : solo;
       const groups = all.some((g) => g.v) ? all.filter((g) => g.v || teams) : all; // pas de podium à zéro point
@@ -813,10 +816,10 @@ export default {
         if ([...players.values()].some((p) => !p.local)) session.sender.send('souvenir-' + Date.now(), shrink(c, 760, 0.72));
       }).catch((e) => console.error(e));
       const rows = solo.map((e) => [e.p.id, e.place, titles.get(e.p).icon, titles.get(e.p).title, e.v]);
-      padState({ phase: 'end', rows, phrase, who, won: winners.map((p) => p.id) });
+      padState({ phase: 'end', rows, phrase, who, won: winners.map((p) => p.id), uid, far, games: done, did: Object.fromEntries([...players.values()].map((p) => [p.id, p.st.did || []])) });
       await ctx.wait(full.ms); if (!ctx.alive) return;
       await pic; if (!ctx.alive) return;
-      const finish = () => { stopParty(snap); snap = null; ctx.end({ emoji: teams && top.length === 1 ? (top[0].label === TEAMS[0].name ? '🔴' : '🔵') : winners[0].photo ? avatar(winners[0], 88) : winners[0].emoji, title: headline, display: '🏆', label: `${players.size} joueur${players.size > 1 ? 's' : ''} · ${done.length} épreuve${done.length > 1 ? 's' : ''}`, win: true, multi: true, extra: url ? souvenirCard(url) : null }); };
+      const finish = () => { stopParty(snap); snap = null; ctx.end({ emoji: teams && top.length === 1 ? (top[0].label === TEAMS[0].name ? '🔴' : '🔵') : winners[0].photo ? avatar(winners[0], 88) : winners[0].emoji, title: headline, display: '🏆', label: `${players.size} joueur${players.size > 1 ? 's' : ''} · ${done.length} épreuve${done.length > 1 ? 's' : ''}`, win: true, multi: true, feteUid: uid, extra: url ? souvenirCard(url) : null }); };
       bar.append(h('button.btn.btn-primary.btn-lg', { onclick: finish }, '📸 Image souvenir et suite'));
     }
     /** Résultat d'une épreuve. val(p) : plus grand = mieux, égal = ex æquo, null = aucun point ; detail(p) : texte affiché. */
@@ -1882,11 +1885,23 @@ export function controller(root, params) {
       h('p.muted', { style: { margin: 0 } }, `Total : ${ptsTxt(pts)}`), h('p.muted', { style: { margin: 0 } }, rank === 1 ? 'Tu es en tête de la soirée 👑' : `Tu es ${rank}e de la soirée`), ...(m.boss === id ? [goBtn('Suite ▶'), ...bossButtons()] : []));
     if (won) vibrate([30, 50, 30]);
   };
+  /** Soirée finie : XP et succès pour ce téléphone (le message vient de l'écran, on n'en garde que ce qu'on attend). */
+  const reward = (m) => {
+    const r = (m.rows || []).find((x) => x[0] === id); if (!r || typeof m.uid !== 'string') return null;
+    const games = [...new Set((m.did?.[id] || []).map((i) => m.games?.[i]).filter((x) => EPREUVES.some((E) => E.id === x)))];
+    const got = recordGame(byId('mode-fete'), { multi: true, fete: { uid: m.uid.slice(0, 20), players: m.rows.length, place: r[4] > 0 ? r[1] : null, won: r[4] > 0 && (m.won || []).includes(id), far: !!m.far, games } }, GAMES);
+    return got.xp ? got : null;
+  };
+  const rewardBox = (g) => h('div.xp-block', { style: { width: '100%', maxWidth: '420px' } },
+    h('div.xp-head', h('b', `+${g.xp} XP`), h('span.faint', g.levelUp ? `Niveau ${g.levelUp.to} atteint !` : `Niveau ${g.after.lvl} · ${g.after.title}`)),
+    h('div.xp-lines', g.lines.slice(0, 6).map(([t, x]) => h('span', t, ` +${x}`))),
+    g.achievements.length ? h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '6px' } }, g.achievements.map((a) => h('span.chip.anim-pop', { title: a.desc }, a.icon, ' ', h('span', a.name)))) : '');
   const ending = () => {
     const r = (end.rows || []).find((x) => x[0] === id);
     const won = (end.won || []).includes(id);
     wrap.replaceChildren(h('div', { class: won ? 'fete-winner' : '' }, avatar({ ...me, photo: end.lobby ? photo : end.photo }, 110)), h('div.big-msg', { style: { fontSize: '26px' } }, won ? '🏆 Tu gagnes la soirée !' : say(end.phrase || '', tr(end.who || ''))),
       r ? h('div.fete-award', h('div', h('b', r[3]), h('small', `${placeTxt({ place: r[1], v: r[4] })} · ${ptsTxt(r[4])}`)), h('span.ic', r[2])) : '',
+      end.got ? rewardBox(end.got) : '',
       ...(end.lobby ? [h('p.muted', { style: { margin: 0 } }, photo ? 'C’est bon ! Une nouvelle partie se prépare !' : 'Une nouvelle partie se prépare !'), ...photoButtons()] : []),
       end.pic ? souvenirCard(end.pic) : h('p.muted', '📸 L’image souvenir arrive…'));
   };
@@ -1976,7 +1991,7 @@ export function controller(root, params) {
     if (m.phase === 'number') numberPad(m);
     if (m.phase === 'ready') ready(m);
     if (m.phase === 'result') result(m);
-    if (m.phase === 'end') { if (!end) { end = { ...m, photo }; sender.clear(); minis.clear(); } ending(); }
+    if (m.phase === 'end') { if (!end) { end = { ...m, photo, got: reward(m) }; sender.clear(); minis.clear(); } ending(); }
     if (m.phase === 'countdown') wrap.replaceChildren(h('div.countdown', '3…'));
     if (m.phase === 'pause') hold(m.per?.[id] || m.text || 'Regarde l’écran');
   }

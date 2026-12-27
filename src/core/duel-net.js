@@ -99,6 +99,6 @@ export const duelNames = (net, icons) => net.names.map((n, i) => `${icons[i]} ${
 
 /** Fin d'un duel en ligne (pas de record : le score dépend de l'adversaire). */
 export function duelEnd(ctx, net, { win, draw = false, emoji = '🏆', label = '', display }) {
-  ctx.end({ multi: true, record: false, win: !!win && !draw, emoji: draw ? '🤝' : win ? emoji : '😤', display: display ?? (draw ? 'Égalité' : win ? 'Gagné' : 'Perdu'),
+  ctx.end({ multi: true, record: false, online: { win: draw ? null : !!win }, win: !!win && !draw, emoji: draw ? '🤝' : win ? emoji : '😤', display: display ?? (draw ? 'Égalité' : win ? 'Gagné' : 'Perdu'),
     title: draw ? 'Égalité !' : win ? `Tu bats ${net.opp} !` : `${net.opp} gagne`, label: `En ligne contre ${net.opp}${label ? ' · ' + label : ''}` });
 }
