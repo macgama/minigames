@@ -1,6 +1,6 @@
-# Minigames · 100 mini-jeux de 30 secondes (par Manigames)
+# Minigames · mini-jeux rapides (par Manigames)
 
-Plateforme web de mini-jeux rapides (30 s à 3 min), à jouer seul, à deux ou en soirée.
+Plateforme web de mini-jeux rapides (15 s à 5 min), à jouer seul, à deux ou en soirée.
 Responsive (mobile, tablette, ordinateur), installable comme une appli (PWA). Les 100 jeux sont gratuits en ligne, sans publicité. Le **jeu hors ligne est réservé à Premium** : le service worker n'est installé que pour les abonnés.
 
 Cible : **minigames.manigames.online** (hébergement Infomaniak, fichiers statiques).
@@ -41,13 +41,14 @@ Le site est aussi en anglais britannique (bouton FR / EN, `?lang=en`, ou langue 
 
 ```
 src/
-  main.js            routeur (#/, #/jeu/:id, #/premium, #/stats, #/manette)
+  main.js            routeur (#/, #/solo, #/jeu/:id, #/premium, #/stats, #/manette)
   shell.js           coquille commune d’un jeu : en-tête, règles, compte à rebours, résultats, partage, records
-  pages.js           accueil, offres (Premium / Pass Soirée), statistiques
+  pages.js           accueil (Mode Fête, Mode solo, Défi du jour), Mode solo, offres (Premium / Pass Soirée), statistiques
   styles/            design system (jetons, composants) + mise en page
   core/              utilitaires partagés : DOM, canvas, sons synthétisés, confettis, stockage, aléatoire avec graine, partage, joueurs locaux, offres
   core/progress.js   progression : XP et niveaux, médailles, succès, quêtes du jour, série, avatars
   games/index.js     catalogue des jeux 1 à 20 (titre, couleurs, règles, modes)
+  games/themes.js    thèmes des filtres (familles du Mode Fête) et jeux jouables seul
   games/extras.js    profondeur des jeux 1 à 20 : modes, seuils de médailles, format des scores, succès propres
   games/catalog2.js  jeux 21 à 40, avec leur profondeur (modes, médailles, succès)
   games/catalog3.js  jeux 41 à 60, idem
@@ -75,7 +76,7 @@ scripts/build-maps.mjs    régénère public/data/cartes.json (Natural Earth via
 - **Médailles** bronze, argent, or, platine par jeu (et par mode quand il a son propre classement).
 - **Succès** globaux et propres à chaque jeu, **3 quêtes du jour**, **série** de jours joués.
 - **Défier un ami** : lien avec la même graine et le score à battre.
-- Modes « du jour » (même partie pour tout le monde) : Tap Royale, Défi du Jour (+ Expert), Course de Mots, Gravité Folle, Chasse à l’Intrus, et une vingtaine des nouveaux jeux.
+- Modes « du jour » (même partie pour tout le monde) : Tap Royale, Code du Jour (+ Expert), Course de Mots, Gravité Folle, Chasse à l’Intrus, et une vingtaine des nouveaux jeux.
 - Filtre **✨ Nouveaux** et recherche sur l’accueil ; succès « Joue aux 100 jeux ».
 
 ## Contenu de chaque jeu
@@ -92,7 +93,7 @@ scripts/build-maps.mjs    régénère public/data/cartes.json (Natural Earth via
 | 8 | Copie Conforme | Classique, Survie, Miroir | 16 formes en 3 niveaux, étoiles | — |
 | 9 | Bombe Patate | Classique, Enfants, Avec lettre | Événements surprises, stats de fin | Multi-téléphones |
 | 10 | Tour Bancale | Solo, 2 à 4 joueurs | Formes, blocs spéciaux, parfaits et ciment, vent | Réglage fin |
-| 11 | Défi du Jour | Jour, Expert, Entraînement | Stats et distribution, archives Premium, couleurs exclues | Classement du jour |
+| 11 | Code du Jour | Jour, Expert, Entraînement | Stats et distribution, archives Premium, couleurs exclues | Classement du jour |
 | 12 | Écho Rythmique | Classique, 6 pads, À l’envers, Duel | Paliers qui accélèrent, 2e chance | Sons plus riches |
 | 13 | Course de Mots | Rapide, Tirage du jour, Marathon | Combos, +5 s, indices, compteur par longueur | Classement en direct |
 | 14 | Gravité Folle | 10 niveaux, Labyrinthe du jour | Gemmes, trous, 3 ⭐ par niveau, fantôme | Fantômes mondiaux |

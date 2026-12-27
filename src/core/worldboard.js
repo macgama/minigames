@@ -2,11 +2,16 @@
  * Classements mondiaux et fantômes des défis du jour, sur le serveur Pixel Sports
  * (routes /api/minigames/board, /score, /ghosts, /ghost : server/src/minigamesBoards.ts dans macgama/mmosports).
  *
+ * Tous les jeux solo : record absolu et classement du jour (worldRecord, worldLine), la liste est dans world-catalog.js.
+ *
  * Tout est facultatif : hors ligne ou serveur injoignable, les jeux marchent comme avant, sans classement mondial.
  */
 import { isEn } from './i18n.js';
 import { h } from './dom.js';
 import { onlineName } from './who.js';
+import { boardsOf, worldBoardId } from './world-catalog.js';
+import { account, accountReady, openAccount } from './compte.js';
+import { todayKey } from './rng.js';
 
 const DEFAULT_API = 'https://pixelsports.manigames.online/api';
 const api = () => {
@@ -36,32 +41,108 @@ async function call(path, body, ms = 6000) {
 }
 
 export const submitScore = (board, value) => call('/score', { board, value, playerId: playerId(), name: onlineName() });
-export const fetchBoard = (board) => call(`/board/${board}?me=${encodeURIComponent(playerId())}`);
+/** me : le serveur range un joueur connecté sous l'identifiant de son compte, un invité sous celui de l'appareil. */
+export const fetchBoard = (board, me = account()?.id || playerId()) => call(`/board/${board}?me=${encodeURIComponent(me)}`);
 export const fetchGhosts = (board) => call(`/ghosts/${board}?me=${encodeURIComponent(playerId())}`, null, 4000);
 export const submitGhost = (board, value, path) => call('/ghost', { board, value, path, playerId: playerId(), name: onlineName() });
 
 const ord = (n) => (isEn ? n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th') : n === 1 ? '1er' : `${n}e`);
+
+/** Lignes d'un classement : les n premiers, et le joueur s'il est plus loin. */
+function boardRows(v, fmt, n = 5) {
+  const rows = v.top.slice(0, n);
+  if (v.me && !rows.some((r) => r.me)) rows.push({ rank: v.me.rank, name: onlineName(), value: v.me.value, me: true, gap: v.me.rank > n + 1 });
+  return rows.map((r) => h('div', { style: { display: 'grid', gridTemplateColumns: '42px 1fr auto', gap: '8px', padding: '4px 8px', borderRadius: '10px', marginTop: r.gap ? '6px' : 0, background: r.me ? 'var(--brand-1)' : 'transparent', color: r.me ? '#fff' : 'inherit' } },
+    h('b', r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : ord(r.rank)), h('span', { translate: 'no', style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, r.name), h('span', fmt(r.value))));
+}
 
 /**
  * Bloc « 🌍 Classement mondial » pour l'écran de fin : envoie le résultat (send, ou attend la promesse sent),
  * puis affiche le rang et le top 5.
  * fmt(value) met en forme un résultat (« 3 essais », « 12,34 s »…).
  */
-export function worldBlock(board, { send = null, sent = null, fmt = String, title = '🌍 Classement mondial du jour' } = {}) {
+export function worldBlock(board, { send = null, sent = null, fmt = String, title = '🌍 Classement mondial du jour', onRecord = null, onKept = null } = {}) {
   const status = h('div.muted', { style: { fontSize: '14px' } }, navigator.onLine ? 'Envoi au classement mondial…' : 'Hors ligne : classement mondial indisponible.');
   const list = h('div', { style: { display: 'grid', gap: '4px', width: '100%' } });
   const box = h('div', { style: { display: 'grid', gap: '8px', width: '100%', padding: '12px 14px', borderRadius: '16px', background: 'rgba(255,255,255,.05)', border: '1px solid var(--border)', textAlign: 'left' } },
     h('b', title), status, list);
   if (!navigator.onLine) return box;
   (async () => {
-    if (sent) await sent; else if (send != null) await submitScore(board, send);
+    const r = sent ? await sent : send != null ? await submitScore(board, send) : null;
+    if (r?.record) onRecord?.(); if (r?.kept) onKept?.();
     const v = await fetchBoard(board);
     if (!v) { status.textContent = 'Classement mondial injoignable pour le moment.'; return; }
     status.textContent = v.me ? `Tu es ${ord(v.me.rank)} sur ${v.total} joueur${v.total > 1 ? 's' : ''}.` : `${v.total} joueur${v.total > 1 ? 's' : ''} classé${v.total > 1 ? 's' : ''}.`;
-    const rows = v.top.slice(0, 5);
-    if (v.me && !rows.some((r) => r.me)) rows.push({ rank: v.me.rank, name: onlineName(), value: v.me.value, me: true, gap: v.me.rank > 6 });
-    list.replaceChildren(...rows.map((r) => h('div', { style: { display: 'grid', gridTemplateColumns: '42px 1fr auto', gap: '8px', padding: '4px 8px', borderRadius: '10px', marginTop: r.gap ? '6px' : 0, background: r.me ? 'var(--brand-1)' : 'transparent', color: r.me ? '#fff' : 'inherit' } },
-      h('b', r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : ord(r.rank)), h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, r.name), h('span', fmt(r.value)))));
+    list.replaceChildren(...boardRows(v, fmt));
   })();
   return box;
+}
+
+/**
+ * Fin de partie d'un jeu solo : envoie le résultat et montre le classement mondial du mode joué
+ * (record absolu, ou classement du jour pour le mode « du jour »). null si ce mode n'en a pas.
+ * best : record personnel ({ score, replay }) ; il part à la place du score, pour rattraper les parties jouées hors ligne.
+ * replay : partie d'un défi, déjà vue par quelqu'un : on montre le classement sans envoyer le score.
+ */
+export function worldRecord(meta, board, { score, best, lower, fmt, day = todayKey(), replay = false }) {
+  const id = worldBoardId(meta, board, day); if (!id) return null;
+  const daily = board === 'jour';
+  const value = !daily && best && !best.replay ? best.score : replay ? null : score;
+  const news = h('p.new-record', { style: { display: 'none' } });
+  const block = worldBlock(id, {
+    send: value != null && (lower || value > 0) ? value : null, fmt,
+    title: daily ? '🌍 Classement mondial du jour' : '🌍 Records du monde',
+    onRecord: () => { news.textContent = daily ? '🌍 En tête du monde aujourd’hui !' : '🌍 Record du monde !'; news.style.display = ''; seen.clear(); },
+    onKept: () => { note.textContent = 'Ta première partie du jour compte pour le classement.'; note.style.display = ''; },
+  });
+  const note = h('p.faint', { style: { fontSize: '13px', margin: 0, display: 'none' } });
+  if (replay && value == null) { note.textContent = 'Partie d’un défi : ce score ne compte pas pour le monde.'; note.style.display = ''; }
+  block.prepend(news); block.append(note);
+  if (accountReady() && !account()) block.append(h('button.btn.btn-ghost', { style: { fontSize: '13px' }, onclick: openAccount }, 'Afficher mon pseudo : se connecter'));
+  return block;
+}
+
+const seen = new Map(); // meilleurs du monde déjà demandés, gardés une minute
+async function boardSeen(id) {
+  let e = seen.get(id);
+  if (!e || Date.now() - e.at > 60_000) { e = { at: Date.now(), v: fetchBoard(id) }; seen.set(id, e); }
+  const v = await e.v; if (!v) seen.delete(id);
+  return v;
+}
+
+/** Écran d'accueil d'un jeu : « 🌍 Record du monde : 1 200 pts, par Léa » dans el (vide si inconnu ou hors ligne). */
+export async function worldLine(el, meta, board, fmt) {
+  const id = board === undefined ? null : worldBoardId(meta, board, todayKey());
+  el.textContent = ''; el.dataset.board = id || '';
+  if (!id || !navigator.onLine) return;
+  const v = await boardSeen(id); if (!v) return;
+  if (el.dataset.board !== id) return; // le mode a changé entre-temps
+  const top = v.top[0];
+  el.replaceChildren(h('span', board === 'jour' ? '🌍 Meilleur du jour :' : '🌍 Record du monde :'), ' ',
+    top ? h('b', { translate: 'no' }, `${fmt(top.value)} · ${top.name}`) : h('b', 'à toi de l’établir !'));
+}
+
+/** Fiche d'un jeu : les classements du mode choisi (record du monde, classement du jour), dans el. fmt(v, mode). */
+export function worldPanels(el, meta, mode, fmt) {
+  const day = todayKey(), list = boardsOf(meta, mode, day), modeLabel = (b) => (b && meta.modes?.find((m) => m.id === b)?.label) || '';
+  el.dataset.key = `${mode}`;
+  if (!list.length) { el.replaceChildren(); return; }
+  if (!navigator.onLine) { el.replaceChildren(h('p.faint', 'Hors ligne : classement mondial indisponible.')); return; }
+  el.replaceChildren(h('h3', 'Classements'), ...list.map((b) => {
+    const f = b.fmt || ((v) => fmt(v, b.board)); const label = b.kind === 'top' ? modeLabel(b.board) : '';
+    const body = h('div.board-rows', h('p.faint', 'Chargement…')), count = h('small.faint');
+    (async () => {
+      if (b.levels) {
+        const all = await Promise.all(Array.from({ length: b.levels }, (_, i) => boardSeen(b.id + (i + 1))));
+        if (!all.some(Boolean)) { body.replaceChildren(h('p.faint', 'Classement mondial injoignable pour le moment.')); return; }
+        body.replaceChildren(...all.map((v, i) => h('div.board-level', h('b', `Niveau ${i + 1}`), h('span', { translate: 'no' }, v?.top[0]?.name || '–'), h('span', v?.top[0] ? f(v.top[0].value) : ''))));
+        return;
+      }
+      const v = await boardSeen(b.id);
+      if (!v) { body.replaceChildren(h('p.faint', 'Classement mondial injoignable pour le moment.')); return; }
+      if (v.total) count.textContent = `${v.total} joueur${v.total > 1 ? 's' : ''}`;
+      body.replaceChildren(...(v.total ? boardRows(v, f) : [h('p.faint', 'Aucun score pour l’instant : ouvre le classement !')]));
+    })();
+    return h('div.board', h('div.board-head', h('b', b.kind === 'top' ? '🌍 Records du monde' : '📅 Aujourd’hui'), label && h('small.faint', label), count), body);
+  }));
 }

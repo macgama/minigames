@@ -3,7 +3,11 @@ import { readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { createHash } from 'node:crypto';
 
-/** Génère dist/sw.js avec la liste de tous les fichiers à mettre en cache (jeu 100 % hors ligne). */
+/**
+ * Génère dist/sw.js avec la liste de tous les fichiers à mettre en cache (jeu 100 % hors ligne).
+ * Une réponse en erreur n'est jamais gardée, et l'installation revérifie chaque fichier auprès du serveur :
+ * sinon un fichier demandé pendant une mise en ligne reste cassé dans l'application installée.
+ */
 function serviceWorker() {
   let outDir;
   return {
@@ -19,12 +23,13 @@ function serviceWorker() {
       writeFileSync(join(outDir, 'sw.js'), `// Généré au build — ne pas éditer.
 const CACHE = 'manigames-${version}';
 const PRECACHE = ${JSON.stringify(precache)};
-self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting())); });
+self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE.map((u) => new Request(u, { cache: 'no-cache' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
   const req = e.request; if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  if (req.mode === 'navigate') { e.respondWith(fetch(req).catch(() => caches.match('./', { ignoreVary: true }))); return; }
-  e.respondWith(caches.match(req, { ignoreVary: true }).then((hit) => hit || fetch(req).then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); return res; })));
+  const home = () => caches.match('./', { ignoreVary: true });
+  if (req.mode === 'navigate') { e.respondWith(fetch(req).then((res) => (res.ok ? res : home().then((hit) => hit || res)), home)); return; }
+  e.respondWith(caches.match(req, { ignoreVary: true }).then((hit) => hit || fetch(req).then((res) => { if (res.status === 200) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); } return res; })));
 });
 `);
     },

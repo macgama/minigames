@@ -82,7 +82,7 @@ export function joinDuel(ctx) {
       h('h2', `${ctx.meta.title} en ligne`), h('p.muted', `Tu joues sous le nom « ${name} ».`),
       h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => connect('') }, '🎲 Adversaire au hasard'),
       h('button.btn.btn-lg.btn-block', { onclick: () => connect(newRoomCode()) }, '👥 Créer un salon pour un ami'),
-      last && h('button.btn.btn-block', { onclick: () => connect(last) }, `🔁 Revanche (salon ${last})`),
+      last ? h('button.btn.btn-block', { onclick: () => connect(last) }, `🔁 Revanche (salon ${last})`) : '',
       h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', justifyContent: 'center' } }, h('span.muted', 'J’ai un code :'), input, h('button.btn', { onclick: join }, 'Rejoindre')),
       vsBot);
   });
