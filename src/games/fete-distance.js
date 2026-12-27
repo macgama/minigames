@@ -17,9 +17,9 @@ import { icon } from '../icons.js';
 
 const NARROW = 760;
 /** La manette occupe tout l'appareil quand on y joue ou qu'on y écrit ; sinon l'écran est au-dessus. */
-const PAD_ALONE = ['home', 'lobby', 'jeu', 'gone', null, 'taupe', 'fleches', 'dessin'];
+const PAD_ALONE = ['home', 'lobby', 'jeu', 'gone', null, 'taupe', 'fleches', 'dessin', 'bougies', 'crepe', 'verre', 'maracas', 'tournevis', 'grattage', 'doigts', 'ordres', 'bebe', 'escargot', 'bille', 'statue'];
 const base = () => location.href.split('#')[0];
-const FRAME_ALLOW = 'accelerometer; gyroscope; magnetometer; camera; autoplay; screen-wake-lock; clipboard-write; web-share';
+const FRAME_ALLOW = 'accelerometer; gyroscope; magnetometer; camera; microphone; autoplay; screen-wake-lock; clipboard-write; web-share';
 
 export function distance(root, params) {
   const clean = (v) => (v || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);

@@ -7,7 +7,7 @@ import { execSync } from 'node:child_process';
 const require = createRequire(import.meta.url);
 const pw = (() => { try { return require('playwright'); } catch { return require(execSync('npm root -g').toString().trim() + '/playwright'); } })();
 const BASE = process.env.BASE || 'http://localhost:5173/';
-const ALL = ['race', 'reflex', 'count', 'quiz', 'fake', 'stroop', 'calc', 'poll', 'guess', 'memo', 'bomb', 'chrono', 'balloon', 'gauge', 'simon', 'rhythm', 'blind', 'nerves', 'higher', 'capital', 'film', 'compare', 'odd', 'zoom', 'airs', 'bruit', 'missing', 'price', 'measure', 'year', 'unique', 'who', 'mine', 'soleil', 'saute', 'corde', 'tour', 'chaises', 'sol', 'bouteille', 'oeuf', 'taupe', 'chifoumi', 'gobelet', 'duel', 'tarte', 'fleches', 'foule', 'deforme', 'peche', 'puzzle-glissant', 'slalom', 'curling'];
+const ALL = ['race', 'reflex', 'count', 'quiz', 'fake', 'stroop', 'calc', 'poll', 'guess', 'memo', 'bomb', 'chrono', 'balloon', 'gauge', 'simon', 'rhythm', 'blind', 'nerves', 'higher', 'capital', 'film', 'compare', 'odd', 'zoom', 'airs', 'bruit', 'missing', 'price', 'measure', 'year', 'unique', 'who', 'mine', 'soleil', 'saute', 'corde', 'tour', 'chaises', 'sol', 'bouteille', 'oeuf', 'taupe', 'chifoumi', 'gobelet', 'duel', 'tarte', 'fleches', 'foule', 'deforme', 'peche', 'bille', 'crepe', 'verre', 'maracas', 'statue', 'tournevis', 'grattage', 'doigts', 'ordres', 'bougies', 'bebe', 'escargot', 'puzzle-glissant', 'slalom', 'curling'];
 const wanted = process.argv[2] && process.argv[2] !== 'all' ? [...new Set(process.argv[2].split(','))] : ALL;
 const TURNS = Number(process.argv[3] || 1), SPEED = 4;
 
@@ -124,6 +124,9 @@ function referee({ ids, opt }) {
           if (m.game === 'tarte') { // vise le clown là où il est, l'un des robots toujours à côté ; les points sont recomptés sur les messages « touché »
             for (let k = 0; k < 20; k++) later(() => { const c = document.querySelector('.fete-field .clown'); if (c) live(b, { x: b.i === 3 ? (parseFloat(c.style.left) > 50 ? -1.2 : 1.2) : (parseFloat(c.style.left) - 50) / 38 + (Math.random() - 0.5) * 0.3 }); }, 300 + b.i * 60 + k * 1300);
           }
+          if (['bille', 'crepe', 'verre', 'maracas', 'statue', 'tournevis', 'grattage', 'doigts', 'ordres'].includes(m.game)) { const v = [12, 7, 7, 0][o[b.i]]; E.sc[b.i] = v; later(() => live(b, { v: 3, n: 0 }), 500); later(() => live(b, { v, n: 0 }), 3000); later(() => live(b, { v: 'x', n: 0 }), 3500); }
+          if (['bougies', 'bebe'].includes(m.game)) { const top = m.game === 'bebe' ? 100 : 21; E.sc[b.i] = o[b.i] === 3 ? 9 : 1000 - o[b.i]; later(() => live(b, { v: 9 }), 500); if (o[b.i] < 3) { later(() => live(b, { v: top }), 2000 + o[b.i] * 900); later(() => live(b, { v: 1 }), 6000); } } // fini : la suite ne compte plus
+          if (m.game === 'escargot') { const k = o[b.i]; E.sc[b.i] = k === 3 ? 60 : 10000 - k * 100; for (let i = 1; i <= 10; i++) later(() => live(b, { x: (i / 10) * (k === 3 ? 5 : 20 + k * 10) }), i * 500); if (k === 3) later(() => { live(b, { x: 5, o: 1 }); live(b, { x: 1 }); }, 6000); }
           if (m.game === 'taupe') { const v = [12, 7, 7, -4][o[b.i]]; E.sc[b.i] = v; later(() => live(b, { v: 3 }), 500); later(() => live(b, { v }), 3000); }
         });
         later(() => send({ type: 'live', id: bots[0].id, r: 'ancien', v: 100, out: 1 }), 200);

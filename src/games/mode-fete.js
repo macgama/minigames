@@ -86,7 +86,9 @@ import { EPREUVES_JEUX, jeux } from './fete-jeux.js';
 import { EPREUVES_PLATEAU, plateau } from './fete-plateau.js';
 import { directScene, limitOf } from './fete-direct.js';
 import { moodOf } from './fete-decors-jeux.js';
-import { miniPad, motionBox } from './fete-manette.js';
+import { miniPad, motionBox, micBox } from './fete-manette.js';
+import { closeMic } from '../core/mic.js';
+import { EPREUVES_CAPTEURS, capteurs } from './fete-capteurs.js';
 import { reactionLayer, reactionBar } from './fete-reactions.js';
 import { mineScene, beamMeter, BEAMS } from './fete-mine.js';
 import { drawnRules } from './fete-regles.js';
@@ -174,7 +176,7 @@ export const EPREUVES = [
   { id: 'unique', icon: '🤫', name: 'Le nombre unique', how: 'Choisissez un nombre de 1 à 10. Le plus petit nombre choisi par une seule personne gagne !' },
   { id: 'who', icon: '🫵', name: 'Qui est le plus susceptible… ?', how: 'Votez pour un joueur. Ceux qui votent comme la majorité marquent.', min: 3 },
   { id: 'mine', icon: '⛏️', name: 'La mine d’or', how: 'Creusez pour remplir votre sac d’or. 3 poutres tiennent le plafond : quand la dernière casse, ceux qui sont encore dedans perdent leur sac. Rentrez à temps ! 3 manches.' },
-  ...EPREUVES_ACTION, ...EPREUVES_JEUX, ...EPREUVES_PLATEAU,
+  ...EPREUVES_ACTION, ...EPREUVES_CAPTEURS, ...EPREUVES_JEUX, ...EPREUVES_PLATEAU,
 ];
 // Le reste du catalogue : chacun joue la même partie sur son téléphone, la course des scores est en direct sur le grand écran (fete-direct.js).
 EPREUVES.push(...GAMES.filter((g) => g.id !== 'mode-fete' && !MEMES[g.id] && !EPREUVES.some((E) => E.id === g.id)).map((g) => ({ id: g.id, icon: g.emoji, name: g.title, how: g.tagline, jeu: g, phone: true })));
@@ -674,7 +676,7 @@ export default {
       if (bonusFor) phones.forEach((p) => { p.fresh = null; });
       onBonus = () => played.replaceChildren(...(plays.length ? [h('span', plays.length > 1 ? `🤫 ${plays.length} bonus joués en secret` : '🤫 1 bonus joué en secret'), ...plays.map((x) => avatar(x.p, 34))] : [h('span', '🎁 Un bonus à jouer ? Choisis-le sur ton téléphone avant le départ.')]));
       if (bonusFor) onBonus();
-      const pad = (who) => padState({ phase: 'ready', boss: who, bossName: b?.name, icon: G.icon, name: G.name, how: G.how, final, motion: G.motion });
+      const pad = (who) => padState({ phase: 'ready', boss: who, bossName: b?.name, icon: G.icon, name: G.name, how: G.how, final, motion: G.motion, mic: G.mic });
       const hint = h('div.fete-boss');
       const launch = h('button.btn.btn-primary.btn-lg', { onclick: () => onGo?.(null) }, '▶ Lancer l’épreuve');
       const showBoss = () => hint.replaceChildren(...(b && !b.local ? [avatar(b, 56), h('span', `📱 ${b.name}, lance l’épreuve quand tout le monde a lu !`)] : [h('span', 'Tout le monde a lu ? C’est parti !')]));
@@ -1722,7 +1724,7 @@ export default {
     const kit = { ctx, scene, players, padState, pause, banner, localPads, fin, finScore, calm, paced, slow, timerBar, tilesGrid, byChoice, found, nailed, ask, askNumber, except, rows, darker, qText, pickNew, closest, names, crowd: CROWD, friends: () => session.mood === 'friends',
       teams: () => session.teams && players.size >= 4, tap: (f) => { onTap = f; }, live: (f) => { onLive = f; },
       note: (p, text, buzz) => { if (!p.local) net.send({ type: 'note', to: p.id, text, buzz }); } };
-    Object.assign(RUN, epreuves(kit), jeux(kit), plateau(kit));
+    Object.assign(RUN, epreuves(kit), capteurs(kit), jeux(kit), plateau(kit));
     if (back) soiree(null, false, back.game); else lobby();
   },
 };
@@ -1896,7 +1898,7 @@ export function controller(root, params) {
   const ready = (m) => {
     const mineToGo = m.boss === id || m.boss === '*';
     wrap.replaceChildren(m.final ? h('div.fete-final', '🔥 POINTS DOUBLÉS') : '', h('div.ic', { style: { fontSize: '60px', lineHeight: 1.1 } }, m.icon), h('div.big-msg', { style: { fontSize: '28px' } }, m.name),
-      h('div.panel.how', { style: { padding: '16px 18px', fontSize: '18px', lineHeight: 1.4, maxWidth: '420px' } }, m.how), m.motion ? motionBox() : '',
+      h('div.panel.how', { style: { padding: '16px 18px', fontSize: '18px', lineHeight: 1.4, maxWidth: '420px' } }, m.how), m.motion ? motionBox() : '', m.mic ? micBox() : '',
       mineToGo ? goBtn('▶ Lancer l’épreuve') : h('p.muted', `Lis bien les règles ! ${m.bossName || '…'} lance l’épreuve.`),
       mineToGo ? h('p.faint', { style: { margin: 0 } }, 'Attends que tout le monde ait lu les règles.') : '', bonusBox, photo ? '' : h('button.btn.btn-sm', { onclick: camera }, '📸 Prendre ma photo'), helpButton(), ...(m.boss === id ? bossButtons() : []));
     paintBonus();
@@ -2005,6 +2007,7 @@ export function controller(root, params) {
   /** Affiche l'état envoyé par le grand écran (null : accueil). */
   function show(m) {
     if (m?.phase === 'mini' && mini?.r === m.r) return; // manette reconnectée : le mini-jeu continue
+    if (!['ready', 'countdown', 'mini', 'pause'].includes(m?.phase)) closeMic();
     stopCam?.(); stopMini(); last = m; paintPersos = null; tell(m?.phase || 'home'); wrap.dataset.phase = m?.phase || 'home';
     if (['ready', 'result', 'lobby', 'end'].includes(m?.phase)) prank(null);
     if (m?.phase === 'jeu') { playGame(m); return; }

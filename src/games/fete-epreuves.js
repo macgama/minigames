@@ -390,6 +390,8 @@ export function epreuves(k) {
     padState({ phase: 'mini', r: nameless(), slow: slow(), ...m }); return list;
   }
 
+  Object.assign(k, { here, left, info, loop, until, field, phones }); // repris par fete-capteurs.js
+
   // 🍾 Secoue la bouteille : le téléphone mesure les secousses (sans capteur, on tape)
   async function bouteille() {
     const start = here(), fill100 = new Map(start.map((p) => [p, 0])), done = [];
