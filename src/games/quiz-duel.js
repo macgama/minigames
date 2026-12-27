@@ -1,3 +1,4 @@
+import { QS_FRANCOPHONIE } from '../data/francophonie.js';
 import { QS_PLUS } from '../data/quiz-plus.js';
 import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
@@ -15,13 +16,13 @@ export const QS = [
   ['Quel est l’animal terrestre le plus rapide ?', 'Le guépard', 'Le lion', 'L’antilope', 'Le lévrier'], ['Combien de minutes dans une journée ?', '1440', '1240', '1600', '960'],
   ['Quel océan borde la côte ouest des États-Unis ?', 'Pacifique', 'Atlantique', 'Indien', 'Arctique'], ['Quel est le symbole chimique de l’or ?', 'Au', 'Or', 'Ag', 'Go'],
   ['Combien de joueurs dans une équipe de football sur le terrain ?', '11', '10', '9', '12'], ['Quelle langue parle-t-on au Brésil ?', 'Le portugais', 'L’espagnol', 'Le brésilien', 'L’italien'],
-  ['Quel est le plus haut sommet de Suisse ?', 'La pointe Dufour', 'Le Cervin', 'La Jungfrau', 'Le mont Blanc'], ['En quelle année l’homme a-t-il marché sur la Lune pour la première fois ?', '1969', '1959', '1972', '1965'],
+  ['En quelle année l’homme a-t-il marché sur la Lune pour la première fois ?', '1969', '1959', '1972', '1965'],
   ['Quel instrument a 88 touches ?', 'Le piano', 'L’orgue', 'L’accordéon', 'Le synthétiseur'], ['Quelle est la capitale de l’Australie ?', 'Canberra', 'Sydney', 'Melbourne', 'Perth'],
   ['Combien de côtés a un hexagone ?', '6', '5', '7', '8'], ['Quel est le plus grand désert chaud du monde ?', 'Le Sahara', 'Le Kalahari', 'Le désert de Gobi', 'L’Atacama'],
   ['Quel organe pompe le sang dans le corps ?', 'Le cœur', 'Les poumons', 'Le foie', 'Les reins'], ['Dans quelle ville se trouve le siège de la Croix-Rouge internationale ?', 'Genève', 'Berne', 'Bruxelles', 'Vienne'],
   ['Qui a écrit « Les Misérables » ?', 'Victor Hugo', 'Émile Zola', 'Alexandre Dumas', 'Gustave Flaubert'], ['Quel est le plus petit pays du monde ?', 'Le Vatican', 'Monaco', 'Le Liechtenstein', 'Saint-Marin'],
   ['Combien de couleurs a un arc-en-ciel (traditionnellement) ?', '7', '6', '5', '8'], ['Quelle planète est surnommée la planète rouge ?', 'Mars', 'Vénus', 'Mercure', 'Jupiter'],
-  ['Quel animal est le symbole du WWF ?', 'Le panda', 'Le tigre', 'L’ours polaire', 'L’éléphant'], ['Quel est le plus grand lac entièrement suisse ?', 'Le lac de Neuchâtel', 'Le Léman', 'Le lac de Constance', 'Le lac des Quatre-Cantons'],
+  ['Quel animal est le symbole du WWF ?', 'Le panda', 'Le tigre', 'L’ours polaire', 'L’éléphant'],
   ['Quelle est la monnaie du Japon ?', 'Le yen', 'Le yuan', 'Le won', 'Le dong'], ['Combien d’os environ dans le corps humain adulte ?', '206', '150', '300', '412'],
   ['Quel pays a la forme d’une botte ?', 'L’Italie', 'La Grèce', 'Le Portugal', 'La Croatie'], ['À quelle température l’eau bout-elle au niveau de la mer ?', '100 °C', '90 °C', '120 °C', '80 °C'],
   ['Qui a formulé la théorie de la relativité ?', 'Albert Einstein', 'Isaac Newton', 'Niels Bohr', 'Galilée'], ['Quel est le plus grand mammifère ?', 'La baleine bleue', 'L’éléphant d’Afrique', 'Le cachalot', 'La girafe'],
@@ -33,7 +34,7 @@ export const QS = [
   ['Quel fruit est traditionnellement associé à Isaac Newton ?', 'La pomme', 'La poire', 'L’orange', 'La cerise'], ['Combien de zéros dans un million ?', '6', '5', '7', '9'],
   ['Quel tunnel ferroviaire suisse est le plus long du monde ?', 'Le Gothard (base)', 'Le Lötschberg', 'Le Simplon', 'Le Furka'], ['Quel oiseau ne peut pas voler ?', 'L’autruche', 'Le cygne', 'Le héron', 'La mouette'],
 ];
-QS.push(...QS_PLUS);
+QS.push(...QS_PLUS, ...QS_FRANCOPHONIE);
 
 export default {
   async start(ctx) {

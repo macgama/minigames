@@ -9,7 +9,7 @@ export const Q = [
   ['Vacances idéales ?', ['🏖️ Plage', '🏔️ Montagne']], ['Petit-déj ?', ['🥐 Sucré', '🍳 Salé']], ['Super-pouvoir ?', ['🕊️ Voler', '👻 Invisible', '⏱️ Arrêter le temps']],
   ['Plutôt…', ['🐶 Chien', '🐱 Chat']], ['Le meilleur moment de la journée ?', ['🌅 Matin', '☀️ Après-midi', '🌙 Soir', '🌌 Nuit']], ['Pizza ananas ?', ['🍍 Oui !', '🚫 Jamais']],
   ['Film du dimanche soir ?', ['😂 Comédie', '😱 Horreur', '💥 Action', '💘 Romance']], ['Tu préfères…', ['📚 Lire le livre', '🎬 Voir le film']], ['Saison préférée ?', ['🌸 Printemps', '☀️ Été', '🍂 Automne', '❄️ Hiver']],
-  ['Glace : ', ['🍫 Chocolat', '🍓 Fraise', '🍦 Vanille', '🍋 Citron']], ['Plutôt fête…', ['🏠 À la maison', '🪩 En boîte']], ['La fondue, c’est…', ['🧀 Moitié-moitié', '🫕 Vacherin', '🍅 Tomate']],
+  ['Glace : ', ['🍫 Chocolat', '🍓 Fraise', '🍦 Vanille', '🍋 Citron']], ['Plutôt fête…', ['🏠 À la maison', '🪩 En boîte']], ['Le meilleur plat à partager ?', ['🫕 Fondue', '🍲 Couscous', '🍕 Pizza']],
   ['Voyager dans…', ['⏪ Le passé', '⏩ Le futur']], ['Dormir avec…', ['🪟 Fenêtre ouverte', '🔒 Fenêtre fermée']], ['Les chaussettes au lit ?', ['🧦 Oui', '🦶 Non']],
   ['Ton animal de jungle ?', ['🦁 Lion', '🐘 Éléphant', '🐒 Singe', '🐍 Serpent']], ['Chocolat…', ['🍫 Noir', '🥛 Au lait', '🤍 Blanc']], ['Pour se déplacer en ville ?', ['🚲 Vélo', '🚶 À pied', '🚌 Bus', '🚗 Voiture']],
   ['Plutôt…', ['🎤 Karaoké', '🎲 Jeux de société']], ['Si tu gagnes au loto…', ['🏝️ Je pars', '💼 Je continue à bosser']], ['Les frites avec…', ['🍅 Ketchup', '🥚 Mayo', '🧂 Rien']],
