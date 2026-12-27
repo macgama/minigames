@@ -19,7 +19,7 @@ export const limitOf = (secs, fixed = 0) => (fixed || Math.min(110, Math.max(60,
 export function directScene({ icon, title, players, ms, diff = false, mood = 'stade' }) {
   const n = players.length, two = n > 8, H = two || n > 6 ? 58 : 74, rowsN = two ? Math.ceil(n / 2) : n;
   const st = new Map(players.map((p, i) => {
-    const bar = h('i.trail'), run = h('div.run', ride(mood, p.color), avatar(p, H - 30)), txt = h('b.val', { translate: 'no' }, '–'), pos = h('span.pos'), tag = h('span.tag');
+    const bar = h('i.trail'), run = h('div.run', ride(mood, p.color), avatar(p, H - 30)), txt = h('b.val', '–'), pos = h('span.pos'), tag = h('span.tag');
     const el = h('div.dr-row', { style: { '--pc': p.color } }, pos, h('span.nm', { translate: 'no' }, p.name), h('div.lane', bar, h('div.way', run)), tag, txt);
     return [p, { el, txt, pos, tag, v: null, done: false, i }];
   }));

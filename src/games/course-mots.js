@@ -2,7 +2,7 @@ import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { makeRng, todayKey } from '../core/rng.js';
 import { joinOnline, offlineNotice } from '../core/online.js';
-import { L } from '../core/i18n.js';
+import { L, t } from '../core/i18n.js';
 
 const PTS = { 3: 10, 4: 20, 5: 40, 6: 70, 7: 150, 8: 250 };
 let dictP = null;
@@ -41,7 +41,7 @@ export default {
       const possible = [...dict.words].filter((w) => fits(w, pool));
       totalPossible += possible.length;
       const byLen = {}; possible.forEach((w) => (byLen[w.length] = (byLen[w.length] || 0) + 1));
-      let letters = R.shuffle([...base]), picked = [], found = [], left = DURATION, combo = 0, lastT = 0, hints = 2, hinted = '';
+      let letters = R.shuffle([...base]), picked = [], found = [], left = DURATION, combo = 0, lastT = 0, hints = 2, hinted = '', hintLen = 0;
       const word = h('div', { style: { minHeight: '60px', display: 'flex', gap: '6px', justifyContent: 'center', alignItems: 'center', fontSize: '34px', fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase' } });
       const tiles = h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap', maxWidth: '560px' } });
       const foundEl = h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '6px', justifyContent: 'center', maxWidth: '560px', maxHeight: '16vh', overflowY: 'auto' } });
@@ -56,7 +56,7 @@ export default {
       const say = (t, c) => { fb.textContent = t; fb.style.color = c; };
 
       function paint() {
-        word.replaceChildren(...(picked.length ? picked.map((i) => h('span', letters[i])) : [h('span.faint', { style: { fontSize: '18px', letterSpacing: 0, textTransform: 'none', fontWeight: 500 } }, hinted ? `Indice : ${hinted.toUpperCase()}…` : 'Touche les lettres…')]));
+        word.replaceChildren(...(picked.length ? picked.map((i) => h('span', letters[i])) : [h('span.faint', { style: { fontSize: '18px', letterSpacing: 0, textTransform: 'none', fontWeight: 500 } }, hinted ? t(`Indice : ${hinted.toUpperCase()}…`).replace('…', t(` (${hintLen} lettres)`) + '…') : 'Touche les lettres…')]));
         tiles.replaceChildren(...letters.map((l, i) => h('button', { disabled: picked.includes(i), onclick: () => { picked.push(i); sfx.tap(); paint(); },
           style: { width: 'clamp(40px,11vw,64px)', aspectRatio: '1', borderRadius: '16px', border: 0, fontSize: 'clamp(22px,6vw,32px)', fontWeight: 800, textTransform: 'uppercase', color: '#1b1450', background: 'linear-gradient(180deg,#fff,#dcd6ff)', boxShadow: '0 6px 0 #9b8cff, 0 10px 20px rgba(0,0,0,.3)', opacity: picked.includes(i) ? 0.25 : 1, transform: picked.includes(i) ? 'translateY(4px)' : '' } }, l)));
         foundEl.replaceChildren(...found.map((w) => h('span.chip', { style: { color: 'var(--text)' } }, w.toUpperCase(), h('small.faint', ' +' + PTS[w.length]))));
@@ -70,7 +70,7 @@ export default {
         if (!hints) return;
         const cand = possible.filter((w) => !found.includes(w) && w.length >= 5).sort((a, b) => b.length - a.length);
         if (!cand.length) return say('Plus d’indice utile', 'var(--warn)');
-        const w = cand[0]; hints--; hinted = w.slice(0, 2) + ` (${w.length} lettres)`; score = Math.max(0, score - 10);
+        const w = cand[0]; hints--; hinted = w.slice(0, 2); hintLen = w.length; score = Math.max(0, score - 10);
         say(`Indice : un mot de ${w.length} lettres commence par ${w.slice(0, 2).toUpperCase()} (−10)`, '#ffd23f'); sfx.click(); paint(); sendScore();
       }
       function submit() {

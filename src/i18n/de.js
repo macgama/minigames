@@ -1,7 +1,12 @@
 /** Traductions en allemand (de-DE, tutoiement, guillemets „…“) : 'texte français': 'traduction'. Voir docs/TRADUCTION.md. */
 export default {
+  "euros": "Euro",
   // divers
   "CIBLE": "ZIEL",
+  "CLASSEMENT": "RANGLISTE",
+  "PAIRES": "PAARE",
+  "FINALE": "FINALE",
+  "DESSINE": "ZEICHNE",
   "{0} pièce d’or": "{0} Goldmünze",
   "{0} pièces d’or": "{0} {0:Goldmünze|Goldmünzen}",
   "{0} (écart {1}, {2} s)": "{0} (Abweichung {1}, {2} s)",
@@ -16679,7 +16684,7 @@ export default {
   "🔈 Touche « Réécouter » pour lancer le son.": "🔈 Tippe auf „Noch mal hören“, um den Ton zu starten.",
   "SON {0}/{1}": "KLANG {0}/{1}",
   "🎵 Quel est cet air ?": "🎵 Welche Melodie ist das?",
-  "👂 Quel est ce bruit ?": "👂 Welches Geräusch ist das?",
+  "👂 Quel est ce bruit ?": "👂 Was ist das für ein Geräusch?",
   "Oreille d’or": "Goldenes Ohr",
   "Fine oreille": "Feines Gehör",
   "Tends encore l’oreille": "Spitz die Ohren noch mehr",

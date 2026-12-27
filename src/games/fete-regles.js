@@ -34,7 +34,7 @@ const stack = (list, on = 0) => phone(h('span.stack', list.map(([txt, c], i) => 
 const pad = (n) => phone(h('span.typed', n), { cls: 'num' });
 const then = () => h('i.then', '→');
 const both = (...kids) => h('span.pair', kids);
-const big = (txt, cls = '') => h('b.big', { class: cls, translate: 'no' }, txt);
+const big = (txt, cls = '') => h('b.big', { class: cls, ...(/\p{L}{3}/u.test(txt) ? {} : { translate: 'no' }) }, txt);
 /** Éliminé ou annulé : grisé, avec une croix dans le coin. */
 const out = (kid) => h('span.pair.out', kid, h('i.no.small', '✕'));
 

@@ -62,6 +62,7 @@ export const nth = (n) => n + (isEn ? ordinal(n) : lang === 'de' ? '.' : lang ==
 
 // Contenus propres à une langue, chargés avant les jeux (src/data/de/index.js…)
 let content = {};
+let themes = new Set(); // thèmes de Mots Mêlés et Mot Caché, écrits directement dans la langue
 /** Contenu propre à la langue active (Mots Mêlés, rébus…), ou `other` si elle n'en a pas. */
 export const local = (key, other) => content[key] ?? other;
 /** Remplace, dans une liste de questions, celles qui ne parlent qu'aux francophones (même rang, même nombre). */
@@ -124,7 +125,7 @@ export function compile(dict, to = 'en') {
 const ordinal = (n) => (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 
 // « 🧩 Mini-golf » : s'écrit pareil en anglais, mais fait partie du dictionnaire
-const known = (s) => exact.has(s.replace(/^[^\p{L}\d]+/u, ''));
+const known = (s) => exact.has(s.replace(/^[^\p{L}\d]+/u, '')) || themes.has(s.toUpperCase());
 
 /** Le gabarit au texte fixe le plus long gagne : « {0} est le plus rapide ! » passe avant « Joueur {0} ». */
 function tryAll(s) {
@@ -254,6 +255,14 @@ const numbers = (s) => (english && /\d[,\u00a0\u202f ]\d/.test(s)
 /** Traduction d'un texte, quelle que soit la langue active (dictionnaire déjà chargé par compile). */
 export const translate = (s) => numbers(core(s));
 
+/** Une traduction plus longue que le français peut sortir du canvas : largeur où la faire tenir, ou 0 si elle tient déjà. */
+function roomFor(g, measure, s, x) {
+  const m = g.getTransform(); if (m.b || m.c || m.a <= 0) return 0;
+  const W = g.canvas.width, X = m.a * x + m.e, al = g.textAlign;
+  const room = ((al === 'center' ? 2 * Math.min(X, W - X) : al === 'right' || al === 'end' ? X : W - X) / m.a) * 0.96, w = measure.call(g, s).width;
+  return w > room && room > w * 0.6 ? room : 0; // moins de 60 % : une étiquette qui sort de l'écran avec son objet, on n'y touche pas
+}
+
 /** Traduit un texte dans la langue active (inchangé en français ou s'il est inconnu). */
 export function t(s) {
   if (lang === 'fr' || typeof s !== 'string' || !s) return s;
@@ -305,9 +314,14 @@ function walk(root) {
 function patchGlobals() {
   for (const C of [window.CanvasRenderingContext2D, window.OffscreenCanvasRenderingContext2D]) {
     if (!C) continue;
+    const measure = C.prototype.measureText;
     for (const fn of ['fillText', 'strokeText', 'measureText']) {
       const orig = C.prototype[fn];
-      if (orig) C.prototype[fn] = function (text, ...rest) { return orig.call(this, typeof text === 'string' ? t(text) : text, ...rest); };
+      if (orig) C.prototype[fn] = function (text, ...rest) {
+        const s = typeof text === 'string' ? t(text) : text;
+        if (s !== text && fn !== 'measureText' && rest.length === 2 && s.length > 14) { const w = roomFor(this, measure, s, rest[0]); if (w) rest.push(w); }
+        return orig.call(this, s, ...rest);
+      };
     }
   }
   for (const fn of ['alert', 'confirm', 'prompt']) {
@@ -336,6 +350,7 @@ export async function initI18n() {
   if (lang === 'fr') return;
   const [{ default: dict }, own] = await LOAD[lang]();
   content = own?.default || {};
+  themes = new Set(Object.keys({ ...content.meles, ...content.cache }).map((x) => x.toUpperCase()));
   compile(dict, lang);
   patchGlobals();
   walk(document.documentElement);

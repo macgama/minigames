@@ -19,7 +19,9 @@ const all = process.argv.includes('--all');
 const missing = new Map();
 for (const [text, v] of extract()) {
   if (text in en || SAME.has(text)) continue;
-  if (v.kind === 'word' && !all) continue;
+  // Un mot isolé est souvent un identifiant ; tout en majuscules dans un jeu, il est sans doute affiché (« CLASSEMENT »).
+  const crie = /^[A-ZÀ-Ý]{4,}$/.test(text) && [...v.files].some((f) => /games[\\/](?!mots-meles|mot-cache)/.test(f));
+  if (v.kind === 'word' && !all && !crie) continue;
   const f = [...v.files].sort()[0];
   if (!missing.has(f)) missing.set(f, []);
   missing.get(f).push(text);

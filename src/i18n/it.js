@@ -1,7 +1,15 @@
 /** Traductions en italien (tutoiement, guillemets «…») : 'texte français': 'traduction'. Voir docs/TRADUCTION.md. */
 export default {
+  "euros": "euro",
+  "Captain America": "Capitan America",
+  "Porto": "Oporto",
+  "La Marseillaise": "La Marsigliese",
   // divers
   "CIBLE": "BERSAGLIO",
+  "CLASSEMENT": "CLASSIFICA",
+  "PAIRES": "COPPIE",
+  "FINALE": "FINALE",
+  "DESSINE": "DISEGNA",
   "{0} pièce d’or": "{0} moneta d’oro",
   "{0} pièces d’or": "{0} {0:moneta|monete} d’oro",
   "{0} (écart {1}, {2} s)": "{0} (scarto {1}, {2} s)",

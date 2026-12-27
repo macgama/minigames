@@ -124,7 +124,15 @@ section { margin-bottom: 48px; }
 .game-header .title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
 .game-header .title h1 { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .game-header .title .emoji { font-size: 24px; }
+/* Téléphone : quand le chrono et le score prennent toute la place, l'emoji s'efface au lieu de passer dessous. */
+.game-header .title:not(:has(.fete-left)) { container: titre / inline-size; }
+@container titre (max-width: 30px) { .game-header .title .emoji, .game-header .title h1 { display: none; } }
 .hud { display: flex; gap: 8px; align-items: center; }
+/* Petit écran : les pastilles rétrécissent, jamais les boutons. */
+.game-header .btn-icon { flex: none; }
+.game-header .hud { min-width: 0; }
+.game-header .hud .chip { min-width: 0; overflow: hidden; }
+@media (max-width: 480px) { .game-header, .game-header .hud { gap: 6px; } .game-header .hud .chip { padding-inline: 8px; font-size: 12px; } .game-header .btn-icon { width: 36px; } }
 .hud .chip { background: rgba(0, 0, 0, 0.3); color: var(--text); font-variant-numeric: tabular-nums; }
 .stage { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .stage :is(input, textarea) { user-select: text; -webkit-user-select: text; }

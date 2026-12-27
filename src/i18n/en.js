@@ -6,6 +6,7 @@
  * Regroupé par fichier source (premier fichier où le texte apparaît).
  */
 export default {
+  "euros": "euros",
   "{0} jeux à lancer ici": "{0} games to play here",
   "Et {0} autres dans le Mode Fête": "And {0} more in Party Mode",
   // Accueil : trois entrées, thèmes, Mode solo
@@ -17774,6 +17775,10 @@ export default {
   "La soirée continue sans vous. Vous pourrez revenir avec le même lien.": "The party goes on without you. You can come back with the same link.",
   "Rester": "Stay",
   "CIBLE": "TARGET",
+  "CLASSEMENT": "LEADERBOARD",
+  "PAIRES": "PAIRS",
+  "FINALE": "FINAL",
+  "DESSINE": "DRAW",
   "Tape pour lâcher ton bloc bien au-dessus de la tour : ce qui dépasse tombe. La tour la plus haute gagne.": "Tap to drop your block right above the tower: anything sticking out falls off. The tallest tower wins.",
   "🏗️ La tour": "🏗️ The tower",
   "🏗️ Tape pour lâcher ton bloc !": "🏗️ Tap to drop your block!",

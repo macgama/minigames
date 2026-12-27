@@ -167,7 +167,7 @@ export function distance(root, params) {
       h('button.fd-way', { class: phone ? '' : 'best', onclick: go(big) }, h('span.ic', '📺'), h('b', 'Cet appareil sert de grand écran'), h('small', 'Pour un ordinateur ou une télé. Chacun joue avec son téléphone, seul ou à plusieurs.')),
     ];
     box.replaceChildren(h('div.fd-info', h('div.logo', h('span.logo-mark', { html: icon('logo') }), 'Minigames'), h('div.big-msg', '🌍 La soirée à distance'), h('p.muted', { style: { maxWidth: '520px' } }, 'Tu vas voir le même grand écran que l’organisateur, en direct. Comment joues-tu ?'),
-      h('div.fd-ways', phone ? ways : ways.reverse()), h('p.faint', { translate: 'no' }, `Salon ${room}`), homeBtn()));
+      h('div.fd-ways', phone ? ways : ways.reverse()), h('p.faint', `Salon ${room}`), homeBtn()));
   }
   if (room.length !== 4) box.append(h('div.fd-info', h('div', { style: { fontSize: '56px' } }, '🔗'), h('div.big-msg', 'Lien incomplet'), h('p.muted', 'Demande à l’organisateur de renvoyer l’invitation.'), h('a.btn', { href: '#/' }, 'Accueil')));
   else if (hosting) { protect('La partie est gardée sur cet appareil : vous pourrez la reprendre.'); host(); } else choose();
