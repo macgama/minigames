@@ -12,6 +12,8 @@ import { onlineName } from './who.js';
 import { boardsOf, worldBoardId } from './world-catalog.js';
 import { account, accountReady, openAccount } from './compte.js';
 import { todayKey } from './rng.js';
+import { noteWorldRank } from './progress.js';
+import { achList } from './ach-list.js';
 
 const DEFAULT_API = 'https://pixelsports.manigames.online/api';
 const api = () => {
@@ -74,6 +76,7 @@ export function worldBlock(board, { send = null, sent = null, fmt = String, titl
     if (!v) { status.textContent = 'Classement mondial injoignable pour le moment.'; return; }
     status.textContent = v.me ? `Tu es ${ord(v.me.rank)} sur ${v.total} joueur${v.total > 1 ? 's' : ''}.` : `${v.total} joueur${v.total > 1 ? 's' : ''} classé${v.total > 1 ? 's' : ''}.`;
     list.replaceChildren(...boardRows(v, fmt));
+    const got = v.me && achList(noteWorldRank(board, v.me.rank, v.total)); if (got) box.append(got);
   })();
   return box;
 }

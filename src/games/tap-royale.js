@@ -226,7 +226,7 @@ export default {
     const end = (rank, isOnline = false) => {
       const avg = times.length ? Math.round((times.reduce((a, b) => a + b, 0) / times.length) * 1000) : null;
       ctx.end({
-        score: 101 - rank, display: `#${rank}`, emoji: rank === 1 ? '👑' : rank <= 10 ? '🥈' : '💀', win: rank === 1,
+        score: 101 - rank, display: `#${rank}`, emoji: rank === 1 ? '👑' : rank <= 10 ? '🥈' : '💀', win: rank === 1, online: isOnline && net?.humans > 1 ? { win: rank === 1 } : undefined,
         board: daily ? 'jour' : null,
         title: rank === 1 ? 'TOP 1 ! Couronné !' : rank <= 3 ? 'Sur le podium !' : rank <= 10 ? 'Top 10, respect' : 'Éliminé',
         label: `${daily ? 'Royale du jour · ' : isOnline ? 'En ligne · ' : ''}Classement final sur 100 · ${round} manches${avg ? ` · moyenne ${avg} ms` : ''}`,
