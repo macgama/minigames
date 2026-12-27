@@ -4,6 +4,7 @@ import { h, clear, sleep } from './core/dom.js';
 import { sfx, vibrate } from './core/sfx.js';
 import { confetti, toast } from './core/fx.js';
 import { getBest, submitScore } from './core/store.js';
+import { achList } from './core/ach-list.js';
 import { worldLine, worldPanels, worldRecord } from './core/worldboard.js';
 import { boardOfMode, recordOfMode, GROUP_ONLY } from './core/world-catalog.js';
 import { defiDuJour, noteDefi } from './core/defi-jour.js';
@@ -220,7 +221,7 @@ export function mountGame(root, meta, party = null) {
         const lower = res.lowerIsBetter ?? meta.lowerIsBetter;
         const rec = res.score != null && res.record !== false ? submitScore(key, res.score, res.display ?? String(res.score), lower, replay) : null;
         const beat = challenge && res.score != null && (challenge.board || null) === board && (lower ? res.score < challenge.score : res.score > challenge.score);
-        const prog = recordGame({ ...meta, medals: medalsOf(meta, board), lowerIsBetter: lower }, { score: res.score, multi: res.multi, feats: res.feats, isRecord: rec?.isRecord, beatChallenge: beat }, GAMES);
+        const prog = recordGame({ ...meta, medals: medalsOf(meta, board), lowerIsBetter: lower }, { score: res.score, multi: res.multi, feats: res.feats, isRecord: rec?.isRecord, beatChallenge: beat, online: res.online, feteUid: res.feteUid }, GAMES);
         const defi = noteDefi(meta, board, day, res);
         stop();
         results({ ...res, defi }, rec, mode, seed, prog, beat, board, key, lower, day, replay);
@@ -282,7 +283,7 @@ export function mountGame(root, meta, party = null) {
         xpBar,
         h('div.xp-lines', prog.lines.slice(0, 4).map(([t, x]) => h('span', t, ` +${x}`)))),
       prog.levelUp && h('div.levelup.anim-pop', `⬆️ Niveau ${prog.levelUp.to} !`, prog.levelUp.avatars.length ? ` Nouvel avatar : ${prog.levelUp.avatars.join(' ')}` : ''),
-      prog.achievements.length > 0 && h('div.ach-list', prog.achievements.map((a) => h('div.ach.anim-pop', h('span', a.icon), h('div', h('b', a.name), h('small', a.desc))))),
+      achList(prog.achievements),
       prog.quests.length > 0 && h('p.quest-done', `📜 Quête du jour accomplie ×${prog.quests.length}`),
       canChallenge && h('div.challenge-send', nameInput, h('button.btn', { onclick: sendChallenge, html: '⚔️ Défier un ami' })),
       h('div.btn-row',

@@ -86,7 +86,7 @@ export default {
       const a = (i / N) * Math.PI * 2 + Math.PI / 4;
       return { id: i, x: Math.cos(a) * 24, y: Math.sin(a) * 24, vx: 0, vy: 0, ang: a + Math.PI, spin: (i % 2 ? -1 : 1) * (3.2 + roundNo * 0.15), r: 6.2, cd: 0, alive: true, fall: 0, human: i < humans, color: PCOLORS[i], emoji: PEMOJI[i], outAt: 0, flash: 0, pw: null, pwT: 0, lastHit: -1 };
     });
-    const onlineEnd = (champ) => ctx.end({ multi: true, record: false, win: champ === mine, emoji: champ === mine ? '🏆' : PEMOJI[champ], display: champ === mine ? 'Gagné' : name(champ).replace(' (toi)', ''),
+    const onlineEnd = (champ) => ctx.end({ multi: true, record: false, online: humans > 1 ? { win: champ < 0 ? null : champ === mine } : undefined, win: champ === mine, emoji: champ === mine ? '🏆' : PEMOJI[champ], display: champ === mine ? 'Gagné' : name(champ).replace(' (toi)', ''),
       title: champ === mine ? 'Yokozuna en ligne !' : `${name(champ)} remporte le tournoi`, label: `En ligne · ${wins.map((w, i) => `${PEMOJI[i]} ${w}`).join('   ')}` });
     const roundOverlay = async (winner) => {
       paintScore();
