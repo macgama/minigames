@@ -4,8 +4,8 @@ import { h, clear, sleep } from './core/dom.js';
 import { sfx, vibrate } from './core/sfx.js';
 import { confetti, toast } from './core/fx.js';
 import { getBest, submitScore } from './core/store.js';
-import { worldLine, worldRecord } from './core/worldboard.js';
-import { boardOfMode } from './core/world-catalog.js';
+import { worldLine, worldPanels, worldRecord } from './core/worldboard.js';
+import { boardOfMode, recordOfMode, GROUP_ONLY } from './core/world-catalog.js';
 import { share } from './core/share.js';
 import { canParty, canPartyNow, trialState, trialLeft, startTrial, TRIAL_MS, OFFERS } from './core/premium.js';
 import { makeRng, todayKey } from './core/rng.js';
@@ -98,18 +98,30 @@ export function mountGame(root, meta, party = null) {
     }, m.label)));
     const world = h('p.world-line');
     const modeDesc = h('p.faint', { style: { fontSize: '14px', minHeight: '1.2em' } });
-    const paintModeDesc = () => { modeDesc.textContent = meta.modes?.find((m) => m.id === mode)?.desc || ''; worldLine(world, meta, boardOfMode(meta, mode), (v) => fmtOf(meta)(v, boardOfMode(meta, mode))); };
-    const best = getBest(meta.id);
+    const paintModeDesc = () => { modeDesc.textContent = meta.modes?.find((m) => m.id === mode)?.desc || ''; paintBoards(); };
+    // médailles, record personnel et classements du mode choisi
+    const mine = h('div.mine'), panels = h('div.boards');
+    const paintBoards = () => {
+      const board = boardOfMode(meta, mode), f = fmtOf(meta);
+      const own = recordOfMode(meta, mode); // undefined : mode à plusieurs, sans record
+      const best = own === undefined ? null : getBest(own ? `${meta.id}:${own}` : meta.id), th = medalsOf(meta, own);
+      const row = own !== undefined && medalRow(meta, own, best && th ? medalFor({ medals: th, lowerIsBetter: best.low ?? meta.lowerIsBetter }, best.score) : 0);
+      mine.replaceChildren(...[row, best && h('p.faint', `Ton record : ${best.display}`)].filter(Boolean));
+      worldLine(world, meta, board, (v) => f(v, board));
+      worldPanels(panels, meta, mode, f);
+    };
     const card = h('div.card.intro-card',
       h('div.tile', meta.emoji), h('h2', meta.title), h('p.muted', meta.tagline),
+      h('div.facts', h('span.chip', '⏱ ' + meta.duration), h('span.chip', '👤 ' + meta.players), meta.modes?.some((m) => m.id === 'online') && h('span.chip', '🛰️ En ligne')),
       world,
       challenge && h('div.challenge-banner', h('span', '⚔️'), h('div', h('b', `${challenge.name} te défie !`), h('div', `Score à battre : ${challenge.display}`))),
       h('ol.rules', meta.rules.map((r, i) => h('li', h('span', i + 1), h('span', r)))),
       seg, meta.modes && modeDesc,
-      medalRow(meta, null, bestMedal(meta.id)),
-      meta.online && h('p.note', '🛰️ ', meta.online),
+      mine,
       h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => { if (isParty && !canPartyNow()) { stop(); clear(stage); return intro(); } sfx.unlock(); sfx.go(); start(mode); } }, challenge ? 'Relever le défi' : 'Jouer'),
-      best && h('p.faint', `Ton record : ${best.display}`));
+      panels,
+      meta.online && h('p.note', meta.online),
+      GROUP_ONLY.has(meta.id) && !isParty && h('p.note', '🎉 Avec un téléphone par joueur : ', h('a', { href: '#/jeu/mode-fete' }, 'choisis ce jeu dans le Mode Fête')));
     paintModeDesc();
     stage.append(h('div.overlay', card));
   }
