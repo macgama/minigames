@@ -162,7 +162,7 @@ function play(ctx, L) {
       const ok = cs100 >= 150 && cs100 <= 20000;
       const run = path.filter((_, i) => i % 2 === 0);
       const fmtT = (v) => `${(v / 100).toFixed(2).replace('.', ',')} s`;
-      const extra = ok ? worldBlock(TRACK, { send: () => submitGhost(TRACK, cs100, run), fmt: fmtT, title: L.daily ? '🌍 Labyrinthe du jour : classement mondial' : `🌍 Niveau ${L.k} : records du monde` }) : null;
+      const extra = ok ? worldBlock(TRACK, { send: () => submitGhost(TRACK, cs100, run), fmt: fmtT, choose: L.daily ? null : cs100, title: L.daily ? '🌍 Labyrinthe du jour : classement mondial' : `🌍 Niveau ${L.k} : records du monde` }) : null;
       if (L.daily) return ctx.timeout(() => ctx.end({ score: Math.round(t * 100), lowerIsBetter: true, board: 'jour', display: T, emoji: '🌀', win: beat, title: 'Labyrinthe du jour réussi !', label: `${nGems}/3 💎 · ${falls} chute${falls > 1 ? 's' : ''} · même labyrinthe pour tous aujourd’hui`, feats: [nGems === 3 && falls === 0 && 'propre'].filter(Boolean), extra }), 400);
       const prog = store.get('gravite:prog', {}); const old = prog[L.k];
       prog[L.k] = { stars: Math.max(stars, old?.stars || 0), time: Math.min(t, old?.time ?? Infinity) }; store.set('gravite:prog', prog);

@@ -4,7 +4,7 @@ import { GAMES, byId } from './games/index.js';
 import { themeOf, themesIn, playableAlone, partyCount } from './games/themes.js';
 import { getBest, store } from './core/store.js';
 import { icon } from './icons.js';
-import { OFFERS, PRODUCT, PARTY_FREE, salesOpen, testMode, isPremium, hasPremium, hasPass, passUntil, premiumUntil, me, checkout, managePremium, trialState, trialLeft } from './core/premium.js';
+import { OFFERS, PRODUCT, FREE_PARTY_GAMES, salesOpen, testMode, isPremium, hasPremium, premiumUntil, freePartyNext, me, checkout, managePremium } from './core/premium.js';
 import { toast, confetti } from './core/fx.js';
 import { installPrompt } from './pwa.js';
 import { profile, saveProfile, streak, dailyQuests, questLabel, questGoal, bestMedal, MEDALS, medalCount, ACHIEVEMENTS, unlockedAchievements, AVATARS } from './core/progress.js';
@@ -23,7 +23,7 @@ export function topbar() {
     installPrompt.available() && h('button.btn.btn-sm.hide-sm', { onclick: () => installPrompt.prompt(), html: icon('download', 18) + ' Installer' }),
     (() => { const p = profile(); const s = streak(); return h('a.btn.btn-sm.btn-ghost.tb-profile', { href: '#/profil', 'aria-label': `Mon profil, niveau ${p.lvl}` }, h('span', { class: crownClass(), style: { fontSize: '20px' } }, p.avatar), h('span', h('span.tb-niv', 'Niv. '), p.lvl), s.n > 0 && h('span.hide-sm', `🔥${s.n}`)); })(),
     accountButton(),
-    salesOpen() && h('a.chip.chip-premium.tb-offres', { href: '#/premium', 'aria-label': prem ? 'Premium' : 'Offres', style: { textDecoration: 'none', height: '36px' } }, '★', h('span.tb-lbl', prem ? 'Premium' : 'Offres'))));
+    salesOpen() && h('a.chip.chip-premium.tb-offres', { href: '#/premium', 'aria-label': prem ? 'Jeu complet' : 'Acheter le jeu', style: { textDecoration: 'none', height: '36px' } }, '★', h('span.tb-lbl', prem ? 'Jeu complet' : 'Acheter'))));
 }
 
 /** Couronne du Défi du jour sur l'avatar (24 h pour les 3 premiers). */
@@ -65,7 +65,7 @@ function gameCard(g, i) {
   return h('a.game-card', { href: `#/jeu/${g.id}`, style: { '--c1': g.c1, '--c2': g.c2, animationDelay: `${Math.min(i, 12) * 30}ms` } },
     h('div.game-art',
       h('span.num', String(g.num).padStart(2, '0')),
-      h('div.badges', g.isNew && h('span.chip', '✨', h('span.lbl', ' Nouveau')), g.premium === 'pass' && !PARTY_FREE && h('span.chip', '🎟️', h('span.lbl', ' Pass')), g.cat.includes('enligne') && h('span.chip', '🛰️', h('span.lbl', ' En ligne'))),
+      h('div.badges', g.isNew && h('span.chip', '✨', h('span.lbl', ' Nouveau')), g.cat.includes('enligne') && h('span.chip', '🛰️', h('span.lbl', ' En ligne'))),
       h('span.emoji', { 'aria-hidden': 'true' }, g.emoji),
       bestMedal(g.id) > 0 && h('span.medal-mini', { title: 'Meilleure médaille' }, MEDALS[bestMedal(g.id) - 1].icon)),
     h('div.game-body',
@@ -157,25 +157,20 @@ function offers() {
   const premiumAction = () => {
     if (!open) return soon();
     if (m?.lifetime) return h('div.owned-box',
-      h('p.owned', '✓ Premium à vie, merci !'),
+      h('p.owned', '✓ Tu as le jeu complet, merci !'),
       m?.manage && h('button.btn.btn-sm', { onclick: manage, disabled: !!busy }, 'Mes reçus'));
     // ancien abonnement de test (décembre 2026) : on l'affiche tant qu'il court
     if (hasPremium()) return h('div.owned-box',
-      h('p.owned', `✓ Premium actif jusqu’au ${fmtDate(premiumUntil())}${m?.ending ? ' (résilié)' : ''}`),
+      h('p.owned', `✓ Jeu complet jusqu’au ${fmtDate(premiumUntil())}${m?.ending ? ' (résilié)' : ''}`),
       m?.manage && h('button.btn.btn-sm', { onclick: manage, disabled: !!busy }, 'Gérer mon abonnement'));
     return h('div.buy-row',
-      h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => buy(PRODUCT.premium), disabled: !!busy }, busy === PRODUCT.premium ? 'Ouverture du paiement…' : `Acheter Premium · ${OFFERS.premium.price}`));
+      h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => buy(PRODUCT.premium), disabled: !!busy }, busy === PRODUCT.premium ? 'Ouverture du paiement…' : `Acheter le jeu · ${OFFERS.premium.price}`));
   };
-  const passAction = () => {
-    if (PARTY_FREE) return h('div.owned-box', h('p.owned', '✓ Gratuit pour tous en ce moment, sans limite de temps'), h('a.btn.btn-lg.btn-block', { href: '#/jeu/mode-fete' }, '🎉 Jouer au Mode Fête'));
-    if (!open) return soon();
-    if (hasPremium()) return h('p.owned', '✓ Inclus dans ton Premium');
-    const t = trialState();
+  const freeAction = () => {
+    const next = open && !isPremium() && freePartyNext();
     return h('div.owned-box',
-      hasPass() && h('p.owned', `✓ Pass actif jusqu’à ${fmtTime(passUntil())}`),
-      !hasPass() && t !== 'over' && h('a.btn.btn-block', { href: '#/jeu/mode-fete' }, t === 'running' ? `Essai en cours · encore ${Math.ceil(trialLeft() / 60000)} min` : 'Essayer gratuitement 10 min'),
-      h('button.btn.btn-lg.btn-block', { onclick: () => buy(PRODUCT.pass), disabled: !!busy, style: { background: 'linear-gradient(120deg,#4cc9f0,#3ddc97)', color: '#06281c', border: 0 } },
-        busy === PRODUCT.pass ? 'Ouverture du paiement…' : hasPass() ? 'Prolonger de 24 h' : 'Acheter le Pass Soirée'));
+      next ? h('p.muted', { style: { margin: 0, fontSize: '14px' } }, `Ta prochaine partie gratuite : ${fmtTime(next)}`) : '',
+      h('a.btn.btn-lg.btn-block', { href: '#/jeu/mode-fete' }, '🎉 Jouer au Mode Fête'));
   };
   return h('div',
     open && testMode() && h('p.panel.test-banner', '🧪 Paiements de test (réservés aux testeurs) : carte 4242 4242 4242 4242, date future, n’importe quel code. Aucun argent n’est débité.'),
@@ -187,12 +182,14 @@ function offers() {
         h('ul', OFFERS.premium.perks.map((p) => h('li', p))),
         premiumAction()),
       h('div.offer.party.panel',
-        h('span.chip', { style: { alignSelf: 'flex-start' } }, PARTY_FREE ? '🎉 Offert' : '🎟️ Pour un soir'),
-        h('h3', PARTY_FREE ? 'Mode Fête' : OFFERS.pass.name),
-        h('div.price', PARTY_FREE ? 'Gratuit' : OFFERS.pass.price, h('small', PARTY_FREE ? ' · en ce moment' : ' · valable ' + OFFERS.pass.duration)),
-        h('ul', (PARTY_FREE ? OFFERS.pass.perks.slice(2, 4) : OFFERS.pass.perks).map((p) => h('li', p))),
-        passAction())),
-    open && h('p.muted.small-print', 'Paiement sécurisé par Stripe (carte, TWINT, Apple Pay, Google Pay). Achats rattachés à ton compte ManiGames, valables sur tous tes appareils. Pas d’abonnement : tu paies une fois.'));
+        h('span.chip', { style: { alignSelf: 'flex-start' } }, '🎉 Pour tous'),
+        h('h3', 'Sans le jeu'),
+        h('div.price', 'Gratuit', h('small', open ? ' · pour toujours' : ' · tout est offert en ce moment')),
+        h('ul', (open
+          ? [`Les ${CATALOGUE.length} jeux solo, en ligne`, 'Rejoindre une partie du Mode Fête avec ton téléphone', `Créer une partie courte du Mode Fête (${FREE_PARTY_GAMES} jeux au hasard) toutes les 24 heures`, 'Classement mondial : un score par jeu, celui que tu choisis']
+          : [`Les ${CATALOGUE.length} jeux, en ligne`, 'Le Mode Fête, sans limite', 'Rejoindre une partie avec ton téléphone : rien à installer']).map((p) => h('li', p))),
+        freeAction())),
+    open && h('p.muted.small-print', 'Paiement sécurisé par Stripe (carte, TWINT, Apple Pay, Google Pay). Achat rattaché à ton compte ManiGames, valable sur tous tes appareils. Pas d’abonnement : tu paies une fois.'));
 }
 
 async function buy(productId) {
@@ -220,7 +217,9 @@ export function premiumPage(root) {
   clear(root).append(topbar(), h('div.container.page',
     h('a.back-link', { href: '#/', html: icon('back', 18) + ' Tous les jeux' }),
     h('h1', 'Jouer sans pub, ', h('span.grad-text', 'soutenir le projet')),
-    h('p.muted', { style: { marginBottom: '28px', maxWidth: '60ch' } }, PARTY_FREE ? `Les ${CATALOGUE.length} jeux restent gratuits en ligne, et le Mode Fête l’est aussi en ce moment. ${salesOpen() ? 'Premium (achat unique) ajoute le jeu hors ligne et les archives du Code du Jour.' : 'Les offres arrivent bientôt.'}` : `Les ${CATALOGUE.length} jeux restent gratuits en ligne. Deux options pour aller plus loin : Premium (achat unique : jeu hors ligne, archives…) pour les joueurs réguliers, et le Pass Soirée pour un soir de fête avec le Mode Fête multi-écrans. ${salesOpen() ? 'Sans pub, pour toujours.' : 'Les offres arrivent bientôt. En attendant, tout est offert : Mode Fête, jeu hors ligne et archives du Code du Jour.'}`),
+    h('p.muted', { style: { marginBottom: '28px', maxWidth: '60ch' } }, salesOpen()
+      ? `Tous les jeux solo sont gratuits, et tes invités ne paient jamais rien. Le jeu complet, acheté une fois, débloque le Mode Fête sans limite et ton meilleur score au classement mondial. Sans pub, pour toujours.`
+      : `Les ${CATALOGUE.length} jeux et le Mode Fête sont offerts à tous en ce moment. Le jeu complet arrive bientôt.`),
     offers(),
     salesOpen() && !account() && h('div.panel.lock-card', { style: { marginTop: '24px' } },
       h('span.icon', '👤'),
@@ -277,6 +276,6 @@ export function profilePage(root) {
       h('div.ach-grid', all.map((a) => h('div.ach', { class: ach[a.id] ? '' : 'locked' }, h('span', a.icon), h('div', h('b', a.name), h('small', a.desc + (a.game ? ` · ${a.game}` : ''))))))),
     salesOpen() && h('div.panel.lock-card', { style: { marginTop: '8px' } },
       h('span.icon', isPremium() ? '📈' : '🔒'),
-      h('div', { style: { flex: 1 } }, h('b', 'Statistiques avancées'), h('p.muted', { style: { fontSize: '14px' } }, 'Courbes de progression et comparaison avec tes amis, avec Premium.')),
+      h('div', { style: { flex: 1 } }, h('b', 'Statistiques avancées'), h('p.muted', { style: { fontSize: '14px' } }, 'Courbes de progression et comparaison avec tes amis, avec le jeu complet.')),
       !isPremium() && h('a.btn.btn-sm.btn-primary', { href: '#/premium' }, 'Débloquer'))));
 }
