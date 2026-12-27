@@ -6,6 +6,7 @@ import { confetti, toast } from './core/fx.js';
 import { getBest, submitScore } from './core/store.js';
 import { worldLine, worldRecord } from './core/worldboard.js';
 import { boardOfMode } from './core/world-catalog.js';
+import { defiDuJour, noteDefi } from './core/defi-jour.js';
 import { share } from './core/share.js';
 import { canParty, canPartyNow, trialState, trialLeft, startTrial, TRIAL_MS, OFFERS } from './core/premium.js';
 import { makeRng, todayKey } from './core/rng.js';
@@ -92,8 +93,9 @@ export function mountGame(root, meta, party = null) {
     if (isParty && params.has('auto') && canPartyNow() && (!saved || saved.stage === 'lobby')) { start(null); return; }
     if (saved && saved.stage !== 'lobby') return resumeOffer(saved);
     // lien d'invitation à un duel en ligne (#/jeu/<id>?duel=ABCD) : mode « En ligne » d'office
-    let mode = challenge?.mode || (params.has('duel') && meta.modes?.some((m) => m.id === 'online') ? 'online' : meta.modes?.[0]?.id);
-    const seg = meta.modes && !challenge && h('div.seg', { role: 'group', 'aria-label': 'Mode de jeu' }, meta.modes.map((m) => h('button', {
+    const defi = !party && params.has('defi') && defiDuJour().game.id === meta.id;
+    let mode = challenge?.mode || (defi ? 'jour' : null) || (params.has('duel') && meta.modes?.some((m) => m.id === 'online') ? 'online' : meta.modes?.[0]?.id);
+    const seg = meta.modes && !challenge && !defi && h('div.seg', { role: 'group', 'aria-label': 'Mode de jeu' }, meta.modes.map((m) => h('button', {
       'aria-pressed': String(m.id === mode), onclick: (e) => { mode = m.id; [...seg.children].forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); sfx.click(); paintModeDesc(); },
     }, m.label)));
     const world = h('p.world-line');
@@ -104,6 +106,7 @@ export function mountGame(root, meta, party = null) {
       h('div.tile', meta.emoji), h('h2', meta.title), h('p.muted', meta.tagline),
       world,
       challenge && h('div.challenge-banner', h('span', '⚔️'), h('div', h('b', `${challenge.name} te défie !`), h('div', `Score à battre : ${challenge.display}`))),
+      defi && h('div.challenge-banner', h('span', '📅'), h('div', h('b', 'Défi du jour'), h('div', 'Ta première partie compte pour le classement.'))),
       h('ol.rules', meta.rules.map((r, i) => h('li', h('span', i + 1), h('span', r)))),
       seg, meta.modes && modeDesc,
       medalRow(meta, null, bestMedal(meta.id)),
@@ -206,8 +209,9 @@ export function mountGame(root, meta, party = null) {
         const rec = res.score != null && res.record !== false ? submitScore(key, res.score, res.display ?? String(res.score), lower, replay) : null;
         const beat = challenge && res.score != null && (challenge.board || null) === board && (lower ? res.score < challenge.score : res.score > challenge.score);
         const prog = recordGame({ ...meta, medals: medalsOf(meta, board), lowerIsBetter: lower }, { score: res.score, multi: res.multi, feats: res.feats, isRecord: rec?.isRecord, beatChallenge: beat }, GAMES);
+        const defi = noteDefi(meta, board, day, res);
         stop();
-        results(res, rec, mode, seed, prog, beat, board, key, lower, day, replay);
+        results({ ...res, defi }, rec, mode, seed, prog, beat, board, key, lower, day, replay);
       },
       restart: (resume = null) => start(mode, party?.seed, resume),
     };
@@ -260,6 +264,7 @@ export function mountGame(root, meta, party = null) {
       best && res.score != null && h('div.best-line', h('span.chip', `Record : ${best.display}`), h('span.chip', `Parties : ${rec?.plays ?? '-'}`)),
       res.extra,
       !res.multi && res.score != null && res.record !== false && worldRecord(meta, board, { score: res.score, best, lower, fmt: (v) => f(v, board), day, replay }),
+      res.defi && h('a.btn.btn-block', { href: '#/defi' }, '📅 Voir le classement du défi'),
       h('div.xp-block',
         h('div.xp-head', h('b', `+${prog.xp} XP`), h('span.faint', prog.levelUp ? `Niveau ${prog.levelUp.to} atteint !` : `Niveau ${prog.after.lvl} · ${prog.after.title}`)),
         xpBar,

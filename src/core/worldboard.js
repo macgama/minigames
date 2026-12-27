@@ -41,7 +41,8 @@ async function call(path, body, ms = 6000) {
 }
 
 export const submitScore = (board, value) => call('/score', { board, value, playerId: playerId(), name: onlineName() });
-export const fetchBoard = (board) => call(`/board/${board}?me=${encodeURIComponent(playerId())}`);
+/** me : le serveur range un joueur connecté sous l'identifiant de son compte, un invité sous celui de l'appareil. */
+export const fetchBoard = (board, me = account()?.id || playerId()) => call(`/board/${board}?me=${encodeURIComponent(me)}`);
 export const fetchGhosts = (board) => call(`/ghosts/${board}?me=${encodeURIComponent(playerId())}`, null, 4000);
 export const submitGhost = (board, value, path) => call('/ghost', { board, value, path, playerId: playerId(), name: onlineName() });
 

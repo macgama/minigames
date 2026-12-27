@@ -281,3 +281,31 @@ kbd.key { display: inline-grid; place-items: center; min-width: 1.7em; height: 1
 .player-row > .input { flex: 1; min-width: 0; width: 0; }
 /* Lien « Tous les jeux » : cible tactile d'au moins 40 px */
 .back-link { min-height: 40px; padding: 8px 4px 8px 0; margin-bottom: 12px; }
+
+/* ---------- Défi du jour (#/defi) ---------- */
+.defi-hero { display: flex; align-items: center; gap: clamp(16px, 4vw, 40px); padding: clamp(20px, 4vw, 40px); border-radius: 28px; color: #fff; margin-bottom: 18px;
+  background: linear-gradient(rgba(8, 10, 20, 0.42), rgba(8, 10, 20, 0.42)), linear-gradient(135deg, var(--c1), var(--c2)); }
+.defi-emoji { font-size: clamp(72px, 16vw, 150px); line-height: 1; flex: none; }
+.defi-main { display: grid; gap: 10px; min-width: 0; }
+.defi-main h1 { margin: 0; }
+.defi-main .kicker { font-weight: 700; }
+.defi-main .btn-row { justify-content: flex-start; }
+.defi-play, .defi-play:hover { background: #fff; color: #14172e; border: 0; }
+.defi-info { font-size: 15px; }
+.defi-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 16px; align-items: start; }
+.defi-card { padding: 20px; display: grid; gap: 12px; }
+.defi-card h2 { font-size: 22px; }
+.defi-list { display: grid; gap: 4px; }
+.defi-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 7px 10px; border-radius: 12px; font-variant-numeric: tabular-nums; }
+.defi-row.me { background: var(--brand-1); color: #fff; }
+.defi-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.defi-count { font-weight: 800; color: var(--brand-3); }
+.defi-avatars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; }
+.defi-avatars span { display: block; font-size: 34px; filter: grayscale(1); opacity: 0.45; }
+.defi-avatars .on span { filter: none; opacity: 1; }
+.defi-avatars small { color: var(--text-2); font-size: 12px; }
+.crowned { position: relative; }
+.crowned::after { content: '👑'; position: absolute; top: -0.62em; right: -0.42em; font-size: 0.62em; line-height: 1; transform: rotate(18deg); }
+.crowned.r2::after { filter: grayscale(1) brightness(1.25); }
+.crowned.r3::after { filter: sepia(1) saturate(1.6) hue-rotate(-18deg) brightness(0.8); }
+@media (max-width: 560px) { .defi-hero { flex-direction: column; align-items: flex-start; } }
