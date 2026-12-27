@@ -1,0 +1,20 @@
+/* Décors des jeux joués au téléphone (core/decor.js) : le paysage, et des touches et des plateaux assortis. */
+.decor { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.decor.grille::before { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px) 0 0 / 26px 26px, linear-gradient(90deg, rgba(255, 255, 255, 0.1) 1px, transparent 1px) 0 0 / 26px 26px; }
+/* halo sombre au centre : le texte du jeu reste lisible */
+.decor::after { content: ''; position: absolute; inset: 0; background: radial-gradient(90% 60% at 50% 46%, rgba(8, 10, 28, 0.42), transparent); }
+.decor .frise { position: absolute; left: 0; right: 0; bottom: 0; height: clamp(104px, 19vh, 190px); background: 50% 100% / auto 100% repeat-x; }
+.decor .frise.haut { top: calc(58px + var(--safe-top, 0px)); bottom: auto; height: 46px; background-position: 50% 0; }
+.decor.doux .frise { opacity: 0.4; }
+.decor + .game-header { background: rgba(8, 10, 28, 0.5); }
+.game-shell.with-decor::before { display: none; }
+
+/* Touches en relief, de la couleur du décor */
+.with-decor .stage .btn:not(.btn-primary, .btn-ghost, .overlay *) { --btn-bg: var(--key); border: 0; border-radius: 16px; color: #fff; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 1.5px rgba(255, 255, 255, 0.14), 0 4px 0 rgba(8, 10, 28, 0.55); }
+.with-decor .stage .btn:not(.btn-primary, .btn-ghost, .overlay *):active { transform: translateY(3px); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.2), 0 1px 0 rgba(8, 10, 28, 0.55); }
+.with-decor .stage .btn-primary:not(.overlay *) { box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 4px 0 rgba(8, 10, 28, 0.55); }
+/* Textes d'aide : plus clairs que sur le fond noir */
+.with-decor .stage :is(.faint, .muted):not(.overlay *, .card *) { color: rgba(255, 255, 255, 0.86); text-shadow: 0 1px 3px rgba(8, 10, 28, 0.6); }
+/* Grille d'un jeu : un plateau sombre derrière les cases, sans changer sa place */
+.with-decor .center-stage div[style*='grid-template-columns']:not(:has(.btn, input), .card *) { border-radius: 14px; background-color: rgba(8, 10, 28, 0.62); box-shadow: 0 0 0 7px rgba(8, 10, 28, 0.62), 0 0 0 9px rgba(255, 255, 255, 0.2), 0 18px 30px rgba(0, 0, 0, 0.35); }
+.with-decor .bar { background: rgba(8, 10, 28, 0.55); }
