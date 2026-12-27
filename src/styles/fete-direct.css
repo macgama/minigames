@@ -106,5 +106,16 @@
 .fp-fire i { width: 16px; height: min(24vh, 190px); border-radius: 8px; background: linear-gradient(#e8112d 0 18%, #f3d9a4 18%); }
 .fp-fire i.gone { opacity: 0.18; transform: translateY(-14px); }
 /* Téléphone : temps qui reste dans un jeu */
-.fete-left { position: fixed; z-index: 30; left: 52px; top: 11px; padding: 7px 14px; border-radius: 999px; background: #e8112d; color: #fff; font-weight: 900; font-size: 18px; pointer-events: none; animation: pulse 1s infinite; }
+.fete-left { flex: none; padding: 7px 12px; border-radius: 999px; background: #e8112d; color: #fff; font-weight: 900; font-size: 17px; white-space: nowrap; pointer-events: none; animation: pulse 1s infinite; }
+.game-header .title:has(.fete-left:not([hidden])) { flex: 1 0 auto; }
+.game-header .title:has(.fete-left:not([hidden])) > :not(.fete-left) { display: none; }
+/* petit téléphone : le chrono passe avant les réactions, et les boutons gardent leur taille */
+.game-header:has(.fete-left) .btn-icon { flex: none; }
+.game-header:has(.fete-left) .hud { min-width: 0; overflow: hidden; }
+@media (max-width: 560px) {
+  .game-header:has(.fete-left:not([hidden])) { gap: 6px; }
+  .game-header:has(.fete-left:not([hidden])) .fete-emo-mini { display: none; }
+  .game-header:has(.fete-left:not([hidden])) .hud { gap: 4px; }
+  .game-header:has(.fete-left:not([hidden])) .hud .chip { padding-inline: 9px; }
+}
 .fete-left[hidden] { display: none; }
