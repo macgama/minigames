@@ -1,7 +1,7 @@
 /**
- * Vérification des scores (#/moderation) : réservée au compte admin de ManiGames.
+ * Espace admin (#/admin, bouton dans le profil) : réservé au compte admin de ManiGames. Une section par outil.
  * En français seulement (translate="no", non lue par scripts/i18n-extract.mjs).
- * Les scores très au-dessus des autres attendent ici ; un score classé peut aussi être supprimé, un tricheur exclu.
+ * Vérification des scores : les scores très au-dessus des autres attendent ici ; un score classé peut aussi être supprimé, un tricheur exclu.
  */
 import { h, clear } from './core/dom.js';
 import { icon } from './icons.js';
@@ -10,16 +10,10 @@ import { toast } from './core/fx.js';
 import { byId, GAMES } from './games/index.js';
 import { todayKey } from './core/rng.js';
 import { account, accountReady, openAccount } from './core/compte.js';
-import { api, headers } from './core/worldboard.js';
+import { adminCall } from './core/admin.js';
 import { boardsOf, gameOfBoard, hasWorld, worldOf } from './core/world-catalog.js';
 
-async function call(path, body) {
-  const r = await fetch(api().replace(/minigames$/, 'admin/minigames') + path, { method: body ? 'POST' : 'GET', headers: headers(), body: body && JSON.stringify(body), cache: 'no-store' });
-  const v = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(v.error || 'Serveur injoignable.'), { status: r.status }); // le serveur refuse les autres comptes
-  return v;
-}
-const reviewScores = () => call('/scores'), reviewAct = (body) => call('/scores', body), reviewBoard = (id) => call('/board/' + encodeURIComponent(id));
+const reviewScores = () => adminCall('minigames/scores'), reviewAct = (body) => adminCall('minigames/scores', body), reviewBoard = (id) => adminCall('minigames/board/' + encodeURIComponent(id));
 
 const PANEL = { style: { padding: '18px', display: 'grid', gap: '10px', margin: 0 } };
 const sec = (v) => `${(v / 100).toFixed(2).replace('.', ',')} s`;
@@ -46,14 +40,14 @@ const K_ADMIN = 'manigames.moderation.minigames'; // appareil de l'admin : prév
 export async function remindReview() {
   if (!account()) return;
   const n = (await reviewScores().catch(() => null))?.pending.length;
-  if (n) toast(h('a', { href: '#/moderation', translate: 'no', style: { color: 'inherit' } }, `🛡️ ${n} score${n > 1 ? 's' : ''} à vérifier`), 8000);
+  if (n) toast(h('a', { href: '#/admin', translate: 'no', style: { color: 'inherit' } }, `🛡️ ${n} score${n > 1 ? 's' : ''} à vérifier`), 8000);
 }
 
-export function moderationPage(root) {
-  document.title = 'Vérification des scores · Minigames';
+export function adminPage(root) {
+  document.title = 'Espace admin · Minigames';
   const body = h('div', { style: { display: 'grid', gap: '16px' } }, h('p.muted', 'Chargement…'));
   clear(root).append(topbar(), h('div.container.page', { translate: 'no' },
-    h('a.back-link', { href: '#/', html: icon('back', 18) + ' Tous les jeux' }), h('h1', 'Vérification des scores'), body));
+    h('a.back-link', { href: '#/profil', html: icon('back', 18) + ' Profil' }), h('h1', 'Espace admin'), body));
   const act = async (b, done, ask) => { if (ask && !confirm(ask)) return; try { await reviewAct(b); toast(done); load(); } catch (e) { toast(e.message); } };
   const line = (r, fmt, ...btns) => h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', padding: '8px 0', borderTop: '1px solid var(--border)' } },
     h('b', { translate: 'no' }, r.name), h('span', fmt(r.value)), h('small.faint', { style: { flex: 1 } }, new Date(r.at).toLocaleString('fr-CH', { dateStyle: 'short', timeStyle: 'short' })), ...btns);

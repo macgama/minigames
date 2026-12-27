@@ -292,6 +292,7 @@ export default {
   "Tu serais {0} sur {1}. Il faut un compte gratuit pour entrer au classement.": "You’d be {0} out of {1}. You need a free account to join the leaderboard.",
   "Il faut un compte gratuit pour entrer au classement. ": "You need a free account to join the leaderboard. ",
   "Créer un compte gratuit": "Create a free account",
+  "🛡️ Espace admin": "🛡️ Admin area",
   "Score exceptionnel ! Il entrera au classement après une vérification.": "Outstanding score! It will join the leaderboard once it has been checked.",
   "🌍 Meilleur du jour :": "🌍 Best today:",
   "🌍 Record du monde :": "🌍 World record:",

@@ -9,6 +9,7 @@ import { toast, confetti } from './core/fx.js';
 import { installPrompt } from './pwa.js';
 import { profile, saveProfile, streak, dailyQuests, questLabel, questGoal, bestMedal, MEDALS, medalCount, ACHIEVEMENTS, unlockedAchievements, AVATARS } from './core/progress.js';
 import { account, accountStatus, accountReady, openAccount } from './core/compte.js';
+import { isAdmin } from './core/admin.js';
 import { lang, setLang, t } from './core/i18n.js';
 import { crown, defiDuJour, trophies, DEFI_AVATARS, defiAvatarOpen, REWARDS } from './core/defi-jour.js';
 
@@ -47,6 +48,8 @@ function accountButton() {
 function accountPanel() {
   if (!accountReady()) return null;
   const a = account(); const st = accountStatus();
+  const admin = h('a.btn', { href: '#/admin', style: { display: 'none' } }, '🛡️ Espace admin');
+  isAdmin().then((yes) => { if (yes) admin.style.display = ''; });
   return h('section.panel', { style: { padding: '20px', display: 'grid', gap: '10px', marginBottom: '18px' } },
     h('h2', { style: { fontSize: '22px' } }, 'Compte ManiGames'),
     h('p.muted', a
@@ -54,7 +57,7 @@ function accountPanel() {
       : 'Tu joues sans compte : ta progression reste dans ce navigateur. Avec un compte ManiGames (gratuit, sans e-mail), elle est sauvegardée en ligne et tu es connecté dans tous les jeux ManiGames.'),
     h('div.btn-row', { style: { justifyContent: 'flex-start' } },
       h('button.btn.btn-primary', { onclick: openAccount }, a ? 'Gérer mon compte' : 'Se connecter ou créer un compte'),
-      h('a.btn', { href: 'https://manigames.online/compte/', target: '_blank', rel: 'noopener' }, 'Tous mes jeux et stats')));
+      h('a.btn', { href: 'https://manigames.online/compte/', target: '_blank', rel: 'noopener' }, 'Tous mes jeux et stats'), admin));
 }
 
 function gameCard(g, i) {

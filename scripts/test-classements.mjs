@@ -1,4 +1,4 @@
-// Classements mondiaux contre la triche : ticket de partie, invité, compte, score à vérifier, page #/moderation.
+// Classements mondiaux contre la triche : ticket de partie, invité, compte, score à vérifier, espace admin.
 // Usage : serveur Pixel Sports (dépôt mmosports, dossier server), dans un dossier de données vide :
 //           ADMIN_KEY=cle-admin-de-test-locale DATA_DIR=/tmp/donnees PORT=2567 npx tsx src/index.ts
 //         npx vite --port 5173 &  puis  node scripts/test-classements.mjs
@@ -17,7 +17,7 @@ async function device({ admin = false } = {}) {
   const cx = await browser.newContext({ locale: 'fr-CH', viewport: { width: 390, height: 844 } });
   await cx.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, (r) => (r.request().url().includes('compte/compte.js') ? r.fulfill({ contentType: 'text/javascript', body: compte }) : r.abort()));
   // en vrai, l'admin est reconnu par son compte Google ; ici, par la clé du serveur local
-  if (admin) await cx.route(/\/api\/admin\/minigames/, (r) => r.continue({ headers: { ...r.request().headers(), authorization: 'Admin ' + KEY } }));
+  if (admin) await cx.route(/\/api\/admin\//, (r) => (r.request().url().endsWith('/hub/me') ? r.fulfill({ json: { admin: true } }) : r.continue({ headers: { ...r.request().headers(), authorization: 'Admin ' + KEY } })));
   const page = await cx.newPage(), errs = []; page.on('pageerror', (e) => errs.push(e.message)); page.on('dialog', (d) => d.accept());
   const create = async (name) => {
     const box = page.locator('#manigames-compte'); await box.locator('form input').nth(0).fill(name); await box.locator('form input').nth(1).fill(PASS);
@@ -55,8 +55,8 @@ async function review() {
   const raw = await cheat.page.evaluate(async (api) => (await fetch(api + '/minigames/score', { method: 'POST', body: JSON.stringify({ board: 'top.tir-corde', value: 100, playerId: 'mg-tricheur1', name: 'Zed' }), headers: { Authorization: 'Bearer ' + JSON.parse(localStorage.getItem('manigames.compte')).token } })).status, API);
   ok(raw === 428, 'envoi direct sans ticket : refusé', raw);
   const r = await cheat.send('top.tir-corde', 900); ok(r?.pending, 'score énorme : mis en attente', r);
-  await cheat.open('/moderation'); ok(await says(cheat, 'réservée au compte admin'), 'page de vérification fermée aux autres comptes');
-  await boss.open('/moderation'); const row = () => boss.page.locator('section', { hasText: 'Scores à vérifier' }); await row().getByText(name).waitFor(); await boss.shot('verification');
+  await cheat.open('/profil'); await cheat.page.waitForTimeout(800); ok(!(await cheat.page.getByText('Espace admin').isVisible()), 'profil : pas de bouton admin pour les autres comptes'); await cheat.open('/moderation'); ok(await says(cheat, 'réservée au compte admin'), 'page de vérification fermée aux autres comptes');
+  await boss.open('/'); await boss.signup('Adm' + tag); await boss.open('/profil'); await boss.shot('profil'); await boss.page.getByText('Espace admin').click(); const row = () => boss.page.locator('section', { hasText: 'Scores à vérifier' }); await row().getByText(name).waitFor(); await boss.shot('verification');
   await row().locator('div', { hasText: name }).getByRole('button', { name: 'Valider' }).last().click(); ok(await says(boss, 'Score validé'), 'score validé par l’admin');
   await boss.page.getByLabel('Jeu').selectOption('tir-corde'); const table = boss.page.locator('section', { hasText: 'Scores classés' }); await table.getByText(name).waitFor();
   await table.getByRole('button', { name: 'Supprimer' }).first().click(); ok(await says(boss, 'Score supprimé'), 'score classé supprimé en un clic');
