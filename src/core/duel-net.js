@@ -11,6 +11,7 @@ import { Client } from '@colyseus/sdk';
 import { h, foreign } from './dom.js';
 import { onlineName } from './online.js';
 import { newRoomCode } from './party-net.js';
+import { invite, inviteUrl, codeEntry, hashCode } from './salon.js';
 
 const SERVER = 'wss://pixelsports.manigames.online';
 const serverUrl = () => { const r = new URLSearchParams(location.search).get('relay'); return r && r !== 'off' ? r : SERVER; };
@@ -18,9 +19,8 @@ const LAST = 'mg:duelCode';
 
 export function joinDuel(ctx) {
   const game = ctx.meta.id, name = onlineName();
-  const box = h('div.center-stage', { style: { gap: '12px', textAlign: 'center', padding: '16px', maxWidth: '440px', margin: '0 auto' } });
+  const box = h('div.center-stage.salon-box');
   ctx.stage.append(box);
-  const hashCode = (new URLSearchParams(location.hash.split('?')[1] || '').get('duel') || '').toUpperCase();
 
   return new Promise((resolve) => {
     ctx.net = true;
@@ -34,13 +34,8 @@ export function joinDuel(ctx) {
 
     const connect = (code) => {
       const status = h('p.muted', 'Connexion au serveur…');
-      const shareRow = code ? (() => {
-        const url = `${location.origin}${location.pathname}#/jeu/${game}?duel=${code}`;
-        const share = async () => { try { if (navigator.share) await navigator.share({ title: ctx.meta.title, text: `Viens jouer à ${ctx.meta.title} contre moi ! Code ${code}`, url }); else { await navigator.clipboard.writeText(url); copyBtn.textContent = '✅ Lien copié'; } } catch { /* annulé */ } };
-        const copyBtn = h('button.btn.btn-primary.btn-block', { onclick: share }, '📤 Envoyer le lien à un ami');
-        return h('div', { style: { display: 'grid', gap: '8px', width: '100%' } }, h('p.faint', 'Code du salon'), h('div.big-msg', { style: { fontSize: '44px', letterSpacing: '.2em' } }, code), copyBtn);
-      })() : null;
-      box.replaceChildren(h('h2', code ? 'Salon entre amis' : 'Recherche d’un adversaire…'), h('div', { style: { fontSize: '48px' } }, code ? '👥' : '🎲'), shareRow || '', status, vsBot);
+      const shareRow = code ? invite(ctx, { url: inviteUrl(game, 'duel', code), code, text: `Viens jouer à ${ctx.meta.title} contre moi ! Code ${code}` }) : null;
+      box.replaceChildren(h('h2', code ? 'Salon entre amis' : 'Recherche d’un adversaire…'), shareRow || h('div', { style: { fontSize: '48px' } }, '🎲'), status, vsBot);
       if (code) sessionStorage.setItem(LAST, code);
       const giveUp = setTimeout(() => { if (!room) { status.textContent = 'Le serveur ne répond pas.'; } }, 8000);
       new Client(serverUrl()).joinOrCreate('mg-duel', { game, code: code || '', name }).then((r) => {
@@ -73,18 +68,16 @@ export function joinDuel(ctx) {
       }).catch(() => { clearTimeout(giveUp); status.textContent = 'Le serveur ne répond pas. Réessaie plus tard ou joue contre l’ordi.'; });
     };
 
-    if (/^[A-Z]{4}$/.test(hashCode)) return connect(hashCode);
+    const link = hashCode('duel');
+    if (link) return connect(link);
 
-    const input = h('input', { maxlength: 4, placeholder: 'CODE', autocapitalize: 'characters', style: { width: '120px', textAlign: 'center', fontSize: '22px', letterSpacing: '.2em', textTransform: 'uppercase', padding: '10px', borderRadius: '12px', border: '1px solid var(--border)', background: 'rgba(255,255,255,.06)', color: 'var(--text)' } });
-    const join = () => { const c = input.value.toUpperCase().replace(/[^A-Z]/g, ''); if (c.length === 4) connect(c); else input.animate([{ transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], { duration: 200 }); };
-    input.addEventListener('keydown', (e) => e.key === 'Enter' && join());
     const last = sessionStorage.getItem(LAST);
     box.replaceChildren(
       h('h2', `${ctx.meta.title} en ligne`), h('p.muted', `Tu joues sous le nom « ${name} ».`),
       h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => connect('') }, '🎲 Adversaire au hasard'),
       h('button.btn.btn-lg.btn-block', { onclick: () => connect(newRoomCode()) }, '👥 Créer un salon pour un ami'),
       last ? h('button.btn.btn-block', { onclick: () => connect(last) }, `🔁 Revanche (salon ${last})`) : '',
-      h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', justifyContent: 'center' } }, h('span.muted', 'J’ai un code :'), input, h('button.btn', { onclick: join }, 'Rejoindre')),
+      codeEntry(connect),
       vsBot);
   });
 }

@@ -75,9 +75,10 @@ export function mountGame(root, meta, party = null) {
     // écran dans un cadre (tout sur un téléphone) : il s'ouvre tout seul, le salon est déjà prêt
     if (isParty && params.has('auto') && (!saved || saved.stage === 'lobby')) { start(null); return; }
     if (saved && saved.stage !== 'lobby') return resumeOffer(saved);
-    // lien d'invitation à un duel en ligne (#/jeu/<id>?duel=ABCD) : mode « En ligne » d'office
+    // lien d'invitation à un salon en ligne (#/jeu/<id>?duel=ABCD ou ?salon=ABCD) : mode « En ligne » d'office
     const defi = !party && params.has('defi') && defiDuJour().game.id === meta.id;
-    let mode = challenge?.mode || (defi ? 'jour' : null) || (params.has('duel') && meta.modes?.some((m) => m.id === 'online') ? 'online' : meta.modes?.[0]?.id);
+    const invited = !party && (params.has('duel') || params.has('salon')) && meta.modes?.some((m) => m.id === 'online');
+    let mode = challenge?.mode || (defi ? 'jour' : null) || (invited ? 'online' : meta.modes?.[0]?.id);
     const seg = meta.modes && !challenge && !defi && h('div.seg', { role: 'group', 'aria-label': 'Mode de jeu' }, meta.modes.map((m) => h('button', {
       'aria-pressed': String(m.id === mode), onclick: (e) => { mode = m.id; [...seg.children].forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); sfx.click(); paintModeDesc(); },
     }, m.label)));
@@ -101,6 +102,7 @@ export function mountGame(root, meta, party = null) {
       world,
       challenge && h('div.challenge-banner', h('span', '⚔️'), h('div', h('b', `${challenge.name} te défie !`), h('div', `Score à battre : ${challenge.display}`))),
       defi && h('div.challenge-banner', h('span', '📅'), h('div', h('b', 'Défi du jour'), h('div', 'Ta première partie compte pour le classement.'))),
+      invited && h('div.challenge-banner', h('span', '👥'), h('div', h('b', 'Un ami t’invite à jouer !'), h('div', 'Touche « Jouer » pour entrer dans son salon.'))),
       h('ol.rules', meta.rules.map((r, i) => h('li', h('span', i + 1), h('span', r)))),
       seg, meta.modes && modeDesc,
       mine,

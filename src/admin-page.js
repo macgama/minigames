@@ -65,6 +65,42 @@ export function adminPage(root) {
     } catch (e) { table.replaceChildren(h('p.muted', e.message)); }
   }
 
+  // Offrir le jeu complet à un compte inscrit (Gaël, 27.12.2026) : formulaire créé une seule fois, load() ne l'efface pas
+  const q = h('input.input', { type: 'search', placeholder: 'Pseudo du joueur', 'aria-label': 'Pseudo du joueur', onkeydown: (e) => { if (e.key === 'Enter') find(); } });
+  const found = h('div'), owners = h('div');
+  const row = (...kids) => h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', padding: '8px 0', borderTop: '1px solid var(--border)' } }, ...kids);
+  const gift = h('section.panel', PANEL, h('h2', '🎁 Offrir le jeu'),
+    h('p.muted', 'Le jeu complet (à vie) sur le compte ManiGames d’un joueur inscrit : Mode Fête sans limite, meilleur score au classement, jeu hors ligne.'),
+    h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px' } }, q, h('button.btn.btn-primary', { onclick: () => find() }, 'Chercher')), found,
+    h('h3', { style: { margin: '8px 0 0' } }, 'Ils ont le jeu'), owners);
+  const has = new Map(); // compte → { gifted }
+  async function holders() {
+    try {
+      const v = await adminCall('hub/subscriptions');
+      has.clear();
+      for (const r of v.holders) { const p = r.products.find((x) => x.id === 'mg_premium'); if (p) has.set(r.id, { name: r.name, gifted: p.gifted }); }
+      owners.replaceChildren(...(has.size ? [...has].map(([id, o]) => row(h('b', { style: { flex: 1 } }, o.name), h('span.chip', o.gifted ? '🎁 Offert' : '💳 Acheté'),
+        o.gifted ? h('button.btn', { onclick: () => take(id, o.name) }, 'Retirer') : '')) : [h('p.muted', 'Personne pour l’instant.')]));
+    } catch (e) { owners.replaceChildren(h('p.muted', e.message)); }
+  }
+  async function find() {
+    const t = q.value.trim(); if (!t) return;
+    found.replaceChildren(h('p.muted', 'Recherche…'));
+    try {
+      const v = await adminCall('hub/users?filter=registered&q=' + encodeURIComponent(t));
+      found.replaceChildren(...(v.users.length ? v.users.slice(0, 10).map((u) => row(h('b', { style: { flex: 1 } }, u.name),
+        has.has(u.id) ? h('span.chip', '✓ A déjà le jeu') : h('button.btn.btn-primary', { onclick: () => give(u) }, 'Offrir le jeu'))) : [h('p.muted', 'Aucun joueur inscrit avec ce pseudo.')]));
+    } catch (e) { found.replaceChildren(h('p.muted', e.message)); }
+  }
+  async function give(u) {
+    if (!confirm(`Offrir le jeu complet à ${u.name} ?`)) return;
+    try { await adminCall('hub/gift', { id: u.id, product: 'mg_premium' }); toast(`🎁 Jeu offert à ${u.name}`); await holders(); find(); } catch (e) { toast(e.message); }
+  }
+  async function take(id, name) {
+    if (!confirm(`Retirer le jeu offert à ${name} ?`)) return;
+    try { await adminCall('hub/cancel', { id, product: 'mg_premium' }); toast('Jeu retiré'); await holders(); if (q.value.trim()) find(); } catch (e) { toast(e.message); }
+  }
+
   async function load() {
     let v;
     try { v = await reviewScores(); localStorage.setItem(K_ADMIN, '1'); } catch (e) {
@@ -81,8 +117,10 @@ export function adminPage(root) {
               h('button.btn', { onclick: () => act({ action: 'reject', id: r.id }, 'Score supprimé') }, 'Supprimer'), exclude(r)));
         }) : h('p.muted', 'Rien à vérifier. 🎉')),
       h('section.panel', PANEL, h('h2', 'Scores classés'), h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px' } }, games, modes), table),
+      gift,
       v.excluded.length ? h('section.panel', PANEL, h('h2', 'Joueurs exclus'), v.excluded.map((r) => h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', padding: '6px 0' } }, h('b', { translate: 'no', style: { flex: 1 } }, r.name), h('button.btn', { onclick: () => act({ action: 'include', ref: r.ref }, 'Joueur réintégré') }, 'Réintégrer')))) : '');
     if (modes.value) showBoard(); else pick();
+    if (!owners.childElementCount) holders();
   }
   if (accountReady() || !navigator.onLine) load(); else (function wait(n) { if (accountReady() || !n) load(); else setTimeout(() => body.isConnected && wait(n - 1), 200); })(25);
 }

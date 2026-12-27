@@ -1,7 +1,7 @@
 # Minigames · mini-jeux rapides (par Manigames)
 
 Plateforme web de mini-jeux rapides (15 s à 5 min), à jouer seul, à deux ou en soirée.
-Responsive (mobile, tablette, ordinateur), installable comme une appli (PWA). Les 100 jeux sont gratuits en ligne, sans publicité. Le **jeu hors ligne est réservé à Premium** : le service worker n'est installé que pour les abonnés.
+Responsive (mobile, tablette, ordinateur), installable comme une appli (PWA). 150 jeux au total, sans publicité : les 100 de l’accueil (dont 92 jouables seul) sont gratuits en ligne et tous repris dans le Mode Fête, qui en ajoute 50. Le **jeu complet** (CHF 9.99, une fois) ajoute le Mode Fête sans limite et le jeu hors ligne : le service worker n’est installé que pour ceux qui l’ont.
 
 Cible : **minigames.manigames.online** (hébergement Infomaniak, fichiers statiques).
 
@@ -10,7 +10,7 @@ Cible : **minigames.manigames.online** (hébergement Infomaniak, fichiers statiq
 ```bash
 npm install
 npm run dev        # http://localhost:5173 (accessible aussi depuis le téléphone sur le même Wi-Fi)
-npm run build      # génère dist/ (site statique, chemins relatifs, + service worker pour le hors ligne Premium)
+npm run build      # génère dist/ (site statique, chemins relatifs, + service worker pour le jeu hors ligne)
 npm run preview    # teste le build
 ```
 
@@ -45,9 +45,9 @@ Le site est aussi en anglais britannique (bouton FR / EN, `?lang=en`, ou langue 
 
 ```
 src/
-  main.js            routeur (#/, #/solo, #/jeu/:id, #/premium, #/stats, #/manette)
+  main.js            routeur (#/, #/solo, #/jeu/:id, #/premium, #/profil, #/defi, #/manette, #/distance)
   shell.js           coquille commune d’un jeu : en-tête, règles, compte à rebours, résultats, partage, records
-  pages.js           accueil (Mode Fête, Mode solo, Défi du jour), Mode solo, offres (Premium / Pass Soirée), statistiques
+  pages.js           accueil (Mode Fête, Mode solo, Défi du jour), Mode solo, offres (jeu complet), profil
   styles/            design system (jetons, composants) + mise en page
   core/              utilitaires partagés : DOM, canvas, sons synthétisés, confettis, stockage, aléatoire avec graine, partage, joueurs locaux, offres
   core/progress.js   progression : XP et niveaux, médailles, succès, quêtes du jour, série, avatars
@@ -57,7 +57,7 @@ src/
   games/catalog2.js  jeux 21 à 40, avec leur profondeur (modes, médailles, succès)
   games/catalog3.js  jeux 41 à 60, idem
   games/catalog4.js  jeux 61 à 80 (arcade, sport, réflexion), idem
-  games/catalog5.js  jeux 81 à 100 (plateau, soirée, quiz), idem
+  games/catalog5.js  jeux 81 à 101 (plateau, soirée, quiz), idem
   games/tour-equipe.js  tours en équipes de 60 s (Mime Express, Mots Interdits)
   games/kit.js       aides partagées (passer le téléphone, grilles de choix, tableau des scores, terrain mis à l’échelle, graine du jour)
   games/pont-sim.js  simulation physique de Pont Fragile (testable dans Node)
@@ -97,7 +97,7 @@ scripts/build-maps.mjs    régénère public/data/cartes.json (Natural Earth via
 | 8 | Copie Conforme | Classique, Survie, Miroir | 16 formes en 3 niveaux, étoiles | — |
 | 9 | Bombe Patate | Classique, Enfants, Avec lettre | Événements surprises, stats de fin | Multi-téléphones |
 | 10 | Tour Bancale | Solo, 2 à 4 joueurs | Formes, blocs spéciaux, parfaits et ciment, vent | Réglage fin |
-| 11 | Code du Jour | Jour, Expert, Entraînement | Stats et distribution, archives Premium, couleurs exclues | Classement du jour |
+| 11 | Code du Jour | Jour, Expert, Entraînement | Stats et distribution, archives (jeu complet), couleurs exclues | Classement du jour |
 | 12 | Écho Rythmique | Classique, 6 pads, À l’envers, Duel | Paliers qui accélèrent, 2e chance | Sons plus riches |
 | 13 | Course de Mots | Rapide, Tirage du jour, Marathon | Combos, +5 s, indices, compteur par longueur | Classement en direct |
 | 14 | Gravité Folle | 10 niveaux, Labyrinthe du jour | Gemmes, trous, 3 ⭐ par niveau, fantôme | Fantômes mondiaux |
@@ -106,7 +106,7 @@ scripts/build-maps.mjs    régénère public/data/cartes.json (Natural Earth via
 | 17 | Pierre-Feuille-Ciseaux+ | Prof Hibou, L’échelle, 2 joueurs | 5 ordis qui apprennent tes habitudes | Duel en ligne |
 | 18 | Équilibriste | Traversée, Tempête | Distance, rafales annoncées, oiseaux, décors | Sensibilité par appareil |
 | 19 | Chasse à l’Intrus | Chrono, Grille du jour, Zen | 5 types d’intrus, combos | Emojis en images |
-| 20 | Mode Fête | Soirée en 3 épreuves | Course, Réflexe, Compte les moutons | WebRTC (PeerJS), fait |
+| 20 | Mode Fête | Sur place, à distance | 150 jeux au choix ou au hasard, équipes, bonus, vote, podium, 2 à 16 joueurs | Essais sur de vrais téléphones |
 | 21 | Chrono Inversé | Classique, Brouillage, Du jour | 8 manches, durées croissantes, réglage au dixième | — |
 | 22 | Mémoire Éclair | Solo, Contre l’ordi, 2 joueurs | 5 grilles chrono, combos, ordi à mémoire imparfaite | — |
 | 23 | Dé Menteur | 2 ou 4 avec ordis, Local | Enchères, jokers ⚀, ordis qui calculent | Version en ligne |
