@@ -90,6 +90,7 @@ import { drawnRules } from './fete-regles.js';
 import { music, drumRoll, say as speak, hush, hasVoice, onVoices, openSound, sound } from './fete-son.js';
 import { standingsScene, finalScene } from './fete-parcours.js';
 import { padClock, tapAge } from '../core/tap-clock.js';
+import { pupitre, gazette, balance, chevalet, planche, depouillement, elus, revelation, etiquette } from './fete-decors-quiz.js';
 import { raceScene, balloonScene, bombScene, nervesScene, watchScene, boardScene, drumScene, gaugeScene, lightsScene, robotScene, meadow, cardTable, guessField, shelf, lotto, showcase, player } from './fete-decors.js';
 
 const GOAL = 60;
@@ -903,17 +904,17 @@ export default {
     /** Qui a choisi quoi, pour l'affichage de la réponse. */
     const byChoice = (got, n) => Array.from({ length: n }, (_, i) => [...got].filter(([, a]) => a.k === i).map(([p]) => p));
     /** Épreuve générique de questions à choix (quiz, vrai/fake, calcul). */
-    async function quizRounds({ title, items, ms, reveal = 2600 }) {
+    async function quizRounds({ title, items, ms, reveal = 2600, scene: view }) {
       const score = new Map(), hits = new Map();
       for (let r = 0; r < items.length; r++) {
         const it = items[r];
-        const got = await ask({ label: `${title} ${r + 1}/${items.length}`, choices: it.choices, good: it.good, ms, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `${title} · ${r + 1} sur ${items.length}`), qText(it.q, it.big || 34), tilesGrid(it.choices), bar, info, loc) });
+        const got = await ask({ label: `${title} ${r + 1}/${items.length}`, choices: it.choices, good: it.good, ms, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `${title} · ${r + 1} sur ${items.length}`), view(it.q), tilesGrid(it.choices), bar, info, loc) });
         if (!ctx.alive) return [];
         const right = [...got].filter(([, a]) => a.k === it.good).sort((a, b) => a[1].t - b[1].t);
         right.forEach(([p, a]) => { score.set(p, (score.get(p) || 0) + speedPts(a.t, ms)); hits.set(p, (hits.get(p) || 0) + 1); nailed(p, a.t); });
         pause('Regarde l’écran');
         right.length ? sfx.ok() : sfx.bad();
-        scene.replaceChildren(qText(it.q, 26), tilesGrid(it.choices, it.good, byChoice(got, it.choices.length)), it.why ? h('p.muted', { style: { textAlign: 'center', maxWidth: '640px' } }, it.why) : '',
+        scene.replaceChildren(view(it.q, it.good), tilesGrid(it.choices, it.good, byChoice(got, it.choices.length)), it.why ? h('p.muted', { style: { textAlign: 'center', maxWidth: '640px' } }, it.why) : '',
           found(right, (p, a) => `+${speedPts(a.t, ms)}`));
         await ctx.wait(calm(it.why ? reveal + 1200 : reveal)); if (!ctx.alive) return [];
       }
@@ -923,12 +924,12 @@ export default {
     // 🧠 Quiz express
     async function quizGame() {
       const items = pickNew('quiz', QS, 5).map(([q, ...ans]) => { const order = shuffle([0, 1, 2, 3]); return { q, good: order.indexOf(0), choices: order.map((j, i) => ({ t: ans[j], ...TILES[i] })) }; });
-      return quizRounds({ title: '🧠 Quiz', items, ms: 14000 });
+      return quizRounds({ title: '🧠 Quiz', items, ms: 14000, scene: (q) => pupitre('quiz', q) });
     }
     // 🕵️ Vrai ou Fake
     async function fakeGame() {
       const items = pickNew('vrai-ou-fake', FACTS, 6).map(([q, truth, why]) => ({ q, why, good: truth ? 0 : 1, choices: [{ t: 'Vrai', s: '✅', c: VERT }, { t: 'Fake', s: '❌', c: ROUGE }] }));
-      return quizRounds({ title: '🕵️ Vrai ou Fake', items, ms: 10000, reveal: 2400 });
+      return quizRounds({ title: '🕵️ Vrai ou Fake', items, ms: 10000, reveal: 2400, scene: (q, good) => gazette(q, good == null ? null : good === 0) });
     }
     // ➕ Calcul mental
     async function calcGame() {
@@ -942,9 +943,9 @@ export default {
         const opts = new Set([a]);
         while (opts.size < 4) { const d = a + (rnd(0, 1) ? 1 : -1) * rnd(1, kind === 2 ? 12 : 10); if (d >= 0) opts.add(d); }
         const vals = shuffle([...opts]);
-        return { q: `${q} = ?`, big: 64, good: vals.indexOf(a), choices: vals.map((v, i) => ({ t: String(v), ...TILES[i] })) };
+        return { q: `${q} = ?`, good: vals.indexOf(a), choices: vals.map((v, i) => ({ t: String(v), ...TILES[i] })) };
       });
-      return quizRounds({ title: '➕ Calcul', items, ms: 9000, reveal: 1800 });
+      return quizRounds({ title: '➕ Calcul', items, ms: 9000, reveal: 1800, scene: (q) => pupitre('calc', q) });
     }
     // 🎨 Couleur piège (effet Stroop)
     async function stroopGame() {
@@ -955,13 +956,13 @@ export default {
         const word = pickN(INKS.filter((c) => c !== ink), 1)[0];
         const choices = four.map(([t, c, f]) => ({ t, c, f, s: '' }));
         const good = four.indexOf(ink);
-        const got = await ask({ label: '🎨 Couleur de l’ENCRE ?', choices, ms, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🎨 Manche ${r + 1} sur ${ROUNDS} · touchez la couleur de l’ENCRE`), h('div.anim-pop', { style: { fontSize: 'clamp(54px,12vw,120px)', fontWeight: 900, color: ink[1], letterSpacing: '.04em' } }, word[0]), tilesGrid(choices.map((c) => ({ ...c, t: c.t }))), bar, info, loc) });
+        const got = await ask({ label: '🎨 Couleur de l’ENCRE ?', choices, ms, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🎨 Manche ${r + 1} sur ${ROUNDS} · touchez la couleur de l’ENCRE`), chevalet(word[0], ink[1]), tilesGrid(choices.map((c) => ({ ...c, t: c.t }))), bar, info, loc) });
         if (!ctx.alive) return [];
         const right = [...got].filter(([, a]) => a.k === good).sort((x, y) => x[1].t - y[1].t);
         right.forEach(([p, a], i) => { score.set(p, (score.get(p) || 0) + (i === 0 && !slow() ? 3 : 2)); nailed(p, a.t); });
         [...got].filter(([, a]) => a.k !== good).forEach(([p]) => score.set(p, (score.get(p) || 0) - 1));
         pause('Regarde l’écran');
-        scene.replaceChildren(h('div', { style: { fontSize: '64px', fontWeight: 900, color: ink[1] } }, word[0]), banner(`C’était ${ink[0]} !`), found(right, (p, a, i) => (i === 0 && !slow() ? '+3' : '+2')));
+        scene.replaceChildren(chevalet(word[0], ink[1], `C’était ${ink[0]} !`), found(right, (p, a, i) => (i === 0 && !slow() ? '+3' : '+2')));
         right.length ? sfx.ok() : sfx.bad();
         await ctx.wait(calm(1900)); if (!ctx.alive) return [];
       }
@@ -974,16 +975,15 @@ export default {
       for (let r = 0; r < qs.length; r++) {
         const [q, opts] = qs[r];
         const choices = opts.map((t, i) => ({ t, ...TILES[i] }));
-        const got = await ask({ label: `🗳️ ${q}`, choices, ms, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🗳️ Question ${r + 1} sur ${qs.length} · votez comme la majorité !`), qText(q, 40), tilesGrid(choices), bar, info, loc) });
+        const got = await ask({ label: `🗳️ ${q}`, choices, ms, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🗳️ Question ${r + 1} sur ${qs.length} · votez comme la majorité !`), pupitre('poll', q), tilesGrid(choices), bar, info, loc) });
         if (!ctx.alive) return [];
         const votes = choices.map((_, i) => [...got.values()].filter((a) => a.k === i).length);
         const top = Math.max(...votes);
         const winners = top > 0 ? votes.map((v, i) => (v === top ? i : -1)).filter((i) => i >= 0) : [];
         got.forEach((a, p) => { if (winners.includes(a.k)) score.set(p, (score.get(p) || 0) + 1); });
         pause('Regarde l’écran'); sfx.ok();
-        scene.replaceChildren(qText(q, 30), h('div', { style: { display: 'grid', gap: '8px', width: '100%', maxWidth: '640px' } }, choices.map((c, i) => h('div', { style: { display: 'grid', gridTemplateColumns: '1fr auto', gap: '10px', alignItems: 'center', padding: '10px 14px', borderRadius: '14px', background: winners.includes(i) ? c.c : 'rgba(255,255,255,.06)', color: '#fff', fontWeight: 700 } },
-          h('span', c.t), h('span', { style: { display: 'flex', gap: '4px', flexWrap: 'wrap' } }, byChoice(got, choices.length)[i].map((p) => avatar(p, 32)))))),
-        h('p.muted', winners.length ? 'La majorité marque 1 point.' : 'Personne n’a voté !'));
+        scene.replaceChildren(qText(q, 34), depouillement(choices, byChoice(got, choices.length), winners),
+          h('p.muted', winners.length ? 'La majorité marque 1 point.' : 'Personne n’a voté !'));
         await ctx.wait(calm(3200)); if (!ctx.alive) return [];
       }
       return finScore(score, (p, n) => `${n} fois avec la majorité`);
@@ -1410,18 +1410,18 @@ export default {
     // 🏙️ Capitales
     async function capitalGame() {
       const items = pickNew('fete:capitales', CAPITALS, 6).map(([country, cap]) => { const wrong = pickN(CAPITALS.filter((c) => c[1] !== cap), 3).map((c) => c[1]); const opts = shuffle([cap, ...wrong]); return { q: `Quelle est la capitale : ${country} ?`, good: opts.indexOf(cap), choices: opts.map((t, i) => ({ t, ...TILES[i] })) }; });
-      return quizRounds({ title: '🏙️ Capitales', items, ms: 10000, reveal: 1800 });
+      return quizRounds({ title: '🏙️ Capitales', items, ms: 10000, reveal: 1800, scene: (q) => pupitre('capital', h('span', q)) });
     }
     // 🎬 Film en emojis
     async function emojiFilmGame() {
       const pool = [...FILMS, ...EXPRESSIONS];
-      const items = pickNew('fete:rebus', pool, 6).map(([em, ans]) => { const same = FILMS.some((f) => f[1] === ans) ? FILMS : EXPRESSIONS; const opts = shuffle([ans, ...pickN(same.filter((f) => f[1] !== ans), 3).map((f) => f[1])]); return { q: em, big: 90, good: opts.indexOf(ans), choices: opts.map((t, i) => ({ t, ...TILES[i] })) }; });
-      return quizRounds({ title: '🎬 Emojis', items, ms: 12000, reveal: 2000 });
+      const items = pickNew('fete:rebus', pool, 6).map(([em, ans]) => { const same = FILMS.some((f) => f[1] === ans) ? FILMS : EXPRESSIONS; const opts = shuffle([ans, ...pickN(same.filter((f) => f[1] !== ans), 3).map((f) => f[1])]); return { q: em, good: opts.indexOf(ans), choices: opts.map((t, i) => ({ t, ...TILES[i] })) }; });
+      return quizRounds({ title: '🎬 Emojis', items, ms: 12000, reveal: 2000, scene: (q) => pupitre('film', q) });
     }
     // ⚖️ Lequel est le plus… ?
     async function compareGame() {
       const items = pickNew('fete:compare', COMPARE, 6).map(([q, a, b, good, why]) => ({ q, why, good, choices: [{ t: a, s: '◀', c: BLEU }, { t: b, s: '▶', c: '#ff8a1f' }] }));
-      return quizRounds({ title: '⚖️ Lequel ?', items, ms: 10000, reveal: 2000 });
+      return quizRounds({ title: '⚖️ Lequel ?', items, ms: 10000, reveal: 2000, scene: balance });
     }
     // 🔍 L'intrus : dans quel coin ?
     async function oddGame() {
@@ -1430,17 +1430,14 @@ export default {
       for (let r = 0; r < ROUNDS; r++) {
         const [a, b] = pairs[r];
         const x = rnd(0, COLS - 1), y = rnd(0, ROWS - 1), good = (y >= ROWS / 2 ? 2 : 0) + (x >= COLS / 2 ? 1 : 0);
-        const grid = h('div', { style: { display: 'grid', gridTemplateColumns: `repeat(${COLS},1fr)`, gap: '2px', fontSize: 'clamp(22px,4.4vw,42px)', padding: '10px', borderRadius: '20px', background: 'rgba(255,255,255,.05)', position: 'relative' } },
-          Array.from({ length: COLS * ROWS }, (_, i) => h('span', { style: { textAlign: 'center' } }, i === y * COLS + x ? b : a)),
-          h('div', { style: { position: 'absolute', left: '50%', top: 0, bottom: 0, width: '2px', background: 'rgba(255,255,255,.25)' } }), h('div', { style: { position: 'absolute', top: '50%', left: 0, right: 0, height: '2px', background: 'rgba(255,255,255,.25)' } }));
-        const got = await ask({ label: '🔍 Où est l’intrus ?', choices: QUAD, good, ms: 15000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🔍 Manche ${r + 1} sur ${ROUNDS} · un emoji n’est pas comme les autres`), grid, bar, info, loc) });
+        const cells = Array.from({ length: COLS * ROWS }, (_, i) => (i === y * COLS + x ? b : a));
+        const got = await ask({ label: '🔍 Où est l’intrus ?', choices: QUAD, good, ms: 15000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🔍 Manche ${r + 1} sur ${ROUNDS} · un emoji n’est pas comme les autres`), planche(cells, COLS, QUAD), bar, info, loc) });
         if (!ctx.alive) return [];
         const right = [...got].filter(([, v]) => v.k === good).sort((m, n) => m[1].t - n[1].t);
         right.forEach(([p, a], i) => { score.set(p, (score.get(p) || 0) + (i === 0 && !slow() ? 3 : 2)); nailed(p, a.t); });
         pause('Regarde l’écran');
-        grid.children[y * COLS + x].style.cssText += ';background:#ffd23f;border-radius:10px;transform:scale(1.3)';
         right.length ? sfx.ok() : sfx.bad();
-        scene.replaceChildren(grid, h('p', { style: { textAlign: 'center', fontSize: '22px' } }, `${QUAD[good].s} C’était ${b} !`), found(right, (p, a, i) => (i === 0 && !slow() ? '+3' : '+2')));
+        scene.replaceChildren(planche(cells, COLS, QUAD, y * COLS + x), h('p', { style: { textAlign: 'center', fontSize: '22px' } }, `${QUAD[good].s} C’était ${b} !`), found(right, (p, a, i) => (i === 0 && !slow() ? '+3' : '+2')));
         await ctx.wait(calm(2200)); if (!ctx.alive) return [];
       }
       return finScore(score);
@@ -1475,12 +1472,12 @@ export default {
         const opts = shuffle([name, ...pickN(ZOOM.filter((z) => z[1] !== name), 3).map((z) => z[1])]);
         const good = opts.indexOf(name), choices = opts.map((t, i) => ({ t, ...TILES[i] }));
         const { box, hint } = mysteryPic(em, looks[r % looks.length], slow() ? paced(ms) : ms);
-        const got = await ask({ label: '🔎 Qu’est-ce que c’est ?', choices, good, ms, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', slow() ? `🔎 Manche ${r + 1} sur ${ROUNDS}` : `🔎 Manche ${r + 1} sur ${ROUNDS} · plus tu réponds tôt, plus ça rapporte`), h('b', hint), box, tilesGrid(choices), bar, info, loc) });
+        const got = await ask({ label: '🔎 Qu’est-ce que c’est ?', choices, good, ms, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', slow() ? `🔎 Manche ${r + 1} sur ${ROUNDS}` : `🔎 Manche ${r + 1} sur ${ROUNDS} · plus tu réponds tôt, plus ça rapporte`), h('b', hint), pupitre('zoom', box), tilesGrid(choices), bar, info, loc) });
         if (!ctx.alive) return [];
         const right = [...got].filter(([, v]) => v.k === good).sort((a, b) => a[1].t - b[1].t);
         right.forEach(([p, v]) => { score.set(p, (score.get(p) || 0) + speedPts(v.t, ms)); nailed(p, v.t); });
         pause('Regarde l’écran'); right.length ? sfx.ok() : sfx.bad();
-        scene.replaceChildren(h('div', { style: { fontSize: '120px' } }, em), banner(name), found(right, (p, v) => `+${speedPts(v.t, ms)}`));
+        scene.replaceChildren(revelation('zoom', em, name), found(right, (p, v) => `+${speedPts(v.t, ms)}`));
         await ctx.wait(calm(2000)); if (!ctx.alive) return [];
       }
       return finScore(score);
@@ -1507,7 +1504,7 @@ export default {
         const right = [...got].filter(([, a]) => a.k === good).sort((a, b) => a[1].t - b[1].t);
         right.forEach(([p, a]) => { score.set(p, (score.get(p) || 0) + speedPts(a.t, ms)); hits.set(p, (hits.get(p) || 0) + 1); nailed(p, a.t); });
         pause('Regarde l’écran'); right.length ? sfx.ok() : sfx.bad();
-        scene.replaceChildren(h('div', { style: { fontSize: '96px', lineHeight: 1.2 } }, it.shown || it.look), banner(it.name), it.sub ? h('p.muted', it.sub) : '', found(right, (p, a) => `+${speedPts(a.t, ms)}`));
+        scene.replaceChildren(revelation(it.shown ? 'noise' : 'air', it.shown || '🎶', it.name, it.sub), found(right, (p, a) => `+${speedPts(a.t, ms)}`));
         await ctx.wait(calm(3000)); stopSound(); if (!ctx.alive) return [];
       }
       return finScore(score, (p, n) => `${hits.get(p) || 0}/${items.length} justes · ${ptsTxt(n)}`);
@@ -1548,7 +1545,7 @@ export default {
         const right = [...got].filter(([, v]) => v.k === good).sort((a, b) => a[1].t - b[1].t);
         right.forEach(([p, v]) => { score.set(p, (score.get(p) || 0) + speedPts(v.t, 10000)); nailed(p, v.t); });
         pause('Regarde l’écran'); right.length ? sfx.ok() : sfx.bad();
-        scene.replaceChildren(h('div', { style: { fontSize: '110px' } }, gone[0]), banner(`${gone[1]} avait disparu`), found(right, (p, v) => `+${speedPts(v.t, 10000)}`));
+        scene.replaceChildren(revelation('shelfy', gone[0], `${gone[1]} avait disparu`), found(right, (p, v) => `+${speedPts(v.t, 10000)}`));
         await ctx.wait(calm(2200)); if (!ctx.alive) return [];
       }
       return finScore(score);
@@ -1567,7 +1564,7 @@ export default {
         const ranked = [...got].sort((a, b) => off(a[1]) - off(b[1]));
         ranked.forEach(([p, v]) => { const ahead = ranked.filter(([, w]) => off(w) < off(v)).length; score.set(p, (score.get(p) || 0) + Math.max(0, 3 - ahead) + (off(v) === 0 ? 2 : 0)); });
         pause('Regarde l’écran'); sfx.ok();
-        scene.replaceChildren(h('div', { style: { fontSize: '70px' } }, it.emoji), qText(it.q, 26), banner(`Réponse : ${withUnit(it.answer, unit)}`), it.note ? h('p.muted', it.note) : '', ranked.length ? '' : h('p.muted', 'Personne n’a répondu 😅'), rows(ranked.map(([p]) => p), (p) => `${off(got.get(p)) === 0 ? '🎯 ' : ''}${withUnit(got.get(p), unit)}`));
+        scene.replaceChildren(qText(it.q, 28), etiquette(kind, it.emoji, withUnit(it.answer, unit), it.note), ranked.length ? '' : h('p.muted', 'Personne n’a répondu 😅'), rows(ranked.map(([p]) => p), (p) => `${off(got.get(p)) === 0 ? '🎯 ' : ''}${withUnit(got.get(p), unit)}`));
         await ctx.wait(calm(3800)); if (!ctx.alive) return [];
       }
       return finScore(score);
@@ -1621,13 +1618,13 @@ export default {
       const qs = session.mood === 'friends' ? shuffle([...pickNew('fete:qui-amis', WHO_FRIENDS, 3), ...pickNew('fete:qui', WHO, 1)]) : pickNew('fete:qui', WHO, 4);
       for (let r = 0; r < qs.length; r++) {
         const choices = list.map((p, i) => ({ k: i, t: p.name, s: p.emoji, c: darker(p.color), p: p.id }));
-        const got = await ask({ label: `Qui est le plus susceptible ${qs[r]} ?`, choices, ms: 15000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🫵 Question ${r + 1} sur ${qs.length} · votez comme la majorité !`), qText(`Qui est le plus susceptible ${qs[r]} ?`, 40), tilesGrid(choices.map((c, i) => (list[i].photo ? { ...c, s: '' } : c)), null, list.map((p) => (p.photo ? [p] : []))), bar, info, loc) });
+        const got = await ask({ label: `Qui est le plus susceptible ${qs[r]} ?`, choices, ms: 15000, draw: (info, bar, loc) => scene.replaceChildren(h('p.faint', `🫵 Question ${r + 1} sur ${qs.length} · votez comme la majorité !`), pupitre('who', `Qui est le plus susceptible ${qs[r]} ?`), tilesGrid(choices.map((c, i) => (list[i].photo ? { ...c, s: '' } : c)), null, list.map((p) => (p.photo ? [p] : []))), bar, info, loc) });
         if (!ctx.alive) return [];
         const votes = list.map((_, i) => [...got.values()].filter((a) => a.k === i).length), top = Math.max(0, ...votes);
         const chosen = top ? votes.map((v, i) => (v === top ? i : -1)).filter((i) => i >= 0) : [];
         got.forEach((a, p) => { if (chosen.includes(a.k)) score.set(p, (score.get(p) || 0) + 1); });
         pause('Regarde l’écran'); sfx.win();
-        scene.replaceChildren(qText(`Qui est le plus susceptible ${qs[r]} ?`, 28), h('div.fete-winners', chosen.map((i) => avatar(list[i], 130))), banner(chosen.length ? `${names(chosen.map((i) => list[i]))} !` : 'Personne n’a voté'),
+        scene.replaceChildren(qText(`Qui est le plus susceptible ${qs[r]} ?`, 28), chosen.length ? elus(chosen.map((i) => list[i])) : '', banner(chosen.length ? `${names(chosen.map((i) => list[i]))} !` : 'Personne n’a voté'),
           rows(list.filter((_, i) => votes[i]).sort((a, b) => votes[list.indexOf(b)] - votes[list.indexOf(a)]), (p) => `${votes[list.indexOf(p)]} vote${votes[list.indexOf(p)] > 1 ? 's' : ''}`), h('p.faint', 'Ceux qui ont voté comme la majorité marquent 1 point.'));
         await ctx.wait(calm(3800)); if (!ctx.alive) return [];
       }

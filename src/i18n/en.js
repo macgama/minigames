@@ -17178,4 +17178,6 @@ export default {
   "📱 À vos téléphones !": "📱 Grab your phones!",
   "⏱️ Terminé ! Regarde l’écran": "⏱️ Time’s up! Look at the screen",
   "Regarde le grand écran, la course continue.": "Look at the big screen, the race goes on.",
+  "La Gazette": "The Gazette",
+  "Réponse": "Answer",
 };
