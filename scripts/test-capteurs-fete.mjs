@@ -81,7 +81,7 @@ function robot({ kind, skill }) {
 const browser = await pw.chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-audio-capture=${wav}`, '--autoplay-policy=no-user-gesture-required', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
 let bad = 0;
 async function run(id) {
-  const context = await browser.newContext({ locale: LANG === 'en' ? 'en-GB' : 'fr-FR', permissions: ['microphone'] }), js = [], host = await context.newPage(); await host.setViewportSize({ width: 1366, height: 768 }); host.on('pageerror', (e) => js.push(e.stack));
+  const context = await browser.newContext({ deviceScaleFactor: Number(process.env.SCALE || 1), locale: LANG === 'en' ? 'en-GB' : 'fr-FR', permissions: ['microphone'] }), js = [], host = await context.newPage(); await host.setViewportSize({ width: 1366, height: 768 }); host.on('pageerror', (e) => js.push(e.stack));
   const q = `?relay=off&peer=off&lang=${LANG}`;
   await host.goto(`${BASE}${q}#/jeu/mode-fete`); await host.locator('.intro-card button.btn-primary').first().click(); await host.waitForSelector('.fete-valid');
   await host.evaluate(async (g) => { const { EPREUVES } = await import('/src/games/mode-fete.js'), { icon, name } = EPREUVES.find((e) => e.id === g), l = [...document.querySelectorAll('.fete-pick')].filter((x) => x.textContent.includes(icon)); (l.find((x) => x.textContent.endsWith(name)) || l[0]).click(); document.querySelector('.fete-valid button').click(); }, id);
