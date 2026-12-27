@@ -131,7 +131,7 @@ export function home(root) {
           h('p.muted', h('a', { href: '#/jeu/mode-fete' }, `Et ${partyCount() - CATALOGUE.length} autres dans le Mode Fête`))),
         gameBrowser(CATALOGUE, 'theme')),
       h('section',
-        h('div.section-head', h('h2', 'Aller plus loin'), h('p.muted', salesOpen() ? 'Zéro pub, pour toujours. Tous les jeux restent gratuits en ligne.' : 'Zéro pub, pour toujours. Les offres arrivent bientôt : en attendant, tout est offert, Mode Fête et jeu hors ligne compris.')),
+        h('div.section-head', h('h2', 'Aller plus loin'), h('p.muted', salesOpen() ? `Zéro pub, pour toujours. Les ${CATALOGUE.length} jeux de l’accueil restent gratuits en ligne.` : 'Zéro pub, pour toujours. Les offres arrivent bientôt : en attendant, tout est offert, Mode Fête et jeu hors ligne compris.')),
         offers()),
       h('footer.footer', h('p', 'Minigames, une plateforme ', h('a', { href: 'https://manigames.online/' }, 'ManiGames'), ' · ', h('a', { href: '#/premium' }, 'Offres'), ' · ', h('a', { href: '#/profil' }, 'Profil')))));
 }
@@ -179,15 +179,15 @@ function offers() {
         h('span.chip.chip-premium', { style: { alignSelf: 'flex-start' } }, '★ Achat unique'),
         h('h3', OFFERS.premium.name),
         h('div.price', OFFERS.premium.price, h('small', ' · une fois, à vie')),
-        h('ul', OFFERS.premium.perks.map((p) => h('li', p))),
+        h('ul', OFFERS.premium.perks(partyCount()).map((p) => h('li', p))),
         premiumAction()),
       h('div.offer.party.panel',
         h('span.chip', { style: { alignSelf: 'flex-start' } }, '🎉 Pour tous'),
         h('h3', 'Sans le jeu'),
         h('div.price', 'Gratuit', h('small', open ? ' · pour toujours' : ' · tout est offert en ce moment')),
         h('ul', (open
-          ? [`Les ${CATALOGUE.length} jeux solo, en ligne`, 'Rejoindre une partie du Mode Fête avec ton téléphone', `Créer une partie courte du Mode Fête (${FREE_PARTY_GAMES} jeux au hasard) toutes les 24 heures`, 'Classement mondial : un score par jeu, celui que tu choisis']
-          : [`Les ${CATALOGUE.length} jeux, en ligne`, 'Le Mode Fête, sans limite', 'Rejoindre une partie avec ton téléphone : rien à installer']).map((p) => h('li', p))),
+          ? [`Les ${CATALOGUE.length} jeux de l’accueil, en ligne, dont ${SOLO.length} à jouer seul`, 'Rejoindre une partie du Mode Fête avec ton téléphone', `Créer une partie courte du Mode Fête (${FREE_PARTY_GAMES} jeux au hasard) toutes les 24 heures`, 'Classement mondial : un score par jeu, celui que tu choisis']
+          : [`Les ${CATALOGUE.length} jeux de l’accueil, en ligne, dont ${SOLO.length} à jouer seul`, `Le Mode Fête et ses ${partyCount()} jeux, sans limite`, 'Rejoindre une partie avec ton téléphone : rien à installer']).map((p) => h('li', p))),
         freeAction())),
     open && h('p.muted.small-print', 'Paiement sécurisé par Stripe (carte, TWINT, Apple Pay, Google Pay). Achat rattaché à ton compte ManiGames, valable sur tous tes appareils. Pas d’abonnement : tu paies une fois.'));
 }
@@ -218,8 +218,8 @@ export function premiumPage(root) {
     h('a.back-link', { href: '#/', html: icon('back', 18) + ' Tous les jeux' }),
     h('h1', 'Jouer sans pub, ', h('span.grad-text', 'soutenir le projet')),
     h('p.muted', { style: { marginBottom: '28px', maxWidth: '60ch' } }, salesOpen()
-      ? `Tous les jeux solo sont gratuits, et tes invités ne paient jamais rien. Le jeu complet, acheté une fois, débloque le Mode Fête sans limite et ton meilleur score au classement mondial. Sans pub, pour toujours.`
-      : `Les ${CATALOGUE.length} jeux et le Mode Fête sont offerts à tous en ce moment. Le jeu complet arrive bientôt.`),
+      ? `Les ${CATALOGUE.length} jeux de l’accueil sont gratuits, et tes invités ne paient jamais rien. Le jeu complet, acheté une fois, débloque le Mode Fête sans limite et ton meilleur score au classement mondial. Sans pub, pour toujours.`
+      : `Les ${partyCount()} jeux, Mode Fête compris, sont offerts à tous en ce moment. Le jeu complet arrive bientôt.`),
     offers(),
     salesOpen() && !account() && h('div.panel.lock-card', { style: { marginTop: '24px' } },
       h('span.icon', '👤'),
@@ -273,9 +273,5 @@ export function profilePage(root) {
           h('div', { style: { flex: 1, minWidth: 0 } }, h('b', g.title), h('div.muted', { style: { fontSize: '13px' } }, best ? `Record ${best.display} · ${plays} partie${plays > 1 ? 's' : ''}` : plays ? `${plays} partie${plays > 1 ? 's' : ''}` : 'Pas encore joué')),
           h('span', { style: { fontSize: '26px', opacity: m ? 1 : 0.25 } }, m ? MEDALS[m - 1].icon : '🏅'))))),
     h('section', h('div.section-head', h('h2', `Succès (${all.filter((a) => ach[a.id]).length}/${all.length})`)),
-      h('div.ach-grid', all.map((a) => h('div.ach', { class: ach[a.id] ? '' : 'locked' }, h('span', a.icon), h('div', h('b', a.name), h('small', a.desc + (a.game ? ` · ${a.game}` : ''))))))),
-    salesOpen() && h('div.panel.lock-card', { style: { marginTop: '8px' } },
-      h('span.icon', isPremium() ? '📈' : '🔒'),
-      h('div', { style: { flex: 1 } }, h('b', 'Statistiques avancées'), h('p.muted', { style: { fontSize: '14px' } }, 'Courbes de progression et comparaison avec tes amis, avec le jeu complet.')),
-      !isPremium() && h('a.btn.btn-sm.btn-primary', { href: '#/premium' }, 'Débloquer'))));
+      h('div.ach-grid', all.map((a) => h('div.ach', { class: ach[a.id] ? '' : 'locked' }, h('span', a.icon), h('div', h('b', a.name), h('small', a.desc + (a.game ? ` · ${a.game}` : '')))))))));
 }

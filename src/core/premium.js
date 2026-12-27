@@ -16,7 +16,8 @@ import { enableOffline, disableOffline } from '../pwa.js';
 
 export const OFFERS = {
   premium: { name: 'Minigames, le jeu complet', price: 'CHF 9.99',
-    perks: ['Mode Fête sans limite : autant de parties que tu veux, les 150 jeux au choix', 'Classement mondial : ton meilleur score compte toujours', 'Tous les jeux téléchargés pour jouer hors ligne, les nouveaux aussi', 'Archives du Code du Jour', 'Paiement unique, sans abonnement'] },
+    /** n : nombre de jeux du Mode Fête (partyCount) */
+    perks: (n) => [`Mode Fête sans limite : autant de parties que tu veux, les ${n} jeux au choix`, 'Classement mondial : ton meilleur score compte toujours', 'Tous les jeux téléchargés pour jouer hors ligne, les nouveaux aussi', 'Archives du Code du Jour', 'Paiement unique, sans abonnement'] },
 };
 export const PRODUCT = { premium: 'mg_premium' };
 /** Partie gratuite du Mode Fête : nombre de jeux tirés au hasard (comme FREE_PARTY_GAMES sur le serveur) */
