@@ -99,7 +99,7 @@ export default {
     if (!ctx.alive) return;
     const scores = [];
     for (const p of players) {
-      await new Promise((res) => host.replaceChildren(h('div.center-stage', h('div.card', h('div.tile', { style: { background: p.color } }, p.emoji), h('h2', `À ${p.name} !`), h('p.muted', 'Les autres regardent… et se taisent.'), h('button.btn.btn-primary.btn-lg.btn-block', { onclick: res }, 'Je suis prêt·e')))));
+      await new Promise((res) => host.replaceChildren(h('div.center-stage', h('div.card', h('div.tile', { style: { background: p.color } }, p.emoji), h('h2', `À ${p.name} de jouer !`), h('p.muted', 'Les autres regardent… et se taisent.'), h('button.btn.btn-primary.btn-lg.btn-block', { onclick: res }, 'Je suis prêt·e')))));
       if (!ctx.alive) return;
       const ms = await attempt(ctx, host, { target: 10000, visibleMs: 3000, title: `${p.emoji} ${p.name} : `, sub: 'Tour de table' });
       if (!ctx.alive) return;

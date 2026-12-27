@@ -1636,5 +1636,11 @@
 "Animation",
 "accelerometer; gyroscope; magnetometer; camera; autoplay; screen-wake-lock; clipboard-write; web-share",
 "{0} / {1} / span {2} / span {3}",
-"crowned r{0}"
+"crowned r{0}",
+"link[rel=\"stylesheet\"][href*=\"/index-\"]",
+"{0}?r={1}",
+"En ligne · {0} forme{1} avalée{2}{3}",
+"{0} kg{1} · {2} forme{3} avalée{4}{5}{6}",
+"Jusqu’à 3",
+"3 Ouvrir une manette (nouvel onglet)"
 ]

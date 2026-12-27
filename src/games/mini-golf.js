@@ -112,7 +112,7 @@ export default {
       else if (why === 'eau') ctx.pop('💦 Plouf ! +0', view.w / 2, view.h * 0.4, '#4cc9f0', 28);
       else { (pts >= 50 ? sfx.ok : sfx.tick)(); ctx.pop(`+${pts}`, view.w / 2, view.h * 0.4, pts >= 50 ? '#ffd23f' : '#fff', 30); }
       const lastP = pi === players.length - 1, lastH = hi === holes.length - 1;
-      next.textContent = !lastP ? `À ${players[pi + 1].emoji} ${players[pi + 1].name}` : lastH ? 'Résultats' : 'Trou suivant';
+      next.textContent = !lastP ? `À ${players[pi + 1].emoji} ${players[pi + 1].name} de jouer` : lastH ? 'Résultats' : 'Trou suivant';
       ctx.timeout(() => (next.style.display = ''), 600);
       ctx.hud({ pts: duo ? null : `${players[0].pts} pts` });
     };

@@ -39,7 +39,7 @@ export function joinDuel(ctx) {
         const copyBtn = h('button.btn.btn-primary.btn-block', { onclick: share }, '📤 Envoyer le lien à un ami');
         return h('div', { style: { display: 'grid', gap: '8px', width: '100%' } }, h('p.faint', 'Code du salon'), h('div.big-msg', { style: { fontSize: '44px', letterSpacing: '.2em' } }, code), copyBtn);
       })() : null;
-      box.replaceChildren(h('h2', code ? 'Salon entre amis' : 'Recherche d’un adversaire…'), h('div', { style: { fontSize: '48px' } }, code ? '👥' : '🎲'), shareRow, status, vsBot);
+      box.replaceChildren(h('h2', code ? 'Salon entre amis' : 'Recherche d’un adversaire…'), h('div', { style: { fontSize: '48px' } }, code ? '👥' : '🎲'), shareRow || '', status, vsBot);
       if (code) sessionStorage.setItem(LAST, code);
       const giveUp = setTimeout(() => { if (!room) { status.textContent = 'Le serveur ne répond pas.'; } }, 8000);
       new Client(serverUrl()).joinOrCreate('mg-duel', { game, code: code || '', name }).then((r) => {

@@ -54,6 +54,42 @@ export function extract() {
   }
   return out;
 }
+
+/** Toutes les phrases que peut donner une expression : chaque branche d'une condition est essayée, un nombre remplace le reste. */
+function phrases(n) {
+  switch (n.type) {
+    case 'Literal': return [String(n.value)];
+    case 'ConditionalExpression': return [...phrases(n.consequent), ...phrases(n.alternate)];
+    case 'LogicalExpression': return n.operator === '&&' ? phrases(n.right) : [...phrases(n.left), ...phrases(n.right)];
+    case 'BinaryExpression': return n.operator === '+' ? phrases(n.left).flatMap((a) => phrases(n.right).map((b) => a + b)).slice(0, 64) : ['3'];
+    case 'TemplateLiteral': {
+      // « ${n} mot${n > 1 ? 's' : ''} trouvé${n > 1 ? 's' : ''} » : une même condition prend la même branche partout
+      const tests = [...new Set(n.expressions.filter((e) => e.type === 'ConditionalExpression').map((e) => e.key))];
+      let out = [{ s: '', pick: {} }];
+      n.quasis.forEach((q, i) => {
+        out = out.map((o) => ({ ...o, s: o.s + q.value.cooked }));
+        const e = n.expressions[i]; if (!e) return;
+        const add = (o, node, pick = o.pick) => [...new Set(phrases(node))].slice(0, 6).map((x) => ({ s: o.s + x, pick }));
+        out = out.flatMap((o) => (e.type !== 'ConditionalExpression' || !tests.includes(e.key) ? add(o, e)
+          : [true, false].filter((b) => o.pick[e.key] === undefined || o.pick[e.key] === b).flatMap((b) => add(o, b ? e.consequent : e.alternate, { ...o.pick, [e.key]: b })))).slice(0, 64);
+      });
+      return out.map((o) => o.s);
+    }
+    default: return ['3'];
+  }
+}
+/** Phrases assemblées dans le code (gabarits à conditions, chaînes ajoutées bout à bout) : Map phrase -> fichier. */
+export function assembled() {
+  const out = new Map();
+  for (const f of files(join(ROOT, 'src'))) {
+    if (/[\\/](i18n|data[\\/]en)[\\/]/.test(f) || /i18n\.js$|mots-interdits/.test(f)) continue;
+    const src = readFileSync(f, 'utf8'), ast = parse(src, { ecmaVersion: 'latest', sourceType: 'module' });
+    simple(ast, { ConditionalExpression(n) { n.key = src.slice(n.test.start, n.test.end); } });
+    const add = (n) => { for (const p of phrases(n)) for (const s of /<\/?[a-z]/i.test(p) ? p.split(/<[^>]*>/) : [p]) if (s.length < 400 && !out.has(s)) out.set(s, relative(ROOT, f)); };
+    simple(ast, { TemplateLiteral: add, BinaryExpression(n) { if (n.operator === '+') add(n); } });
+  }
+  return out;
+}
 if (import.meta.url === `file://${process.argv[1]}`) {
   const m = extract();
   const kinds = {}; let chars = 0;
