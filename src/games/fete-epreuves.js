@@ -1,12 +1,13 @@
 /**
  * Mode Fête : épreuves d'action, au téléphone et duels (la suite de celles de mode-fete.js).
  * epreuves(k) reçoit les outils de la soirée (écran, joueurs, questions, classement) et renvoie { id: fonction }.
- *   k.tap(fn)            écoute les gros boutons, null pour arrêter
+ *   k.tap(fn)            écoute les gros boutons, fn(joueur, age) ; now() - age : heure du toucher ; null pour arrêter
  *   k.live(fn)           écoute les mini-jeux des téléphones (fete-manette.js) : fn(joueur, message)
  *   k.note(p, txt, buzz) change le texte du téléphone d'un joueur, sans toucher à son bouton
  *   k.ask({ only })      question posée seulement à certains joueurs ; k.except(liste, texte) : ce que lisent les autres
  * Équité : tout le monde a la même corde, le même cube, les mêmes taupes ; le hasard ne favorise personne.
  */
+import { LATE } from '../core/tap-clock.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { AIRS } from '../data/airs.js';
@@ -89,11 +90,12 @@ export function epreuves(k) {
     scene.replaceChildren(say3, f, localPads());
     await ready('☀️ Avance ! Stop dès qu’elle se retourne'); if (!ctx.alive) return [];
     let look = 0, first = 0;
-    k.tap((p) => {
+    k.tap((p, age) => {
       if (!pos.has(p) || done.includes(p)) return;
-      if (look) {
-        // un petit délai de grâce : le temps de voir la poupée et que le téléphone réponde
-        if (now() - look < (slow() ? 900 : 450) + (p.help ? 350 : 0) || !pos.get(p)) return;
+      const t = now() - age;
+      if (look && t >= look) {
+        // un petit délai de grâce : le temps de voir la poupée
+        if (t - look < (slow() ? 900 : 450) + (p.help ? 350 : 0) || !pos.get(p)) return;
         pos.set(p, 0); place(p); p.st.outs++; sfx.bad(); k.note(p, '👀 Vu ! Retour au départ', 150);
         pawns.get(p).animate([{ filter: 'none' }, { filter: 'brightness(3) saturate(0)' }, { filter: 'none' }], { duration: 500 });
         return;
@@ -133,9 +135,9 @@ export function epreuves(k) {
       rope.setAttribute('d', `M30 190 C 130 ${y}, 870 ${y}, 970 190`); svg.style.zIndex = Math.sin(a) < 0 ? 3 : 1;
       pawns.forEach((el, p) => { const j = jump.get(p); const x = j && t < j.end ? (t - j.at) / (j.end - j.at) : 0; el.style.transform = out.has(p) ? 'translateY(12px) rotate(90deg)' : `translateY(${-Math.sin(Math.PI * x) * 78}px)`; });
     });
-    k.tap((p) => { const t = now(), j = jump.get(p); if (!alive.includes(p) || (j && t < j.end + REST)) return; jump.set(p, { at: t, end: t + airOf(p) }); });
+    k.tap((p, age) => { const t = now() - age, j = jump.get(p); if (!alive.includes(p) || (j && t < j.end + REST)) return; jump.set(p, { at: t, end: t + airOf(p) }); });
     while (alive.length > (start.length > 1 ? 1 : 0) && n < 45) {
-      await ctx.wait(Math.max(0, T + HAND - now())); if (!ctx.alive) return [];
+      await ctx.wait(Math.max(0, T + LATE - now())); if (!ctx.alive) return [];
       n++; sfx.tick();
       const bad = alive.filter((p) => { const j = jump.get(p); return p.gone || !(j && j.at <= T + HAND && j.end >= T); });
       if (n <= TRY) { bad.forEach((p) => k.note(p, 'Raté… c’était un essai !', 60)); msg.textContent = n === TRY ? 'Attention, maintenant ça compte !' : 'Encore un essai…'; }
@@ -193,8 +195,8 @@ export function epreuves(k) {
     // même vitesse pour tous au même étage ; un côté sur deux
     const at = (s, t) => { const n = s.tower.length, period = Math.max(1300, 2700 - 90 * n) * (slow() ? 1.7 : 1); return 50 + (n % 2 ? -1 : 1) * 44 * Math.cos(((t - s.t0) / period) * 2 * Math.PI); };
     const stop = loop((t) => st.forEach((s) => { const top = s.tower[s.tower.length - 1]; s.mover.style.opacity = t < s.lock ? 0 : 1; s.mover.style.width = `${top.w}%`; s.mover.style.left = `${at(s, t) - top.w / 2}%`; }));
-    k.tap((p) => {
-      const s = st.get(p), t = now(); if (!s || t < s.lock) return;
+    k.tap((p, age) => {
+      const s = st.get(p), t = now() - age; if (!s || t < s.lock) return;
       const top = s.tower[s.tower.length - 1], x = at(s, t), d = x - top.x, w = top.w - Math.abs(d), pile = Math.abs(d) <= (p.help ? 10 : 5);
       if (!pile && w <= 0) {
         s.lock = t + 1000; s.t0 = s.lock; sfx.bad(); k.note(p, '💨 À côté !', 100);
@@ -231,10 +233,10 @@ export function epreuves(k) {
       const stop = loop((t) => { spin += (t - last) / calm(5200); last = t; order.forEach((p, i) => { if (!halt) Object.assign(pawns.get(p).style, ring(i + spin * n, n, 42, 40)); }); });
       const { dur = 0 } = (await next) || {}; if (!ctx.alive) return [];
       const snd = Promise.resolve(next); next = song(r); if (dur) playSound(snd);
-      k.tap((p) => {
+      k.tap((p, age) => {
         if (!alive.includes(p) || times.has(p)) return;
-        if (!halt) { if (!early.has(p)) { early.add(p); k.note(p, '🙈 Trop tôt ! Tu partiras en retard', 120); } return; }
-        const t = (now() - halt) * (p.help ? 0.6 : 1) + (early.has(p) ? 900 : 0);
+        if (!halt || now() - age < halt) { if (!early.has(p)) { early.add(p); k.note(p, '🙈 Trop tôt ! Tu partiras en retard', 120); } return; }
+        const t = (now() - age - halt) * (p.help ? 0.6 : 1) + (early.has(p) ? 900 : 0);
         times.set(p, t); sfx.pop(); k.note(p, '👍 Vu !', 20);
       });
       await ctx.wait(calm(rnd(3500, r > 3 ? 7000 : 9500), 1.2)); if (!ctx.alive) return [];
@@ -242,7 +244,7 @@ export function epreuves(k) {
       padState({ phase: 'play', label: '🛑 ASSIS ! TAPE !', out: k.except(alive, 'Tu es éliminé, regarde le grand écran') });
       await until(() => left(alive).every((p) => times.has(p)), calm(3500, 1.5));
       // retardataires au coup de pouce ou partis trop tôt : c'est le temps corrigé qui compte
-      await ctx.wait(250); stop(); k.tap(null); scene.classList.remove('fete-stop'); if (!ctx.alive) return [];
+      await ctx.wait(LATE); stop(); k.tap(null); scene.classList.remove('fete-stop'); if (!ctx.alive) return [];
       const rank = [...alive].sort((a, b) => (times.get(a) ?? 1e9) - (times.get(b) ?? 1e9));
       const sat = rank.slice(0, seats).filter((p) => times.has(p)), bad = sat.length ? alive.filter((p) => !sat.includes(p)) : [];
       sat.forEach((p, i) => { Object.assign(pawns.get(p).style, { left: chairs[i].style.left, top: chairs[i].style.top }); });
@@ -351,12 +353,14 @@ export function epreuves(k) {
       const out = k.except(duo, '🤠 Regarde le duel !');
       padState({ phase: 'play', label: '🤠 Attends le signal…', out });
       const early = [], shots = new Map(); let go = 0, end = false;
-      k.tap((p) => {
+      k.tap((p, age) => {
         if (!duo.includes(p) || early.includes(p) || shots.has(p) || end) return;
-        if (!go) { early.push(p); cow.get(p).classList.add('dead'); sfx.bad(); k.note(p, '🙈 Trop tôt !', 200); if (duo.length - early.length <= 1) end = true; return; }
-        const ms = now() - go; shots.set(p, { ms, v: ms * (p.help ? 0.6 : 1) }); sfx.boom();
-        // un adversaire avec coup de pouce peut encore passer devant : on lui laisse le temps
-        if (duo.some((q) => q.help && !shots.has(q) && !early.includes(q) && !q.gone)) ctx.timeout(() => { end = true; }, ms * 0.67); else end = true;
+        const ms = now() - age - go, first = !shots.size;
+        if (!go || ms < 0) { early.push(p); cow.get(p).classList.add('dead'); sfx.bad(); k.note(p, '🙈 Trop tôt !', 200); if (duo.length - early.length <= 1) end = true; return; }
+        shots.set(p, { ms, v: ms * (p.help ? 0.6 : 1) }); sfx.boom();
+        // un tir plus rapide peut être en route, et un adversaire avec coup de pouce peut encore passer devant : on leur laisse le temps
+        const waiting = duo.filter((q) => !shots.has(q) && !early.includes(q) && !q.gone);
+        if (!waiting.length) end = true; else if (first) ctx.timeout(() => { end = true; }, LATE + (waiting.some((q) => q.help) ? ms * 0.67 : 0));
       });
       await until(() => end, 2000 + Math.random() * 4500); if (!ctx.alive) return [];
       if (!end) { go = now(); sign.textContent = '🔥 TIRE !'; f.classList.add('go'); sfx.go(); padState({ phase: 'play', label: '🔥 TIRE !', out }); await until(() => end, 5000); }
@@ -548,10 +552,10 @@ export function epreuves(k) {
       scene.replaceChildren(head, msg, f, h('div.fete-tally', [...bank.values()]), localPads());
       padState({ phase: 'play', label: '🎣 Tire quand il plonge !' });
       const early = new Set(), times = new Map(); let dive = 0;
-      k.tap((p) => {
+      k.tap((p, age) => {
         if (!bank.has(p) || early.has(p) || times.has(p)) return;
-        if (!dive) { early.add(p); p.st.outs++; bank.get(p).classList.add('off'); bank.get(p).firstChild.textContent = '💨'; sfx.bad(); k.note(p, '💨 Trop tôt ! Il s’est enfui', 150); return; }
-        times.set(p, (now() - dive) * (p.help ? 0.6 : 1)); sfx.pop(); k.note(p, '🐟 Tu l’as !', 40);
+        if (!dive || now() - age < dive) { early.add(p); p.st.outs++; bank.get(p).classList.add('off'); bank.get(p).firstChild.textContent = '💨'; sfx.bad(); k.note(p, '💨 Trop tôt ! Il s’est enfui', 150); return; }
+        times.set(p, (now() - age - dive) * (p.help ? 0.6 : 1)); sfx.pop(); k.note(p, '🐟 Tu l’as !', 40);
       });
       const all = () => left(start).every((p) => early.has(p) || times.has(p)), rest = async (ms) => { await until(all, ms); return ctx.alive; };
       if (!await rest(calm(rnd(1400, 2600)))) return [];
@@ -563,7 +567,7 @@ export function epreuves(k) {
       if (!all()) {
         dive = now(); f.classList.add('dive'); cork.style.transform = 'translateY(190%)'; f.append(h('span.plouf', '💦')); sfx.go();
         await until(all, calm(1600, 1.8)); if (!ctx.alive) return [];
-        await ctx.wait(150);
+        await ctx.wait(LATE);
       }
       k.tap(null); if (!ctx.alive) return [];
       const got = [...times].sort((a, b) => a[1] - b[1]), pts = (i) => (slow() ? 2 : Math.max(1, 3 - i)), fish = shuffle(POISSONS);

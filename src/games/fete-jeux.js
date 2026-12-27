@@ -120,7 +120,7 @@ export function jeux(k) {
       });
       padState({ phase: 'countdown' }); await ctx.countdown(); if (!ctx.alive) return [];
       padState({ phase: 'play', label: '🤼 Tape pour foncer !' }); on = true; t0 = now();
-      k.tap((p) => { const o = S.get(p), t = now(); if (!o || out.includes(p) || t < o.rest) return; o.rest = t + (p.help ? 320 : 480); o.dash = 0.28; const v = p.help ? 2.1 : 1.75; o.vx += Math.cos(o.a) * v; o.vy += Math.sin(o.a) * v; sfx.tick(); });
+      k.tap((p, age) => { const o = S.get(p), t = now(); if (!o || out.includes(p) || t < o.rest) return; o.rest = t + (p.help ? 320 : 480); o.dash = 0.28; const v = p.help ? 2.1 : 1.75, a = o.a - (o.spin * age) / 1000 / (slow() ? 1.6 : 1); /* direction visée au moment du toucher */ o.vx += Math.cos(a) * v; o.vy += Math.sin(a) * v; sfx.tick(); });
       await until(() => list.length - out.length <= 1, (T + 4) * 1000);
       k.tap(null); on = false; stop(); if (!ctx.alive) return [];
       const last = list.filter((p) => !out.includes(p));
