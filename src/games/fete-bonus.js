@@ -26,8 +26,9 @@ export const START_HAND = 2, MAX_HAND = 3;
 export const MAX_ATTACKS = 2;
 /** Épreuves à 4 réponses dont une seule est bonne : le joker y sert. */
 const JOKER_OK = ['quiz', 'calc', 'capital', 'film', 'zoom', 'missing', 'airs', 'bruit', 'odd', 'gobelet', 'deforme'];
-/** Épreuves au gros bouton : une farce sur l'écran n'y changerait rien. */
-const TAP_ONLY = ['race', 'reflex', 'count', 'bomb', 'chrono', 'balloon', 'gauge', 'simon', 'rhythm', 'blind', 'nerves', 'soleil', 'saute', 'corde', 'tour', 'chaises', 'bouteille', 'oeuf', 'duel', 'tarte', 'peche'];
+/** Épreuves au gros bouton (une farce sur l'écran n'y changerait rien) et jeux de capteurs (l'écran retourné fausserait les gestes). */
+const TAP_ONLY = ['race', 'reflex', 'count', 'bomb', 'chrono', 'balloon', 'gauge', 'simon', 'rhythm', 'blind', 'nerves', 'soleil', 'saute', 'corde', 'tour', 'chaises', 'bouteille', 'oeuf', 'duel', 'tarte', 'peche',
+  'bougies', 'bille', 'crepe', 'verre', 'maracas', 'degaine', 'statue', 'tournevis', 'grattage', 'doigts', 'pincer', 'fantome', 'ordres', 'bebe', 'escargot'];
 /** Ce bonus sert-il à quelque chose dans cette épreuve ? G : { id, jeu? } */
 export const usable = (id, G) => (id === 'joker' ? JOKER_OK.includes(G.id) : bonusOf(id).prank ? !G.jeu && !TAP_ONLY.includes(G.id) : true);
 

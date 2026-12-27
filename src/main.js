@@ -1,3 +1,4 @@
+import './core/freeze.js'; // en premier : les jeux doivent utiliser ses minuteurs
 import './styles/base.css';
 import './styles/app.css';
 import { byId } from './games/index.js';
@@ -11,6 +12,7 @@ import { onAccountChange } from './core/compte.js';
 import { toast, confetti } from './core/fx.js';
 import { setupAccount } from './core/compte.js';
 import { initI18n } from './core/i18n.js';
+import { setupLeave, setHome, setGame } from './core/leave.js';
 import { ensureStyles } from './core/styles.js';
 
 ensureStyles();
@@ -18,7 +20,7 @@ const root = document.getElementById('app');
 let unmount = null, turn = 0;
 
 function route() {
-  unmount?.(); unmount = null;
+  unmount?.(); unmount = null; setGame(null); setHome(false);
   const mine = ++turn; // page changée pendant un chargement : la première ne s'affiche plus
   const hash = location.hash.replace(/^#\/?/, '');
   const [page, arg] = hash.split(/[/?]/);
@@ -30,12 +32,13 @@ function route() {
   if (page === 'premium') return premiumPage(root);
   if (page === 'stats' || page === 'profil') return profilePage(root);
   if (page === 'defi') { unmount = defiPage(root); return; }
-  home(root);
+  setHome(true); home(root);
 }
 initI18n().catch(() => {}).then(start);
 
 function start() {
   setRerender(route);
+  setupLeave();
   addEventListener('hashchange', route);
   setupPWA(isPremium);
   route();

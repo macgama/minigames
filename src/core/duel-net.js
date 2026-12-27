@@ -23,9 +23,10 @@ export function joinDuel(ctx) {
   const hashCode = (new URLSearchParams(location.hash.split('?')[1] || '').get('duel') || '').toUpperCase();
 
   return new Promise((resolve) => {
+    ctx.net = true;
     let room = null, settled = false, ready = null;
     const moveSubs = [], leftSubs = [], early = [];
-    const done = (v) => { if (settled) return; settled = true; box.remove(); resolve(v); };
+    const done = (v) => { if (settled) return; settled = true; ctx.net = !!v; box.remove(); resolve(v); };
     ctx.onCleanup(() => { try { room?.leave(); } catch { /* déjà parti */ } done(null); });
     if (!navigator.onLine) return done(null);
 
@@ -99,6 +100,6 @@ export const duelNames = (net, icons) => net.names.map((n, i) => `${icons[i]} ${
 
 /** Fin d'un duel en ligne (pas de record : le score dépend de l'adversaire). */
 export function duelEnd(ctx, net, { win, draw = false, emoji = '🏆', label = '', display }) {
-  ctx.end({ multi: true, record: false, win: !!win && !draw, emoji: draw ? '🤝' : win ? emoji : '😤', display: display ?? (draw ? 'Égalité' : win ? 'Gagné' : 'Perdu'),
+  ctx.end({ multi: true, record: false, online: { win: draw ? null : !!win }, win: !!win && !draw, emoji: draw ? '🤝' : win ? emoji : '😤', display: display ?? (draw ? 'Égalité' : win ? 'Gagné' : 'Perdu'),
     title: draw ? 'Égalité !' : win ? `Tu bats ${net.opp} !` : `${net.opp} gagne`, label: `En ligne contre ${net.opp}${label ? ' · ' + label : ''}` });
 }

@@ -5,6 +5,8 @@
  * Mesure : aller-retour, en supposant les deux trajets égaux. L'essai le plus rapide est le plus juste.
  * Date.now() et non performance.now() : la mesure reste valable si le grand écran recharge sa page.
  */
+/** Temps laissé aux touchers déjà partis pour arriver, avant de départager les joueurs. */
+export const LATE = 250;
 const KEEP = 8, FIRST = 5, MAX_AGE = 1000;
 
 /** Côté téléphone. ask(sent) envoie la question à l'écran, qui répond { sent, host }. */

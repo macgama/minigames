@@ -8,6 +8,7 @@ import qrcode from 'qrcode-generator';
 import './mode-fete.js'; // styles des épreuves, à recopier dans la scène
 import '../styles/fete-distance.css';
 import { h, clear } from '../core/dom.js';
+import { setGame } from '../core/leave.js';
 import { sfx } from '../core/sfx.js';
 import { viewNet } from '../core/party-net.js';
 import { assembler, mirrorView } from '../core/mirror-view.js';
@@ -16,9 +17,9 @@ import { icon } from '../icons.js';
 
 const NARROW = 760;
 /** La manette occupe tout l'appareil quand on y joue ou qu'on y écrit ; sinon l'écran est au-dessus. */
-const PAD_ALONE = ['home', 'lobby', 'jeu', 'gone', null, 'taupe', 'fleches', 'dessin'];
+const PAD_ALONE = ['home', 'lobby', 'jeu', 'gone', null, 'taupe', 'fleches', 'dessin', 'bougies', 'crepe', 'verre', 'maracas', 'tournevis', 'grattage', 'doigts', 'ordres', 'bebe', 'escargot', 'bille', 'statue'];
 const base = () => location.href.split('#')[0];
-const FRAME_ALLOW = 'accelerometer; gyroscope; magnetometer; camera; autoplay; screen-wake-lock; clipboard-write; web-share';
+const FRAME_ALLOW = 'accelerometer; gyroscope; magnetometer; camera; microphone; autoplay; screen-wake-lock; clipboard-write; web-share';
 
 export function distance(root, params) {
   const clean = (v) => (v || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
@@ -29,6 +30,8 @@ export function distance(root, params) {
   const stayAwake = async () => { try { if (!lock && document.visibilityState === 'visible') { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch { lock = null; /* refusé : sans conséquence sur la partie */ } };
   const on = (t, k, f) => { t.addEventListener(k, f); offs.push(() => t.removeEventListener(k, f)); };
   on(document, 'visibilitychange', () => { if (lock === null && document.visibilityState === 'visible') stayAwake(); });
+
+  const protect = (text = 'La soirée continue sans vous. Vous pourrez revenir avec le même lien.') => setGame({ net: () => true, text });
 
   /** Manette habituelle, dans un cadre. onPhase(phase, message) suit ce qu'elle affiche. */
   function padBox(onPhase) {
@@ -135,7 +138,7 @@ export function distance(root, params) {
 
   function choose() {
     const phone = Math.min(innerWidth, innerHeight) < 600;
-    const go = (f) => () => { sfx.unlock(); sfx.ok(); f(); };
+    const go = (f) => () => { sfx.unlock(); sfx.ok(); protect(); f(); };
     const ways = [
       h('button.fd-way', { class: phone ? 'best' : '', onclick: go(solo) }, h('span.ic', '📱'), h('b', 'Je joue seul sur cet appareil'), h('small', 'Le grand écran en haut, ta manette en bas. Rien d’autre à ouvrir.')),
       h('button.fd-way', { class: phone ? '' : 'best', onclick: go(big) }, h('span.ic', '📺'), h('b', 'Cet appareil sert de grand écran'), h('small', 'Pour un ordinateur ou une télé. Chacun joue avec son téléphone, seul ou à plusieurs.')),
@@ -144,6 +147,6 @@ export function distance(root, params) {
       h('div.fd-ways', phone ? ways : ways.reverse()), h('p.faint', { translate: 'no' }, `Salon ${room}`)));
   }
   if (room.length !== 4) box.append(h('div.fd-info', h('div', { style: { fontSize: '56px' } }, '🔗'), h('div.big-msg', 'Lien incomplet'), h('p.muted', 'Demande à l’organisateur de renvoyer l’invitation.'), h('a.btn', { href: '#/' }, 'Accueil')));
-  else if (hosting) host(); else choose();
+  else if (hosting) { protect('La partie est gardée sur cet appareil : vous pourrez la reprendre.'); host(); } else choose();
   return () => { offs.forEach((f) => { try { f(); } catch (e) { console.error(e); } }); lock?.release(); clear(root); };
 }

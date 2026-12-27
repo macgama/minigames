@@ -6,7 +6,8 @@ import { join, relative } from 'node:path';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 function files(dir) {
-  return readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? files(p) : p.endsWith('.js') ? [p] : []; });
+// core/decor.js ne contient que des dessins, aucun texte à traduire.
+  return readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? files(p) : p.endsWith('.js') && !p.endsWith('core/decor.js') ? [p] : []; });
 }
 const looksText = (s) => {
   if (!/\p{L}/u.test(s)) return false;

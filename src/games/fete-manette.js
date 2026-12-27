@@ -10,6 +10,8 @@ import { moles, TAUPE, TAUPE_MS } from './fete-taupes.js';
 import { ROUGE, BLEU, VERT, JAUNE } from '../data/encres.js';
 import { oeufLevel, rollEgg } from './fete-oeuf.js';
 import { arrows, arrowsMs, ARROW } from './fete-fleches.js';
+import { capteursPad } from './fete-capteurs-manette.js';
+import { askMic, micReady, canMic } from '../core/mic.js';
 
 /** Pendant les règles : bouton d'autorisation du capteur sur iPhone, rien ailleurs ou si c'est déjà fait. */
 export function motionBox() {
@@ -18,6 +20,17 @@ export function motionBox() {
     if (ok) return;
     const b = h('button.btn.btn-lg', { onclick: async () => { const yes = await askMotion(); box.replaceChildren(h('b', yes ? '✅ Mouvements autorisés' : '👆 Pas de souci : tu joueras au doigt')); } }, '📳 Autoriser les mouvements');
     box.replaceChildren(b, h('small.faint', 'Ton téléphone doit te demander l’accord avant de sentir les mouvements.'));
+  });
+  return box;
+}
+
+/** Pendant les règles des jeux où l'on souffle : bouton d'autorisation du micro, rien si c'est déjà fait. */
+export function micBox() {
+  const box = h('div.fete-motion');
+  if (canMic()) micReady().then((ok) => {
+    if (ok) return;
+    const b = h('button.btn.btn-lg', { onclick: async () => { const yes = await askMic(); box.replaceChildren(h('b', yes ? '✅ Micro autorisé' : '👆 Pas de souci : tu joueras au doigt')); } }, '🎤 Autoriser le micro');
+    box.replaceChildren(b, h('small.faint', 'Pour sentir ton souffle. Rien n’est enregistré ni envoyé.'));
   });
   return box;
 }
@@ -31,7 +44,7 @@ export function miniPad(wrap, m, me, send) {
     clearTimeout(wait); const t = performance.now(), go = () => { last = performance.now(); if (on || now) send(msg); };
     if (now || t - last > 160) go(); else wait = setTimeout(go, 160 - (t - last));
   };
-  ({ bouteille, oeuf, taupe, tarte, fleches, guidon, dessin })[m.game]?.();
+  ({ bouteille, oeuf, taupe, tarte, fleches, guidon, dessin, ...capteursPad({ wrap, m, me, push, stop, loop, offs, alive: () => on }) })[m.game]?.();
   return stop;
 
   async function bouteille() {

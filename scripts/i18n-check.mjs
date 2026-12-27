@@ -29,7 +29,7 @@ for (const [f, list] of [...missing].sort()) {
 console.log(`\n${n} texte(s) sans traduction (${Object.keys(en).length} traduits).`);
 
 // Phrases assemblées à partir de morceaux : elles passent par la vraie traduction, et rien de français ne doit rester.
-const FR = /[éèêàùçôîûœ]|(^|[^\p{L}])(le|la|les|une|des|du|et|est|pour|avec|dans|tu|ton|ta|tes|vous|joue|jeux?|joueurs?|parties?|qui|que|pas|aux?|cette|chaque|sans|tous|toute?s?|encore|gagnes?|perdu|manches?|toi|ordi|sont|ont|réponses?|coups?|niveaux?|mots?|tours?|essais?)(?=$|[^\p{L}])/iu;
+const FR = /[éèêàùçôîûœ]|(^|[^\p{L}])(le|la|les|une|des|du|et|est|pour|avec|dans|tu|ton|ta|tes|vous|joue|jeux?|joueurs?|parties?|qui|que|pas|aux?|cette|chaque|sans|tous|toute?s?|encore|gagnes?|perdu|manches?|toi|ordi|sont|ont|réponses?|coups?|niveaux?|mots?|essais?)(?=$|[^\p{L}])/iu;
 compile(en);
 const left = [];
 for (const [s, f] of assembled()) {

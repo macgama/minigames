@@ -133,7 +133,7 @@ export default {
       extraBoard = h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'center', marginBottom: '10px' } }, fin.map((p, i) => h('span.chip', `${i + 1}. ${p.id === net.room.sessionId ? 'Toi' : p.name}${p.bot ? ' 🤖' : ''} ${p.id === net.room.sessionId ? score : p.score}`)));
     }
     ctx.end({
-      score, display: `${score} pts`, emoji: rank === 1 ? '🏆' : '🔤', win: rank === 1, board: mode === 'classic' || mode === 'online' ? null : mode,
+      score, display: `${score} pts`, emoji: rank === 1 ? '🏆' : '🔤', win: rank === 1, online: net?.humans > 1 ? { win: rank === 1 } : undefined, board: mode === 'classic' || mode === 'online' ? null : mode,
       title: rank === 1 ? 'Champion·ne des mots !' : `${rank}e place`,
       label: `${totalFound} mot${totalFound > 1 ? 's' : ''} sur ${totalPossible} possibles${bestCombo >= 3 ? ` · combo max ${bestCombo}` : ''}`,
       feats: [gotFull && 'complet', totalFound >= 20 && 'vingt', bestCombo >= 5 && 'combo'].filter(Boolean),

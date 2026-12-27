@@ -39,6 +39,14 @@ export const CAPITALS = [
 
 // [question, A, B, index de la bonne réponse, explication]
 export const COMPARE = [
+  ['Lequel est le plus peuplé ?', '🏙️ Kinshasa', '🏙️ Paris', 0, 'Plus de 15 millions d’habitants à Kinshasa, environ 2 millions dans la ville de Paris.'],
+  ['Lequel est le plus peuplé ?', '🏙️ Bruxelles', '🏙️ Abidjan', 1, 'Plus de 5 millions d’habitants à Abidjan, environ 1,2 million à Bruxelles.'],
+  ['Lequel est le plus grand ?', '⚜️ Le Québec', '🇫🇷 La France', 0, 'Plus de 1,5 million de km² pour le Québec, environ 550 000 km² pour la France métropolitaine.'],
+  ['Lequel est le plus grand ?', '🌍 Le Maroc', '🌍 Le Mali', 1, '1 240 000 km² pour le Mali, 447 000 pour le Maroc.'],
+  ['Lequel est le plus grand ?', '🌍 Haïti', '🌍 Le Liban', 0, 'Environ 27 750 km² pour Haïti, 10 450 pour le Liban.'],
+  ['Lequel est le plus haut ?', '⛪ Notre-Dame de Paris', '⛪ La basilique de Yamoussoukro', 1, '158 m pour Yamoussoukro, 96 m pour la flèche de Notre-Dame.'],
+  ['Lequel est le plus haut ?', '🏔️ Le Toubkal, au Maroc', '🏔️ Le piton des Neiges, à La Réunion', 0, '4167 m pour le Toubkal, 3071 m pour le piton des Neiges.'],
+  ['Lequel est le plus haut ?', '💦 Les chutes du Niagara', '💦 La chute Montmorency, à Québec', 1, '83 m pour Montmorency, une cinquantaine de mètres pour Niagara.'],
   ['Lequel est le plus lourd ?', '🐘 Un éléphant d’Afrique', '🚗 Une petite voiture', 0, 'Environ 6 tonnes pour l’éléphant, environ 1 tonne pour la voiture.'],
   ['Lequel est le plus haut ?', '🗼 La tour Eiffel', '🏔️ Le Cervin', 1, 'Le Cervin culmine à 4478 m, la tour Eiffel mesure environ 330 m.'],
   ['Lequel est le plus peuplé ?', '🇨🇭 La Suisse', '🇧🇪 La Belgique', 1, 'Environ 11,8 millions d’habitants en Belgique, 9 millions en Suisse.'],
@@ -50,8 +58,6 @@ export const COMPARE = [
   ['Lequel a le plus de pattes ?', '🦀 Un crabe', '🕷️ Une araignée', 0, 'Le crabe en a 10 (avec les pinces), l’araignée 8.'],
   ['Lequel est le plus chaud ?', '☀️ La surface du Soleil', '⚡ Un éclair', 1, 'Un éclair atteint environ 30 000 °C, la surface du Soleil environ 5500 °C.'],
   ['Lequel est le plus grand ?', '🐋 La baleine bleue', '🦕 Le tyrannosaure', 0, 'Jusqu’à 30 m pour la baleine bleue, environ 12 m pour le T-rex.'],
-  ['Lequel est le plus profond ?', '🏞️ Le Léman', '🏞️ Le lac de Neuchâtel', 0, 'Environ 310 m pour le Léman, 152 m pour le lac de Neuchâtel.'],
-  ['Lequel est le plus peuplé ?', '🏙️ Zurich', '🏙️ Genève', 0, 'Environ 430 000 habitants à Zurich, 200 000 à Genève.'],
   ['Lequel est le plus rapide ?', '🚄 Un TGV en service', '✈️ Un avion de ligne', 1, 'Environ 900 km/h pour l’avion, 320 km/h pour le TGV.'],
   ['Lequel est le plus long ?', '🚇 Le tunnel de base du Gothard', '🚇 Le tunnel sous la Manche', 0, '57 km pour le Gothard, 50 km pour le tunnel sous la Manche.'],
   ['Lequel dort le plus ?', '🐨 Le koala', '🐱 Le chat', 0, 'Le koala dort jusqu’à 20 heures par jour, le chat environ 15.'],

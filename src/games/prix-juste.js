@@ -6,20 +6,20 @@ import { makeRng, todayKey } from '../core/rng.js';
 import { playerSetup } from '../core/players.js';
 import { passTo, scoreTable } from './kit.js';
 
-// Prix indicatifs en francs suisses (ordre de grandeur courant)
+// Prix indicatifs en euros, niveau de la zone euro (ordre de grandeur courant)
 export const ITEMS = [
-  ['☕', 'Un café au bistrot', 4.5], ['🥖', 'Une baguette', 2.5], ['🥛', 'Un litre de lait', 1.7], ['🍫', 'Une tablette de chocolat au lait (100 g)', 2], ['🎬', 'Un billet de cinéma adulte', 19],
-  ['🍔', 'Un menu burger dans un fast-food', 14], ['🛣️', 'La vignette autoroutière suisse', 40], ['🚆', 'Un abonnement demi-tarif CFF (1 an)', 190], ['🍕', 'Une pizza margherita au restaurant', 20], ['🧀', 'Un kilo de gruyère', 25],
-  ['🍌', 'Un kilo de bananes', 2.5], ['🥚', 'Une boîte de 6 œufs', 4], ['🍺', 'Une bière pression (3 dl) au bar', 6], ['🧻', '12 rouleaux de papier toilette', 9], ['🪥', 'Une brosse à dents simple', 3],
-  ['👟', 'Une paire de baskets de marque', 130], ['🚲', 'Un vélo électrique de ville', 2800], ['📺', 'Un téléviseur 55 pouces (milieu de gamme)', 700], ['🎮', 'Une console de jeux de salon', 500], ['🎧', 'Des écouteurs sans fil de marque', 200],
-  ['⛽', 'Un litre d’essence', 1.9], ['🚗', 'Une petite voiture neuve', 22000], ['🏠', 'Un loyer moyen de 3 pièces à Lausanne (par mois)', 1900], ['✂️', 'Une coupe chez le coiffeur (homme)', 40], ['💐', 'Un bouquet de roses chez le fleuriste', 50],
-  ['🎿', 'Une journée de ski adulte dans une grande station', 80], ['🏊', 'Une entrée à la piscine municipale', 7], ['🍦', 'Une boule de glace', 4], ['🥐', 'Un croissant', 1.8], ['🍷', 'Une bouteille de vin rouge suisse ordinaire', 15],
-  ['📱', 'Un forfait mobile illimité (par mois)', 40], ['🧸', 'Une grande peluche', 35], ['🎁', 'Un jeu de société familial', 45], ['🔋', '4 piles AA', 6], ['💡', 'Une ampoule LED', 5],
-  ['🪑', 'Une chaise de bureau simple', 150], ['🛏️', 'Un matelas double', 800], ['🧺', 'Une machine à laver', 1200], ['🍝', 'Un paquet de spaghetti (500 g)', 1.5], ['🧃', 'Un jus d’orange (1 l)', 2.5],
-  ['📚', 'Un roman en livre de poche', 14], ['✈️', 'Un vol Genève–Barcelone aller simple (à l’avance)', 80], ['🎢', 'Une entrée adulte dans un grand parc d’attractions', 75], ['🐕', 'Un sac de croquettes de 10 kg', 50], ['🧴', 'Une crème solaire', 15],
-  ['⌚', 'Une montre suisse de luxe d’entrée de gamme', 4000], ['🍫', 'Une boîte de pralinés (250 g)', 25], ['🚕', 'Un trajet de taxi de 5 km en ville', 30], ['🎂', 'Un gâteau d’anniversaire chez le pâtissier', 45], ['🪴', 'Une plante verte d’intérieur', 25],
+  ['☕', 'Un café au bistrot', 2], ['🥖', 'Une baguette', 1.2], ['🥛', 'Un litre de lait', 1.1], ['🍫', 'Une tablette de chocolat au lait (100 g)', 1.8], ['🎬', 'Un billet de cinéma adulte', 12],
+  ['🍔', 'Un menu burger dans un fast-food', 11], ['🍕', 'Une pizza margherita au restaurant', 12], ['🧀', 'Un kilo de gruyère', 18],
+  ['🍌', 'Un kilo de bananes', 2], ['🥚', 'Une boîte de 6 œufs', 2.2], ['🍺', 'Une bière pression (3 dl) au bar', 4], ['🧻', '12 rouleaux de papier toilette', 6], ['🪥', 'Une brosse à dents simple', 2.5],
+  ['👟', 'Une paire de baskets de marque', 110], ['🚲', 'Un vélo électrique de ville', 1800], ['📺', 'Un téléviseur 55 pouces (milieu de gamme)', 600], ['🎮', 'Une console de jeux de salon', 500], ['🎧', 'Des écouteurs sans fil de marque', 180],
+  ['⛽', 'Un litre d’essence', 1.75], ['🚗', 'Une petite voiture neuve', 19000], ['✂️', 'Une coupe chez le coiffeur (homme)', 25], ['💐', 'Un bouquet de roses chez le fleuriste', 35],
+  ['🎿', 'Une journée de ski adulte dans une grande station', 60], ['🏊', 'Une entrée à la piscine municipale', 5], ['🍦', 'Une boule de glace', 3], ['🥐', 'Un croissant', 1.3], ['🍷', 'Une bouteille de vin rouge ordinaire', 7],
+  ['📱', 'Un forfait mobile illimité (par mois)', 20], ['🧸', 'Une grande peluche', 30], ['🎁', 'Un jeu de société familial', 35], ['🔋', '4 piles AA', 5], ['💡', 'Une ampoule LED', 4],
+  ['🪑', 'Une chaise de bureau simple', 100], ['🛏️', 'Un matelas double', 600], ['🧺', 'Une machine à laver', 500], ['🍝', 'Un paquet de spaghetti (500 g)', 1.2], ['🧃', 'Un jus d’orange (1 l)', 2.3],
+  ['📚', 'Un roman en livre de poche', 9], ['✈️', 'Un vol de 1 h 30 aller simple (à l’avance)', 70], ['🎢', 'Une entrée adulte dans un grand parc d’attractions', 60], ['🐕', 'Un sac de croquettes de 10 kg', 45], ['🧴', 'Une crème solaire', 12],
+  ['⌚', 'Une montre suisse de luxe d’entrée de gamme', 4000], ['🍫', 'Une boîte de pralinés (250 g)', 18], ['🚕', 'Un trajet de taxi de 5 km en ville', 15], ['🎂', 'Un gâteau d’anniversaire chez le pâtissier', 35], ['🪴', 'Une plante verte d’intérieur', 20],
 ];
-const fmt = (v) => (v >= 100 ? Math.round(v).toLocaleString('fr-CH') : v.toFixed(2).replace('.', ',')).replace(/ |\s/g, ' ') + ' CHF';
+const fmt = (v) => (v >= 100 ? Math.round(v).toLocaleString('fr-FR') : v.toFixed(2).replace('.', ',')).replace(/ |\s/g, ' ') + ' €';
 const ptsFor = (g, p) => { const e = Math.abs(g - p) / p; return Math.max(0, Math.round(100 * (1 - e * 1.4))) + (e <= 0.05 ? 20 : 0); };
 
 ITEMS.push(...PRIX_PLUS);
@@ -40,7 +40,7 @@ export default {
     const keypad = (item, who) => new Promise((res) => {
       let s = '';
       const disp = h('div', { style: { fontSize: '46px', fontWeight: 900, minHeight: '56px', fontVariantNumeric: 'tabular-nums' } });
-      const paint = () => { disp.textContent = (s || '0').replace('.', ',') + ' CHF'; ok.disabled = !(+s > 0); };
+      const paint = () => { disp.textContent = (s || '0').replace('.', ',') + ' €'; ok.disabled = !(+s > 0); };
       const key = (k) => { if (k === '⌫') s = s.slice(0, -1); else if (k === ',') { if (!s.includes('.')) s = (s || '0') + '.'; } else if (s.replace('.', '').length < 6 && !(s.includes('.') && s.split('.')[1].length >= 2)) s += k; sfx.tick(); paint(); };
       const ok = h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => res(+s) }, 'Valider');
       scene.replaceChildren(
@@ -84,7 +84,7 @@ export default {
     ctx.end({
       score: total, display: `${total} pts`, emoji: '🏷️', board: mode === 'jour' ? 'jour' : null,
       title: total >= 700 ? 'Expert du caddie' : total >= 500 ? 'Bon œil' : 'Il est temps de faire les courses',
-      label: `${ROUNDS} objets · prix indicatifs en Suisse`,
+      label: `${ROUNDS} objets · prix indicatifs en euros`,
       feats: [nearPerfect && 'pile', total >= 700 && 'expert'].filter(Boolean),
     });
   },

@@ -47,7 +47,7 @@ export const QSJ_PLUS = {
     'Luigi', 'Sonic', 'Pac-Man', 'Spider-Man', 'Batman', 'Superman', 'Wonder Woman', 'Hulk', 'Iron Man', 'Captain America',
     'Thor', 'Dark Vador', 'Yoda', 'Harry Potter', 'Hermione', 'Dumbledore', 'Voldemort', 'Gandalf', 'Gollum', 'Frodon',
     'Sherlock Holmes', 'Arsène Lupin', 'Zorro', 'Dracula', 'Frankenstein', 'King Kong', 'Godzilla', 'Le Chat du Cheshire', 'Le Capitaine Crochet', 'La fée Clochette',
-    'Marie Curie', 'Charlie Chaplin', 'Elvis Presley', 'Michael Jackson', 'Roger Federer', 'Usain Bolt', 'Lionel Messi', 'Picasso', 'Van Gogh', 'Shakespeare',
+    'Marie Curie', 'Charlie Chaplin', 'Elvis Presley', 'Michael Jackson', 'Roger Federer', 'Usain Bolt', 'Lionel Messi', 'Eddy Merckx', 'Didier Drogba', 'Teddy Riner', 'Céline Dion', 'Stromae', 'Édith Piaf', 'Youssou N’Dour', 'Toussaint Louverture', 'Kirikou', 'Le Marsupilami', 'Picasso', 'Van Gogh', 'Shakespeare',
     'Molière', 'Victor Hugo', 'Jules Verne', 'Louis XIV', 'Marie-Antoinette', 'Charlemagne', 'Vercingétorix', 'Toutânkhamon', 'Neil Armstrong', 'Henri Dunant',
     'Un pharaon', 'Un chevalier Jedi', 'Un lutin du Père Noël', 'Un yéti', 'Une licorne', 'Un zombie', 'Un loup-garou', 'Un druide', 'Un mousquetaire', 'Un gladiateur',
   ],
@@ -74,12 +74,18 @@ export const QSJ_PLUS = {
 };
 
 /** Mots Interdits : « mot|5 mots interdits ». */
-export const CARTES_PLUS = `Raclette|fromage|fondre|pommes de terre|Valais|appareil
-Fondue|fromage|caquelon|pain|piquer|Suisse
+export const CARTES_PLUS = `Raclette|fromage|fondre|pommes de terre|racler|appareil
+Fondue|fromage|caquelon|pain|piquer|fondre
+Couscous|semoule|légumes|pois chiches|Maghreb|agneau
+Poutine|frites|sauce|fromage|Québec|Canada
+Sirop d’érable|arbre|crêpes|Canada|sucré|cabane
+Baobab|arbre|Afrique|tronc|énorme|savane
+Djembé|tambour|mains|Afrique|rythme|peau
+Frites|pommes de terre|huile|Belgique|sel|ketchup
 Chat|miauler|souris|moustaches|ronronner|animal
 Chien|aboyer|os|niche|laisse|animal
 Ski|neige|montagne|piste|bâtons|glisser
-Lac|eau|bateau|nager|Léman|rive
+Lac|eau|bateau|nager|poisson|rive
 Train|rails|gare|wagon|locomotive|voyage
 Bus|arrêt|chauffeur|ticket|transport|ville
 Hôtel|chambre|nuit|réception|vacances|lit
@@ -270,11 +276,11 @@ export const DESSIN_PAIRES_PLUS = [
 /** Bombe Patate : thèmes à enchaîner, par mode. */
 export const BOMBE_PLUS = {
   classic: [
-    'Un fromage', 'Une ville de France', 'Une ville de Suisse', 'Un canton suisse', 'Un pays d’Europe', 'Un pays d’Asie', 'Une marque de vêtements', 'Un réseau social',
+    'Un fromage', 'Une ville où l’on parle français', 'Une ville d’Afrique', 'Une île', 'Un pays d’Europe', 'Un pays d’Asie', 'Une marque de vêtements', 'Un réseau social',
     'Un jeu de société', 'Un jeu vidéo', 'Un film d’animation', 'Un chanteur ou une chanteuse', 'Un groupe de musique', 'Une chanson de Noël', 'Une danse', 'Un sport de raquette',
     'Un sport olympique', 'Un club de foot', 'Un joueur de foot', 'Un outil de bricolage', 'Un appareil électroménager', 'Un meuble', 'Une pièce de la maison', 'Quelque chose de jaune',
     'Quelque chose de rond', 'Quelque chose qui pique', 'Quelque chose qui colle', 'Quelque chose qu’on trouve à la plage', 'Quelque chose qu’on emporte en voyage', 'Un mot qui rime avec « chapeau »', 'Un mot qui commence par « pro »', 'Un mot de 3 lettres',
-    'Une épice', 'Une boisson', 'Une sauce', 'Une sorte de pâtes', 'Un plat suisse', 'Un plat asiatique', 'Une céréale', 'Une fleur',
+    'Une épice', 'Une boisson', 'Une sauce', 'Une sorte de pâtes', 'Un plat typique de chez toi', 'Un plat asiatique', 'Une céréale', 'Une fleur',
     'Un insecte', 'Un poisson', 'Un animal d’Afrique', 'Un animal de la montagne', 'Un dinosaure', 'Une planète', 'Une constellation ou une étoile', 'Un personnage de conte',
     'Un super-pouvoir', 'Un métier de l’hôpital', 'Un moyen de transport', 'Une marque de chocolat', 'Une langue étrangère', 'Un prénom de garçon', 'Un prénom de fille', 'Un mot en anglais',
   ],
@@ -300,6 +306,36 @@ export const BLUFF_PLUS = [
 
 /** Frise Chrono : « année|événement|emoji ». */
 export const FRISE_PLUS = `-9500|Début de la construction de Göbekli Tepe, en Turquie|🗿
+-814|Fondation de Carthage, en Tunisie (selon la tradition)|⛵
+670|Fondation de Kairouan, en Tunisie|🕌
+1070|Fondation de Marrakech|🌴
+1235|Soundiata Keïta fonde l’empire du Mali|🦁
+1324|Mansa Moussa, empereur du Mali, part pour La Mecque|🐫
+1604|Les Français s’installent en Acadie|⛵
+1718|Fondation de La Nouvelle-Orléans|🎺
+1755|Début de la déportation des Acadiens|⚓
+1791|Révolte des esclaves à Saint-Domingue, futur Haïti|✊
+1943|Indépendance du Liban|🌲
+1956|Indépendance du Maroc et de la Tunisie|🌍
+1958|Exposition universelle de Bruxelles et son Atomium|⚛️
+1960|Indépendance de la Côte d’Ivoire|🐘
+1960|Indépendance de Madagascar|🌿
+1960|Indépendance du Congo (Kinshasa)|🌍
+1966|Festival mondial des arts nègres à Dakar|🎭
+1967|Exposition universelle de Montréal|🌐
+1968|Indépendance de l’île Maurice|🌴
+1969|Eddy Merckx gagne son premier Tour de France|🚴
+1970|Naissance de l’organisation de la Francophonie, à Niamey|🗣️
+1974|Mohamed Ali bat George Foreman à Kinshasa|🥊
+1976|Jeux olympiques de Montréal|🏅
+1977|Le Québec adopte la loi 101 sur la langue française|⚜️
+1984|La Haute-Volta devient le Burkina Faso|🌍
+1984|Création du Cirque du Soleil au Québec|🎪
+1990|Le Cameroun bat l’Argentine en Coupe du monde|⚽
+2002|Le Sénégal bat la France en Coupe du monde|⚽
+2010|Grand séisme en Haïti|🏚️
+2011|Révolution en Tunisie|✊
+2022|Le Maroc atteint les demi-finales de la Coupe du monde|⚽
 -3000|Début de la construction de Stonehenge|🪨
 -1750|Code de lois du roi Hammurabi à Babylone|📜
 -1274|Ramsès II combat à la bataille de Qadesh|🐎
@@ -332,7 +368,6 @@ export const FRISE_PLUS = `-9500|Début de la construction de Göbekli Tepe, en 
 1119|Fondation de l’ordre des Templiers|🛡️
 1173|Début de la construction de la tour de Pise|🗼
 1187|Saladin reprend Jérusalem|🏹
-1191|Fondation de la ville de Berne|🐻
 1204|Les croisés pillent Constantinople|💰
 1214|Bataille de Bouvines|⚔️
 1226|Saint Louis devient roi de France|👑
@@ -359,7 +394,6 @@ export const FRISE_PLUS = `-9500|Début de la construction de Göbekli Tepe, en 
 1539|Le français devient la langue des actes officiels en France|✒️
 1547|Ivan le Terrible devient tsar de Russie|👑
 1558|Élisabeth Ire devient reine d’Angleterre|👸
-1559|Fondation de l’Académie de Genève par Calvin|🎓
 1571|Bataille navale de Lépante|⛵
 1588|L’Invincible Armada est vaincue|🚢
 1598|Henri IV signe l’édit de Nantes|📜
@@ -443,12 +477,10 @@ export const FRISE_PLUS = `-9500|Début de la construction de Göbekli Tepe, en 
 1846|Découverte de la planète Neptune|🔵
 1848|Début de la ruée vers l’or en Californie|⛏️
 1848|Marx et Engels publient le Manifeste communiste|📕
-1850|Le franc suisse devient la monnaie de toute la Suisse|💰
 1851|Première Exposition universelle, à Londres|🏛️
 1851|Herman Melville publie Moby Dick|🐋
 1852|Napoléon III devient empereur|👑
 1853|Des navires américains forcent l’ouverture du Japon|🚢
-1855|Fondation de l’École polytechnique fédérale de Zurich|🎓
 1856|Premier os de Néandertal identifié en Allemagne|🦴
 1859|L’horloge de Big Ben commence à sonner|🕰️
 1861|Début de la guerre de Sécession|⚔️
@@ -466,7 +498,6 @@ export const FRISE_PLUS = `-9500|Début de la construction de Göbekli Tepe, en 
 1871|La Commune de Paris|🚩
 1872|Claude Monet peint Impression, soleil levant|🌅
 1873|Jules Verne publie Le Tour du monde en 80 jours|🌍
-1874|Création de l’Union postale universelle à Berne|📮
 1875|Première de l’opéra Carmen de Bizet|🌹
 1876|Mark Twain publie Tom Sawyer|🛶
 1877|Thomas Edison invente le phonographe|🎙️
@@ -488,7 +519,6 @@ export const FRISE_PLUS = `-9500|Début de la construction de Göbekli Tepe, en 
 1895|Röntgen découvre les rayons X|🩻
 1897|Bram Stoker publie Dracula|🧛
 1897|Fondation du club de foot de la Juventus|⚽
-1899|Fondation du FC Barcelone par un Suisse|⚽
 1900|Ouverture du métro de Paris|🚇
 1900|Freud publie L’Interprétation des rêves|💤
 1901|Mort de la reine Victoria|👑
@@ -568,14 +598,13 @@ export const FRISE_PLUS = `-9500|Début de la construction de Göbekli Tepe, en 
 1959|Première aventure d’Astérix|⚔️
 1959|Fidel Castro prend le pouvoir à Cuba|🌴
 1960|Le Trieste plonge au fond de la fosse des Mariannes|🌊
-1961|Fondation du WWF en Suisse|🐼
+1961|Fondation du WWF|🐼
 1962|Crise des missiles de Cuba|🚀
 1962|Premier film de James Bond|🕴️
 1962|L’Algérie devient indépendante|🕊️
 1962|Première apparition de Spider-Man|🕷️
 1963|John Kennedy est assassiné à Dallas|🕯️
 1963|Valentina Terechkova, première femme dans l’espace|👩‍🚀
-1964|L’Expo nationale suisse a lieu à Lausanne|🎪
 1965|Première sortie d’un homme dans l’espace|👨‍🚀
 1965|Ouverture du tunnel du Mont-Blanc|🚗
 1966|L’Angleterre gagne la Coupe du monde de football|🏆
@@ -644,13 +673,11 @@ export const FRISE_PLUS = `-9500|Début de la construction de Göbekli Tepe, en 
 2000|Sortie du jeu Les Sims|🏠
 2001|Sortie du premier film Harry Potter|⚡
 2001|Apple présente l’iPod|🎵
-2002|Exposition nationale suisse Expo.02|☁️
 2002|Le Brésil gagne sa 5e Coupe du monde|⚽
 2003|Roger Federer gagne son premier Wimbledon|🎾
 2003|Dernier vol du Concorde|🛬
 2003|Première carte complète du génome humain|🧬
 2003|Sortie du Monde de Nemo|🐠
-2003|La Suisse gagne la Coupe de l’America avec Alinghi|⛵
 2004|Jeux olympiques d’été d’Athènes|🏛️
 2005|Premier vol de l’Airbus A380|✈️
 2006|Pluton n’est plus une planète|🪐
@@ -747,29 +774,21 @@ export const FRISE_PLUS = `-9500|Début de la construction de Göbekli Tepe, en 
 1476|Batailles de Grandson et de Morat contre Charles le Téméraire|🛡️
 1508|Michel-Ange commence le plafond de la chapelle Sixtine|🎨
 1515|Bataille de Marignan|⚔️
-1536|Genève adopte la Réforme|⛪
 1543|Copernic place le Soleil au centre du système|☀️
 1564|Naissance de Shakespeare|🎭
-1602|L’Escalade : Genève repousse l’attaque savoyarde|🍲
 1608|Fondation de la ville de Québec|🍁
 1620|Le Mayflower arrive en Amérique|⛵
 1643|Louis XIV devient roi (à 4 ans)|👑
-1648|Traités de Westphalie : indépendance de la Suisse reconnue|📜
+1648|Traités de Westphalie : fin de la guerre de Trente Ans|📜
 1666|Grand incendie de Londres|🔥
-1712|Naissance de Jean-Jacques Rousseau à Genève|📖
 1752|Benjamin Franklin et son cerf-volant dans l’orage|🪁
 1770|James Cook atteint l’Australie|🧭
 1786|Première ascension du mont Blanc|🏔️
 1792|La France devient une république|🇫🇷
 1798|Napoléon part en Égypte|🐪
-1803|Acte de médiation : Vaud, Argovie, Tessin… deviennent cantons|🗺️
-1815|Genève, le Valais et Neuchâtel rejoignent la Confédération|🇨🇭
 1816|L’année sans été (après l’éruption du Tambora)|🌋
 1825|Premier train de voyageurs en Angleterre|🚂
 1826|Plus ancienne photographie conservée (Niépce)|📷
-1847|Guerre du Sonderbund en Suisse|⚔️
-1848|Première Constitution fédérale suisse|🇨🇭
-1865|Première ascension du Cervin|⛰️
 1869|Ouverture du canal de Suez|🚢
 1870|Début de la guerre franco-prussienne|⚔️
 1874|Première exposition des impressionnistes à Paris|🖼️
@@ -788,7 +807,6 @@ export const FRISE_PLUS = `-9500|Début de la construction de Göbekli Tepe, en 
 1937|Sortie de Blanche-Neige, premier long métrage de Disney|🍎
 1948|Création de l’OMS, installée à Genève|🏥
 1950|Coupe du monde : l’Uruguay bat le Brésil au Maracanã|⚽
-1954|La Suisse organise la Coupe du monde de football|⚽
 1955|Rosa Parks refuse de céder sa place dans le bus|🚌
 1956|Premier Concours Eurovision, à Lugano|🎤
 1959|Sortie de la première poupée Barbie|👱‍♀️
@@ -801,13 +819,11 @@ export const FRISE_PLUS = `-9500|Début de la construction de Göbekli Tepe, en 
 1976|Fondation d’Apple|🍎
 1977|Sortie du premier Star Wars|⭐
 1978|Naissance du premier bébé éprouvette|👶
-1979|Création du canton du Jura (vote populaire en 1978, entrée en 1979)|🗺️
 1980|Sortie de Pac-Man|👾
 1981|Premier vol de la navette spatiale|🚀
 1986|Accident nucléaire de Tchernobyl|☢️
 1996|Sortie des premiers jeux Pokémon au Japon|⚡
 1998|Création de Google|🔍
-2002|La Suisse entre à l’ONU|🇺🇳
 2004|Création de Facebook|👍
 2008|Mise en route du grand collisionneur du CERN (LHC)|⚛️
 2012|Le robot Curiosity se pose sur Mars|🤖
@@ -815,5 +831,4 @@ export const FRISE_PLUS = `-9500|Début de la construction de Göbekli Tepe, en 
 2018|La France gagne sa 2e Coupe du monde de football|⚽
 2019|Incendie de Notre-Dame de Paris|🔥
 2021|Le télescope James Webb est lancé|🔭
-2022|L’Argentine de Messi gagne la Coupe du monde|⚽
-2024|Nemo gagne l’Eurovision pour la Suisse|🎤`;
+2022|L’Argentine de Messi gagne la Coupe du monde|⚽`;
