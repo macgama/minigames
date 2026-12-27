@@ -1,0 +1,14 @@
+# Envoi de dist/ vers le serveur, appelé par .github/workflows/deploy.yml après « cd » dans le dossier du site.
+# L'ordre compte : la page ne doit jamais annoncer un fichier qui n'est pas encore en ligne.
+# Chaque fichier arrive sous un nom provisoire puis est renommé : personne ne reçoit un fichier à moitié envoyé.
+# Rien n'est effacé sur le serveur : une page ouverte avant la mise en ligne retrouve ses anciens fichiers.
+set cmd:fail-exit yes
+set xfer:use-temp-file yes
+set xfer:temp-file-name .envoi-*
+# 1. Fichiers versionnés : le nom change avec le contenu, on n'envoie que ceux qui manquent.
+mirror -R --verbose --ignore-time dist/assets/ ./assets/
+# 2. Le reste, sans la page ni le service worker.
+mirror -R --verbose --overwrite --exclude ^assets/ --exclude ^index\.html$ --exclude ^sw\.js$ dist/ ./
+# 3. La page, puis le service worker.
+put dist/index.html -o index.html
+put dist/sw.js -o sw.js
