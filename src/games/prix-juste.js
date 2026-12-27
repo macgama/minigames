@@ -9,14 +9,14 @@ import { passTo, scoreTable } from './kit.js';
 // Prix indicatifs en francs suisses (ordre de grandeur courant)
 export const ITEMS = [
   ['☕', 'Un café au bistrot', 4.5], ['🥖', 'Une baguette', 2.5], ['🥛', 'Un litre de lait', 1.7], ['🍫', 'Une tablette de chocolat au lait (100 g)', 2], ['🎬', 'Un billet de cinéma adulte', 19],
-  ['🍔', 'Un menu burger dans un fast-food', 14], ['🛣️', 'La vignette autoroutière suisse', 40], ['🚆', 'Un abonnement demi-tarif CFF (1 an)', 190], ['🍕', 'Une pizza margherita au restaurant', 20], ['🧀', 'Un kilo de gruyère', 25],
+  ['🍔', 'Un menu burger dans un fast-food', 14], ['🍕', 'Une pizza margherita au restaurant', 20], ['🧀', 'Un kilo de gruyère', 25],
   ['🍌', 'Un kilo de bananes', 2.5], ['🥚', 'Une boîte de 6 œufs', 4], ['🍺', 'Une bière pression (3 dl) au bar', 6], ['🧻', '12 rouleaux de papier toilette', 9], ['🪥', 'Une brosse à dents simple', 3],
   ['👟', 'Une paire de baskets de marque', 130], ['🚲', 'Un vélo électrique de ville', 2800], ['📺', 'Un téléviseur 55 pouces (milieu de gamme)', 700], ['🎮', 'Une console de jeux de salon', 500], ['🎧', 'Des écouteurs sans fil de marque', 200],
-  ['⛽', 'Un litre d’essence', 1.9], ['🚗', 'Une petite voiture neuve', 22000], ['🏠', 'Un loyer moyen de 3 pièces à Lausanne (par mois)', 1900], ['✂️', 'Une coupe chez le coiffeur (homme)', 40], ['💐', 'Un bouquet de roses chez le fleuriste', 50],
-  ['🎿', 'Une journée de ski adulte dans une grande station', 80], ['🏊', 'Une entrée à la piscine municipale', 7], ['🍦', 'Une boule de glace', 4], ['🥐', 'Un croissant', 1.8], ['🍷', 'Une bouteille de vin rouge suisse ordinaire', 15],
+  ['⛽', 'Un litre d’essence', 1.9], ['🚗', 'Une petite voiture neuve', 22000], ['✂️', 'Une coupe chez le coiffeur (homme)', 40], ['💐', 'Un bouquet de roses chez le fleuriste', 50],
+  ['🎿', 'Une journée de ski adulte dans une grande station', 80], ['🏊', 'Une entrée à la piscine municipale', 7], ['🍦', 'Une boule de glace', 4], ['🥐', 'Un croissant', 1.8], ['🍷', 'Une bouteille de vin rouge ordinaire', 15],
   ['📱', 'Un forfait mobile illimité (par mois)', 40], ['🧸', 'Une grande peluche', 35], ['🎁', 'Un jeu de société familial', 45], ['🔋', '4 piles AA', 6], ['💡', 'Une ampoule LED', 5],
   ['🪑', 'Une chaise de bureau simple', 150], ['🛏️', 'Un matelas double', 800], ['🧺', 'Une machine à laver', 1200], ['🍝', 'Un paquet de spaghetti (500 g)', 1.5], ['🧃', 'Un jus d’orange (1 l)', 2.5],
-  ['📚', 'Un roman en livre de poche', 14], ['✈️', 'Un vol Genève–Barcelone aller simple (à l’avance)', 80], ['🎢', 'Une entrée adulte dans un grand parc d’attractions', 75], ['🐕', 'Un sac de croquettes de 10 kg', 50], ['🧴', 'Une crème solaire', 15],
+  ['📚', 'Un roman en livre de poche', 14], ['✈️', 'Un vol de 1 h 30 aller simple (à l’avance)', 80], ['🎢', 'Une entrée adulte dans un grand parc d’attractions', 75], ['🐕', 'Un sac de croquettes de 10 kg', 50], ['🧴', 'Une crème solaire', 15],
   ['⌚', 'Une montre suisse de luxe d’entrée de gamme', 4000], ['🍫', 'Une boîte de pralinés (250 g)', 25], ['🚕', 'Un trajet de taxi de 5 km en ville', 30], ['🎂', 'Un gâteau d’anniversaire chez le pâtissier', 45], ['🪴', 'Une plante verte d’intérieur', 25],
 ];
 const fmt = (v) => (v >= 100 ? Math.round(v).toLocaleString('fr-CH') : v.toFixed(2).replace('.', ',')).replace(/ |\s/g, ' ') + ' CHF';
