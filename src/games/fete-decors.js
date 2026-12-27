@@ -9,10 +9,10 @@ import { h } from '../core/dom.js';
 import { avatar } from './fete-ui.js';
 
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const move = (el, frames, opt) => (still() ? null : el.animate(frames, opt));
+export const move = (el, frames, opt) => (still() ? null : el.animate(frames, opt));
 /** Taille des photos selon le nombre de joueurs et la largeur de l'écran. */
-const sizeFor = (n, [few, some, many]) => Math.round((n > 8 ? many : n > 5 ? some : few) * (innerWidth <= 700 ? 0.62 : 1));
-const deco = (cls, ...kids) => { const { class: more = '' } = kids[0]?.constructor === Object ? kids.shift() : {}; return h('div.fete-field.deco', { class: `${cls} ${more}` }, ...kids); };
+export const sizeFor = (n, [few, some, many]) => Math.round((n > 8 ? many : n > 5 ? some : few) * (innerWidth <= 700 ? 0.62 : 1));
+export const deco = (cls, ...kids) => { const { class: more = '' } = kids[0]?.constructor === Object ? kids.shift() : {}; return h('div.fete-field.deco', { class: `${cls} ${more}` }, ...kids); };
 const mark = (s) => h('i.badge', s);
 
 // ——— Dessins ———

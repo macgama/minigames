@@ -82,6 +82,7 @@ import { EPREUVES_ACTION, epreuves } from './fete-epreuves.js';
 import { EPREUVES_JEUX, jeux } from './fete-jeux.js';
 import { EPREUVES_PLATEAU, plateau } from './fete-plateau.js';
 import { directScene, limitOf } from './fete-direct.js';
+import { moodOf } from './fete-decors-jeux.js';
 import { miniPad, motionBox } from './fete-manette.js';
 import { reactionLayer, reactionBar } from './fete-reactions.js';
 import { mineScene, beamMeter, BEAMS } from './fete-mine.js';
@@ -1099,7 +1100,7 @@ export default {
       padState({ phase: 'countdown' });
       scene.replaceChildren(h('div', { style: { fontSize: '70px' } }, g.emoji), banner('📱 À vos téléphones !'));
       await ctx.countdown(); if (!ctx.alive) return [];
-      const live = directScene({ icon: g.emoji, title: g.title, players: all.filter((p) => !p.local), ms, diff });
+      const live = directScene({ icon: g.emoji, title: g.title, players: all.filter((p) => !p.local), ms, diff, mood: moodOf(FAMILIES.find(([, l]) => l.includes(g.id))?.[0]) });
       let finish = () => {};
       scene.replaceChildren(live.el, h('button.btn.btn-sm.btn-ghost', { onclick: () => finish() }, 'Voir les résultats maintenant'));
       ctx.onCleanup(live.stop); music('rules');
