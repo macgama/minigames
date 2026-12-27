@@ -7,7 +7,7 @@ import { sfx, vibrate } from './core/sfx.js';
 import { confetti, toast } from './core/fx.js';
 import { getBest, submitScore } from './core/store.js';
 import { achList } from './core/ach-list.js';
-import { worldLine, worldPanels, worldRecord } from './core/worldboard.js';
+import { startTicket, worldLine, worldPanels, worldRecord } from './core/worldboard.js';
 import { boardOfMode, recordOfMode, GROUP_ONLY } from './core/world-catalog.js';
 import { defiDuJour, noteDefi } from './core/defi-jour.js';
 import { share } from './core/share.js';
@@ -175,6 +175,7 @@ export function mountGame(root, meta, party = null) {
     ctx.resume = resume; // Mode Fête : partie à reprendre
     ctx.fresh = fixed == null; // tirage libre : l'anti-répétition peut jouer
     ctx.deal = party?.deal || null; // Mode Fête : mêmes questions pour tous, sans redite d'une partie à l'autre
+    if (!party) startTicket(meta);
     if (!party) setGame({ net: () => isParty || !!ctx.net, text: isParty ? 'La partie est gardée sur cet appareil : vous pourrez la reprendre.' : '' });
     meta.load().then((mod) => { if (!destroyed && ctx.alive) mod.default.start(ctx); }).catch((e) => { console.error(e); toast('Impossible de charger le jeu'); });
   }

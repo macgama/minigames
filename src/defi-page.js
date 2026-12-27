@@ -2,6 +2,7 @@
 import { h, clear } from './core/dom.js';
 import { icon } from './icons.js';
 import { topbar } from './pages.js';
+import { account, accountReady, openAccount } from './core/compte.js';
 import { todayKey } from './core/rng.js';
 import { defiDuJour, defiGame, defiStandings, officialAt, trophies, REWARDS, REWARD_TEXT, DEFI_AVATARS, defiAvatarOpen } from './core/defi-jour.js';
 
@@ -35,11 +36,11 @@ export function defiPage(root) {
 
   const today = h('div.defi-list', h('p.muted', 'Chargement du classement…'));
   const yest = h('div.defi-list', h('p.muted', 'Chargement du classement…'));
-  const fill = (box, g, d, n, empty) => defiStandings(g, d).then((v) => {
+  const fill = (box, g, d, n, empty) => { const show = (v) => {
     if (!alive) return;
     if (!v) return box.replaceChildren(h('p.muted', navigator.onLine ? 'Classement injoignable pour le moment.' : 'Hors ligne : le classement s’affichera au retour de la connexion.'));
     box.replaceChildren(...(v.total ? rows(v, g, n) : [h('p.muted', empty)]), v.total > n && h('p.faint', `${v.total} joueurs classés`) || '');
-  });
+  }; return defiStandings(g, d, show).then(show); };
 
   clear(root).append(topbar(), h('div.container.page',
     h('a.back-link', { href: '#/', html: icon('back', 18) + ' Tous les jeux' }),
@@ -57,6 +58,7 @@ export function defiPage(root) {
         h('p.muted', `${yGame.emoji} `, h('span', yGame.title)), yest,
         !over && h('p.faint', `Définitif à ${hour(officialAt(yDay))}, quand la journée est finie partout dans le monde.`)),
       h('section.panel.defi-card', h('h2', 'À gagner'), h('p.muted', REWARD_TEXT),
+        accountReady() && !account() && h('p.muted', 'Il faut un compte gratuit pour entrer au classement. ', h('button.btn', { style: { fontSize: '14px' }, onclick: openAccount }, 'Créer un compte gratuit')),
         h('div.defi-list', REWARDS.map((r, i) => h('div.defi-row', h('b', r.icon), h('span', r.name), h('span', `+${r.xp} XP`), t.counts[i] > 0 && h('span.defi-count', `×${t.counts[i]}`)))),
         h('div.defi-avatars', DEFI_AVATARS.map((a) => h('div', { class: defiAvatarOpen(a, t) ? 'on' : '' }, h('span', a.e), h('small', a.how)))),
         h('p.faint', 'La couronne s’affiche pendant 24 h à côté de ton avatar. Les personnages se choisissent dans ton profil.')))));
