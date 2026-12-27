@@ -1,11 +1,11 @@
 /** Petits sons synthétisés (aucun fichier audio : léger et hors ligne). */
 import { store } from './store.js';
 import { cast } from './cast-bus.js';
-let ac = null;
+let ac = null, held = false;
 let muted = store.get('muted', false);
 function ctx() {
   if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; ac = new C(); }
-  if (ac.state === 'suspended') ac.resume();
+  if (ac.state === 'suspended' && !held) ac.resume();
   return ac;
 }
 /** Contexte audio partagé (pour les jeux qui ont besoin du son lui-même). */
@@ -44,6 +44,8 @@ export const sfx = {
   whoosh: () => { noise(0.18, 0.12); tone(300, 0.18, { type: 'sine', vol: 0.12, slide: 500 }); },
   combo: (n) => tone(660 + n * 110, 0.12, { type: 'triangle', vol: 0.18 }),
   unlock() { ctx(); },
+  /** Partie en pause : le son s'arrête et reprend au même endroit. */
+  hold(on) { held = on; if (ac) { if (on) ac.suspend(); else ac.resume(); } },
   get muted() { return muted; },
   setMuted(v) { muted = v; store.set('muted', v); window.dispatchEvent(new Event('minigames:son')); },
 };
