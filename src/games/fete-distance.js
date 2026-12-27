@@ -8,7 +8,7 @@ import qrcode from 'qrcode-generator';
 import './mode-fete.js'; // styles des épreuves, à recopier dans la scène
 import '../styles/fete-distance.css';
 import { h, clear, foreign } from '../core/dom.js';
-import { setGame } from '../core/leave.js';
+import { setGame, leaveGame } from '../core/leave.js';
 import { sfx } from '../core/sfx.js';
 import { viewNet } from '../core/party-net.js';
 import { assembler, mirrorView } from '../core/mirror-view.js';
@@ -33,6 +33,19 @@ export function distance(root, params) {
 
   const protect = (text = 'La soirée continue sans vous. Vous pourrez revenir avec le même lien.') => setGame({ net: () => true, text });
 
+  /** Sortie de la page entière, depuis n'importe lequel de ses cadres. */
+  const leave = (to = '#/') => { setGame(null); location.hash = to; };
+  let hostFrame = null; // l'organisateur : on passe par son grand écran, qui prévient les autres joueurs avant de fermer
+  const quit = () => { sfx.click(); leaveGame(() => { if (hostFrame) hostFrame.contentWindow.location.hash = '#/'; else leave(); }); };
+  on(window, 'message', (e) => {
+    if (e.origin !== location.origin || !e.data?.fete || ![...box.querySelectorAll('iframe')].some((f) => f.contentWindow === e.source)) return;
+    if (e.data.phase === 'ask-quit') quit();
+    // le grand écran de ce cadre prévient d'abord les autres joueurs qu'il s'en va
+    if (e.data.phase === 'quit') setTimeout(() => { if (box.isConnected) leave(/^#\/(?!distance)/.test(e.data.to || '') ? e.data.to : '#/'); }, 250);
+  });
+  const quitBtn = () => h('button.btn.btn-icon', { 'aria-label': 'Quitter la partie', title: 'Quitter la partie', onclick: quit }, '✕');
+  const homeBtn = (big = false) => h(big ? 'button.btn.btn-primary.btn-lg' : 'button.btn', { onclick: () => leave() }, 'Accueil');
+
   /** Manette habituelle, dans un cadre. onPhase(phase, message) suit ce qu'elle affiche. */
   function padBox(onPhase) {
     const frame = h('iframe.fd-pad-frame', { title: 'Manette', allow: FRAME_ALLOW, src: `${base()}#/manette?room=${room}` });
@@ -46,27 +59,37 @@ export function distance(root, params) {
     const me = 'v-' + Math.random().toString(36).slice(2, 10);
     const area = h('div.fd-view'), info = h('div.fd-info'), net = h('div.fd-net', { role: 'status' }); net.hidden = true;
     screen.append(area, info); box.append(net);
-    const view = mirrorView(area); let live = false, over = false, heard = 0, status = 'connecting', hall = null, qrOpen = false;
+    const view = mirrorView(area); let live = false, over = false, heard = 0, status = 'connecting', hall = null, qrOpen = false, away = null, awayTimer = null, lastAt = 0;
+    const setAway = (v) => { clearTimeout(awayTimer); awayTimer = null; away = v; };
     const say = (extra = {}) => link.send({ type: 'view', v: me, ...extra });
     const asm = assembler((m) => {
+      // une nouvelle partie passe aussi par « away » : on n'en parle que si rien ne suit
+      if (m.t === 'away') { clearTimeout(awayTimer); awayTimer = setTimeout(() => { setAway(m); qrOpen = false; paint(); }, 1200); return; }
+      if (m.t === 'lobby' || m.t === 'full') setAway(null);
       if (m.t === 'pic' || m.t === 'full' || m.t === 'ops') view.push(m);
       if (m.t === 'lobby') { live = false; over = false; hall = foreign(m); view.quiet(); }
       if (m.t === 'full') { live = true; over = false; }
       if (m.t === 'end') { over = true; view.quiet(); }
       if (m.t !== 'ops' && m.t !== 'pic') paint();
     }, () => say({ ask: 1 }));
-    const link = viewNet(room, (c) => { heard = Date.now(); asm.chunk(c); }, (st) => { status = st; if (st === 'online') { asm.restart(); say({ ask: 1 }); } paint(); });
+    const link = viewNet(room, (c) => { heard = lastAt = Date.now(); asm.chunk(c); }, (st) => { status = st; if (st === 'online') { asm.restart(); say({ ask: 1 }); } paint(); });
     const qr = () => { const q = qrcode(0, 'M'); q.addData(`${base()}#/manette?room=${room}`); q.make(); return h('div.fd-qr', { html: q.createSvgTag({ scalable: true, margin: 0 }) }); };
     function paint() {
-      net.hidden = !(live && status !== 'online' && Date.now() - heard > 4000);
-      net.textContent = status === 'noroom' ? '🟠 L’organisateur est déconnecté…' : '🟠 Connexion perdue, reconnexion…';
+      const lost = away || (lastAt && status === 'noroom' && Date.now() - lastAt > 12000 ? { over } : null); // page de l'organisateur fermée
+      net.hidden = !(lost ? live : live && status !== 'online' && Date.now() - heard > 4000);
+      net.textContent = lost ? '👋 L’organisateur a quitté la partie' : status === 'noroom' ? '🟠 L’organisateur est déconnecté…' : '🟠 Connexion perdue, reconnexion…';
+      if (lost && !(lost.over && live)) {
+        info.hidden = false; net.hidden = true; view.quiet();
+        info.replaceChildren(h('div', { style: { fontSize: '56px' } }, '👋'), h('div.big-msg', 'L’organisateur a quitté la partie'), h('p.muted', { style: { maxWidth: '440px' } }, 'Si la soirée reprend, elle s’affichera ici toute seule : laisse cette page ouverte.'), homeBtn(true));
+        return;
+      }
       info.hidden = live && !qrOpen;
       if (info.hidden) return;
       const join = () => h('div.fd-room', qr(), h('div', h('div.muted', 'Scannez avec vos téléphones'), h('div.fd-code.mono', { translate: 'no' }, room)));
       if (qrOpen && live) { info.replaceChildren(h('div.big-msg', 'Rejoindre la partie'), join(), h('button.btn.btn-primary', { onclick: () => { qrOpen = false; paint(); } }, 'Fermer')); return; }
       if (!hall) {
         info.replaceChildren(h('div', { style: { fontSize: '56px' } }, status === 'noroom' ? '🔎' : '📡'), h('div.big-msg', status === 'noroom' ? 'Salon introuvable' : 'Connexion au grand écran…'),
-          h('p.muted', { style: { maxWidth: '440px' } }, status === 'noroom' ? `Le salon ${room} n’est pas ouvert. L’organisateur doit avoir le Mode Fête affiché sur son écran. On réessaie tout seul.` : 'L’image de l’organisateur arrive dans un instant.'));
+          h('p.muted', { style: { maxWidth: '440px' } }, status === 'noroom' ? `Le salon ${room} n’est pas ouvert. L’organisateur doit avoir le Mode Fête affiché sur son écran. On réessaie tout seul.` : 'L’image de l’organisateur arrive dans un instant.'), homeBtn());
         return;
       }
       const list = hall.players || [];
@@ -83,7 +106,7 @@ export function distance(root, params) {
     on(document, 'visibilitychange', () => { if (document.visibilityState === 'visible') say({ ask: 1 }); });
     on(window, 'online', () => link.renew());
     on(window, 'pagehide', () => say({ bye: 1 }));
-    offs.push(() => { clearInterval(pulse); say({ bye: 1 }); asm.close(); view.close(); link.close(); });
+    offs.push(() => { clearInterval(pulse); clearTimeout(awayTimer); say({ bye: 1 }); asm.close(); view.close(); link.close(); });
     return { toggleQr() { qrOpen = !qrOpen; paint(); }, get over() { return over; } };
   }
   const muteBtn = () => { const b = h('button.btn.btn-icon', { onclick: () => { sfx.setMuted(!sfx.muted); draw(); } }); const draw = () => { b.innerHTML = icon(sfx.muted ? 'mute' : 'sound'); b.setAttribute('aria-label', sfx.muted ? 'Activer le son' : 'Couper le son'); }; draw(); return b; };
@@ -92,22 +115,22 @@ export function distance(root, params) {
   function big() {
     const screen = h('div.fd-screen'); box.replaceChildren(screen); const w = watch(screen, false);
     const full = document.documentElement.requestFullscreen ? h('button.btn', { 'aria-label': 'Plein écran', onclick: () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); } }, '⛶') : '';
-    box.append(h('div.fd-tools', h('button.btn', { onclick: () => w.toggleQr() }, '📱 QR code'), muteBtn(), full));
+    box.append(h('div.fd-tools', h('button.btn', { onclick: () => w.toggleQr() }, '📱 QR code'), muteBtn(), full, quitBtn()));
     stayAwake();
   }
   /** Une personne, un appareil : l'écran et la manette ensemble. */
   function solo() {
     const screen = h('div.fd-screen'), zoom = h('button.btn', { 'aria-label': 'Agrandir l’écran', onclick: () => { box.classList.toggle('big'); } }, '⤢');
     box.classList.add('solo');
-    const tools = h('div.fd-tools', muteBtn(), zoom); screen.append(tools);
+    const tools = h('div.fd-tools', muteBtn(), zoom, quitBtn()); screen.append(tools);
     box.replaceChildren(screen, padBox((phase, m) => { box.classList.remove('big'); box.classList.toggle('split', !!m.joined && !PAD_ALONE.includes(phase)); }));
     watch(screen, true); stayAwake();
   }
   /** L'organisateur n'a qu'un appareil. */
   function host() {
     box.classList.add('solo');
-    const frame = h('iframe.fd-host-frame', { title: 'Grand écran', allow: FRAME_ALLOW, src: `${base()}#/jeu/mode-fete?auto=1` });
-    const screen = h('div.fd-screen', frame, h('div.fd-tools', h('button.btn', { 'aria-label': 'Agrandir l’écran', onclick: () => { wide = !wide; lay(); } }, '⤢')));
+    const frame = h('iframe.fd-host-frame', { title: 'Grand écran', allow: FRAME_ALLOW, src: `${base()}#/jeu/mode-fete?auto=1` }); hostFrame = frame;
+    const screen = h('div.fd-screen', frame, h('div.fd-tools', h('button.btn', { 'aria-label': 'Agrandir l’écran', onclick: () => { wide = !wide; lay(); } }, '⤢'), quitBtn()));
     let phase = 'lobby', pad = null, tab = 'pad', wide = false, grow = 1, seen = null;
     const tabs = h('div.fd-tabs'), playing = () => phase === 'play' || phase === 'over';
     const go = (t) => () => { tab = t; sfx.click(); lay(); };
@@ -144,7 +167,7 @@ export function distance(root, params) {
       h('button.fd-way', { class: phone ? '' : 'best', onclick: go(big) }, h('span.ic', '📺'), h('b', 'Cet appareil sert de grand écran'), h('small', 'Pour un ordinateur ou une télé. Chacun joue avec son téléphone, seul ou à plusieurs.')),
     ];
     box.replaceChildren(h('div.fd-info', h('div.logo', h('span.logo-mark', { html: icon('logo') }), 'Minigames'), h('div.big-msg', '🌍 La soirée à distance'), h('p.muted', { style: { maxWidth: '520px' } }, 'Tu vas voir le même grand écran que l’organisateur, en direct. Comment joues-tu ?'),
-      h('div.fd-ways', phone ? ways : ways.reverse()), h('p.faint', { translate: 'no' }, `Salon ${room}`)));
+      h('div.fd-ways', phone ? ways : ways.reverse()), h('p.faint', { translate: 'no' }, `Salon ${room}`), homeBtn()));
   }
   if (room.length !== 4) box.append(h('div.fd-info', h('div', { style: { fontSize: '56px' } }, '🔗'), h('div.big-msg', 'Lien incomplet'), h('p.muted', 'Demande à l’organisateur de renvoyer l’invitation.'), h('a.btn', { href: '#/' }, 'Accueil')));
   else if (hosting) { protect('La partie est gardée sur cet appareil : vous pourrez la reprendre.'); host(); } else choose();
