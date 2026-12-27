@@ -17811,4 +17811,5 @@ export default {
   "Aujourd’hui : {0}. {1}": "Today: {0}. {1}",
   "Ton résultat : {0}": "Your result: {0}",
   "Un jeu différent chaque jour": "A different game every day",
+  "CIBLE": "TARGET",
 };
