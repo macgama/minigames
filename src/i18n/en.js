@@ -20,7 +20,7 @@ export default {
   "La partie sur un écran, vos téléphones comme manettes. Rien à installer.": "The game on one screen, your phones as controllers. Nothing to install.",
   "{0} jeux · {1} joueurs": "{0} games · {1} players",
   "Mode solo": "Solo Mode",
-  "Bats tes records, gagne des médailles et monte de niveau.": "Beat your records, win medals and level up.",
+  "Vise le record du monde, gagne des médailles et monte de niveau.": "Aim for the world record, win medals and level up.",
   "{0} jeux à jouer seul": "{0} games to play solo",
   "Mode solo · Minigames": "Solo Mode · Minigames",
   " Accueil": " Home",

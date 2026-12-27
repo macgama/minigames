@@ -5,7 +5,7 @@
  */
 
 /** Se jouent forcément à plusieurs. */
-const GROUP_ONLY = new Set(['mode-fete', 'menteur-express', 'bombe-patate', 'qui-a-dessine', 'majorite', 'loup-garou', 'mime-express', 'mots-interdits', 'qui-suis-je']);
+export const GROUP_ONLY = new Set(['mode-fete', 'menteur-express', 'bombe-patate', 'qui-a-dessine', 'majorite', 'loup-garou', 'mime-express', 'mots-interdits', 'qui-suis-je']);
 /** Ont leurs propres classements mondiaux (voir worldboard.js). */
 const OWN = new Set(['daily-defi', 'gravite-folle']);
 const OWN_DAILY = new Set(['tap-royale']);

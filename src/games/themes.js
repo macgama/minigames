@@ -3,10 +3,9 @@
  * Les thèmes sont les familles du Mode Fête : un jeu ajouté là-bas est rangé ici aussi, une seule liste à tenir à jour.
  */
 import { FAMILIES, MEMES } from '../data/fete-catalogue.js';
+import { GROUP_ONLY } from '../core/world-catalog.js';
 
-/** Jeux qui demandent plusieurs personnes : ni robots ni mode solo. */
-const GROUP_ONLY = new Set(['mode-fete', 'menteur-express', 'bombe-patate', 'qui-a-dessine', 'majorite', 'loup-garou', 'mime-express', 'mots-interdits', 'qui-suis-je']);
-
+/** Jouable seul : tout sauf les jeux qui demandent plusieurs personnes. */
 export const playableAlone = (g) => !GROUP_ONLY.has(g.id);
 
 /** Thème d'un jeu du catalogue (« 🏃 Action »…), ou null. */

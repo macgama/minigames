@@ -78,15 +78,17 @@ function gameBrowser(games, key) {
   let theme = store.get(key, null);
   if (!themes.includes(theme)) theme = null;
   const grid = h('div.games-grid');
-  const search = h('input.input.game-search', { type: 'search', placeholder: '🔎 Chercher un jeu', 'aria-label': 'Chercher un jeu', oninput: () => paint() });
+  const search = h('input.input.game-search', { type: 'search', placeholder: '🔎 Chercher un jeu', 'aria-label': 'Chercher un jeu', oninput: () => { if (search.value && theme) pick(null); else paint(); } });
   const paint = () => {
     const q = plain(search.value.trim());
     // en anglais, on cherche aussi dans le titre et l'accroche traduits
     const list = games.filter((g) => (!theme || themeOf(g) === theme) && (!q || plain([g.title, g.tagline, t(g.title), t(g.tagline)].join(' ')).includes(q)));
     grid.replaceChildren(...(list.length ? list.map(gameCard) : [h('p.muted', 'Aucun jeu ne correspond.')]));
   };
+  // une recherche porte sur tous les thèmes
+  const pick = (name) => { theme = name; store.set(key, name); [...filters.children].forEach((b, i) => b.setAttribute('aria-pressed', String([null, ...themes][i] === name))); paint(); };
   const filters = h('div.filters', { role: 'toolbar', 'aria-label': 'Filtrer les jeux par thème' }, [null, ...themes].map((name) => h('button', {
-    'aria-pressed': String(name === theme), onclick: (e) => { theme = name; store.set(key, theme); [...filters.children].forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); paint(); },
+    'aria-pressed': String(name === theme), onclick: () => pick(name),
   }, name || 'Tous')));
   paint();
   return [search, filters, grid];
@@ -114,7 +116,7 @@ export function home(root) {
         entry({ href: '#/jeu/mode-fete', emoji: '🎉', title: 'Mode Fête', c1: '#7c3cff', c2: '#d6247f',
           text: 'La partie sur un écran, vos téléphones comme manettes. Rien à installer.', info: `${partyCount()} jeux · ${byId('mode-fete').players} joueurs` }),
         entry({ href: '#/solo', emoji: '🎯', title: 'Mode solo', c1: '#d9480f', c2: '#c2185b',
-          text: 'Bats tes records, gagne des médailles et monte de niveau.', info: `${SOLO.length} jeux à jouer seul` }),
+          text: 'Vise le record du monde, gagne des médailles et monte de niveau.', info: `${SOLO.length} jeux à jouer seul` }),
         dailyEntry()),
       dashboard(),
       h('section',
