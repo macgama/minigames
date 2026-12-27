@@ -11,7 +11,7 @@ import { ROUGE, ORANGE, JAUNE, VERT, VIOLET } from '../data/encres.js';
 const COLORS = [ROUGE, ORANGE, JAUNE, VERT, '#38b6ff', VIOLET];
 const NAMES = ['rouge', 'orange', 'jaune', 'vert', 'bleu', 'violet'];
 const CFG = {
-  jour: { len: 4, tries: 6, label: 'Défi', board: null },
+  jour: { len: 4, tries: 6, label: 'Code', board: null },
   expert: { len: 5, tries: 7, label: 'Expert', board: 'expert' },
   libre: { len: 4, tries: 6, label: 'Entraînement', board: 'libre' },
 };
@@ -71,7 +71,7 @@ export default {
         ].filter(Boolean));
         if (saved.done) {
           const left = new Date(); left.setHours(24, 0, 0, 0); const mins = Math.round((left - Date.now()) / 60000);
-          status.replaceChildren(h('b', { style: { color: saved.won ? 'var(--ok)' : 'var(--bad)' } }, saved.won ? `Trouvé en ${rows.length}/${TRIES} ! ` : 'Raté. '), daily && !archive ? `Prochain défi dans ${Math.floor(mins / 60)} h ${mins % 60} min.` : '');
+          status.replaceChildren(h('b', { style: { color: saved.won ? 'var(--ok)' : 'var(--bad)' } }, saved.won ? `Trouvé en ${rows.length}/${TRIES} ! ` : 'Raté. '), daily && !archive ? `Prochain code dans ${Math.floor(mins / 60)} h ${mins % 60} min.` : '');
           if (!saved.won) board.append(h('div', { style: { display: 'grid', gridTemplateColumns: `repeat(${LEN},1fr) 44px`, gap: '8px', padding: '6px 8px' } }, ...code.map((c) => peg(c)), h('span.faint', { style: { fontSize: '12px', alignSelf: 'center' } }, 'code')));
           if (daily) actions.append(archivesUI());
         } else status.textContent = `Essai ${rows.length + 1} sur ${TRIES}${known.length ? ` · 💡 ${known.map((k) => `case ${k + 1} = ${NAMES[code[k]]}`).join(', ')}` : ''}`;
@@ -121,7 +121,7 @@ export default {
       const gridText = () => rows.map((x) => '✅'.repeat(x.res[0]) + '🟡'.repeat(x.res[1]) + '⬛'.repeat(LEN - x.res[0] - x.res[1])).join('\n');
       const doShare = () => {
         const streak = store.get(mode === 'expert' ? 'dailyStreakX' : 'dailyStreak', { n: 0 }).n;
-        share(`📅 ${C.label} du jour #${num} : ${saved.won ? rows.length : 'X'}/${TRIES}${streak > 1 ? ` · série ${streak} 🔥` : ''}\n${gridText()}`, 'jeu/daily-defi');
+        share(`🔓 ${C.label} du jour #${num} : ${saved.won ? rows.length : 'X'}/${TRIES}${streak > 1 ? ` · série ${streak} 🔥` : ''}\n${gridText()}`, 'jeu/daily-defi');
       };
       const statsBlock = () => {
         const dist = store.get(`dailyDist:${mode}`, Array(TRIES + 1).fill(0)); const max = Math.max(1, ...dist);
@@ -138,7 +138,7 @@ export default {
       const archivesUI = () => {
         if (!isPremium()) return h('a.btn', { href: '#/premium' }, '🔒 Archives (Premium)');
         return h('button.btn', { onclick: () => {
-          const o = ctx.overlay(h('h3', '📚 Archives'), h('p.muted', 'Rejoue les défis des 7 derniers jours.'),
+          const o = ctx.overlay(h('h3', '📚 Archives'), h('p.muted', 'Rejoue les codes des 7 derniers jours.'),
             h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: '8px', width: '100%' } }, [1, 2, 3, 4, 5, 6, 7].map((k) => {
               const d = dayOffset(k); const s = store.get(`daily:${mode === 'expert' ? 'x:' : ''}${todayKey(d)}`, null);
               return h('button.btn', { onclick: () => { o.remove(); dayDate = d; run(); } }, `#${dayNumber(d)}${s?.done ? (s.won ? ' ✅' : ' ❌') : ''}`);

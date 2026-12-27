@@ -9,7 +9,7 @@ CHF 9.99, une fois, à vie (décidé le 20.12.2026, comme les autres jeux de man
 - Tous les jeux téléchargés pour jouer hors ligne
 - Salons privés pour défier ses amis
 - Statistiques détaillées et historique
-- Défis exclusifs et archives du Défi du jour
+- Défis exclusifs et archives du Code du Jour
 - Mode Fête inclus
 
 ## Pass Soirée (achat unique)
@@ -25,7 +25,7 @@ CHF 2.99, valable 24 h (20.12.2026). Essai gratuit du Mode Fête : 10 minutes, u
 ## Dans le prototype
 
 - Page `#/premium` avec les deux offres. Les boutons activent l’offre **localement, sans paiement** (bouton « Réinitialiser la démo » pour revenir en arrière).
-- Le Mode Fête est verrouillé sans Pass ou Premium ; les statistiques avancées et les archives du Défi du jour affichent un cadenas Premium.
+- Le Mode Fête est verrouillé sans Pass ou Premium ; les statistiques avancées et les archives du Code du Jour affichent un cadenas Premium.
 
 ## Pour la vraie version
 

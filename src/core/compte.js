@@ -11,6 +11,7 @@
 import { lang } from './i18n.js';
 import { onStoreChange, STORE_PREFIX } from './store.js';
 import { GAMES, byId } from '../games/index.js';
+import { levelInfo } from './progress.js';
 
 const SCRIPT = 'https://manigames.online/compte/compte.js';
 const GAME = 'minigames';
@@ -68,6 +69,11 @@ function mergeKey(key, a, b) {
     return { ...lo, ...hi, name: hi.name || lo.name || '', created: Math.min(a.created || Infinity, b.created || Infinity) || Date.now() };
   }
   if (key.startsWith('best:')) return better(key, a, b);
+  if (key === 'defi') { // parties et trophées du Défi du jour
+    const played = { ...b.played, ...a.played };
+    for (const d in played) if (b.played?.[d]?.done) played[d] = { ...played[d], done: true };
+    return { played, won: { ...b.won, ...a.won } };
+  }
   if (key === 'totals') return { games: Math.max(a.games || 0, b.games || 0), multi: Math.max(a.multi || 0, b.multi || 0), played: union(a.played, b.played) };
   if (key === 'ach') { const o = { ...b, ...a }; for (const k in b) if (a[k]) o[k] = Math.min(a[k], b[k]); return o; }
   if (key === 'featdefs') return { ...b, ...a };
@@ -99,9 +105,8 @@ function summary(d) {
   const t = d.totals || {}; const ach = Object.keys(d.ach || {}).length;
   let gold = 0; for (const k in d) if (k.startsWith('medal:') && d[k] >= 3) gold++;
   const xp = d.profile?.xp || 0;
-  let lvl = 1; while (xp >= Math.round(80 * Math.pow(lvl, 1.45))) lvl++;
   const s = {
-    'Niveau': lvl,
+    'Niveau': levelInfo(xp).lvl,
     'Parties jouées': t.games || 0,
     'Jeux essayés': `${(t.played || []).length} / ${GAMES.length}`,
     'Médailles d’or': gold,
