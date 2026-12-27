@@ -27,6 +27,7 @@
  * Doublons : join porte aussi tel (ce navigateur). Même prénom ou même téléphone qu'un joueur déjà là : twin {to, sure, list} ; la manette
  * reprend cette place (sure) ou demande « C'est toi ? » ; join {other} : c'est bien quelqu'un d'autre.
  * Retrait : kicked {id} au joueur retiré ; people {id} / remove {id, who} : le joueur 1 voit la liste et retire quelqu'un depuis son téléphone.
+ * beat {away: 1} : l'organisateur a quitté le Mode Fête (son salon reste ouvert) ; les manettes le disent, puis reprennent s'il revient.
  * roll : l'écran reprend une partie et demande à chaque manette de se présenter.
  * qr {id} : le joueur 1 affiche ou cache le QR code sur le grand écran.
  *
@@ -211,7 +212,8 @@ export default {
       const net0 = session.net; net0.on((m) => { if (m.type === 'view') session?.caster?.onMessage(m); });
       // l'image souvenir peut être redemandée même après la fin de la partie
       clearInterval(session.beat);
-      session.beat = setInterval(() => { if (session.net) session.net.send({ type: 'beat', ids: [...[...session.players.values()].filter((p) => !p.gone).map((p) => p.id), ...(session.late?.keys() || [])] }); }, 4000);
+      session.pulse = () => { if (session?.net) session.net.send({ type: 'beat', away: session.away ? 1 : 0, ids: [...[...session.players.values()].filter((p) => !p.gone).map((p) => p.id), ...(session.late?.keys() || [])] }); };
+      session.beat = setInterval(session.pulse, 4000);
       session.net.on((m) => { if (m.type === 'need' && m.to === 'host') session.sender?.onNeed(m); });
     };
     const net = { send: (m) => session.net?.send(m) };
@@ -439,7 +441,8 @@ export default {
     ctx.stage.append(card, panel, stopBox); ctx.stage.parentElement.querySelector('.game-header').lastElementChild.before(musicBtn, voiceBtn, doorBtn, stopBtn);
     ctx.onCleanup(openSound()); ctx.onCleanup(onVoices(() => { paintSound(); lobby(); })); paintSound();
     ctx.onCleanup(() => { [musicBtn, voiceBtn, doorBtn, stopBtn].forEach((b) => b.remove()); });
-    if (!session.net) openRoom();
+    const wasAway = session.away; session.away = false;
+    if (!session.net) openRoom(); else if (wasAway) session.pulse();
     listen();
     // Nouvelle partie dans le même salon : on oublie les absents et les manettes reviennent à l'accueil
     const back = saved && saved.stage !== 'lobby' ? saved : null;
@@ -448,7 +451,7 @@ export default {
     session.onStatus = () => lobby();
     // ——— Partie à distance : copie de cet écran chez les autres foyers ———
     session.onViewers = () => { if (session.caster.count && !session.far && phase === 'lobby') setFar(true); lobby(); };
-    ctx.onCleanup(() => { if (session) { session.caster?.end(); session.onViewers = null; } tellFrame({ part: 'host', phase: 'after' }); });
+    ctx.onCleanup(() => { if (session) { session.caster?.end(); session.caster?.leave(phase === 'over'); session.onViewers = null; session.away = true; session.pulse?.(); } tellFrame({ part: 'host', phase: 'after' }); });
     const setFar = (on) => { session.far = on; if (on) session.picked = session.picked.filter((id) => !unfit(id)); lobby(); };
     /** Jeu à ne pas proposer à distance : injuste avec le retard de l'image, ou injouable sans se parler. */
     const unfit = (id) => session.far && (TROP_JUSTE.includes(id) || (!session.call && EN_APPEL.includes(id)));
@@ -1779,13 +1782,16 @@ export function controller(root, params) {
   document.title = 'Manette · Minigames';
   const tell = (phase) => tellFrame({ part: 'pad', phase, game: last?.game, joined: !!me && !left });
   const wrap = h('div.fete-pad');
+  let awayEl = null, awayTimer = null; // l'organisateur est parti
   const statusEl = h('p.faint', { style: { position: 'fixed', left: 0, right: 0, bottom: '12px', margin: 0, fontSize: '13px', textAlign: 'center', pointerEvents: 'none' } });
   const gameRoot = h('div', { style: { position: 'fixed', inset: 0, zIndex: 10, display: 'none' } });
-  clear(root).append(wrap, statusEl, gameRoot);
+  // Toujours un moyen de sortir, sauf pendant les épreuves (caché par la feuille de style selon wrap.dataset.phase)
+  const quitBtn = h('button.btn.btn-icon.fete-quit', { class: framed ? 'framed' : '', 'aria-label': 'Quitter la partie', title: 'Quitter la partie', onclick: () => { sfx.click(); if (framed) tellFrame({ phase: 'ask-quit' }); else if (joined && !left) askQuit(); else toHome(); } }, '✕');
+  clear(root).append(wrap, quitBtn, statusEl, gameRoot);
   const clock = padClock((sent) => net.send({ type: 'clock', id, sent }));
   const emos = reactionBar(root, (e) => net.send({ type: 'emo', id, e }));
   const STATUS_TXT = { signal: '⏳ Recherche du salon en ligne…', connecting: '⏳ Liaison directe avec l’écran…', blocked: '🟠 Le réseau bloque la liaison directe, nouvel essai…', online: '🟢 Connecté à l’écran', lost: '🟠 Connexion perdue, reconnexion…', noroom: `🔴 Aucun écran trouvé pour le salon ${room || '????'}`, offline: '🔴 Pas d’Internet, nouvel essai…' };
-  function showStatus() { statusEl.textContent = STATUS_TXT[status] || ''; }
+  function showStatus() { statusEl.textContent = awayEl ? '' : STATUS_TXT[status] || ''; }
   showStatus();
 
   // places à reprendre : mises à jour sans toucher au prénom en cours de saisie
@@ -2040,6 +2046,7 @@ export function controller(root, params) {
   function show(m) {
     if (m?.phase === 'mini' && mini?.r === m.r) return; // manette reconnectée : le mini-jeu continue
     if (!['ready', 'countdown', 'mini', 'pause'].includes(m?.phase)) closeMic();
+    if (m) setAway(false);
     stopCam?.(); stopMini(); last = m; paintPersos = null; tell(m?.phase || 'home'); wrap.dataset.phase = m?.phase || 'home';
     if (['ready', 'result', 'lobby', 'end'].includes(m?.phase)) prank(null);
     if (m?.phase === 'jeu') { playGame(m); return; }
@@ -2073,6 +2080,7 @@ export function controller(root, params) {
     if (m.type === 'people' && m.to === id && peopleBox) paintPeople(m.list || []);
     if (m.type === 'freed' && m.id === id && m.dev === dev && joined && !left) gone('📱', 'Ta place est libre pour un autre téléphone', 'Reprendre ma place ici');
     if (m.type === 'beat' && joined && !left) {
+      setAway(!!m.away);
       beatAt = Date.now(); wait = 10000;
       if (!asking && !(m.ids || []).includes(id)) sendJoin({ auto: !!me });
     }
@@ -2082,7 +2090,7 @@ export function controller(root, params) {
     }
     if (m.type === 'welcome' && m.id === id) {
       if (left) return;
-      saveSeat(room, id, m.name || name);
+      beatAt = Date.now(); saveSeat(room, id, m.name || name);
       if (m.photo && photo) sendPhoto();
       const first = !me, helped = !!me?.help !== !!m.help, changed = me && me.emoji !== m.emoji; me = m; tab = notMe = false; clock.start(); clearTimeout(waitTimer); emos.show(true);
       if (first) { show(null); vibrate(30); }
@@ -2108,22 +2116,38 @@ export function controller(root, params) {
   const alive = () => { if (joined && !left && document.visibilityState === 'visible') net.send({ type: 'alive', id, dev }); };
   /** Silence de l'écran alors qu'il donnait des nouvelles : la liaison est morte, on la refait (de moins en moins souvent). */
   const check = (max) => { if (!joined || left || !beatAt || Date.now() - beatAt < max || Date.now() - renewAt < wait) return; renewAt = Date.now(); wait = Math.min(60000, wait * 1.6); net.renew(); };
-  const pulse = setInterval(() => { alive(); if (document.visibilityState === 'visible') check(11000); }, 4000);
+  /** Sortie de la page. Dans un cadre, c'est la page entière qui s'en va (main.js). */
+  const toHome = () => { bye(); left = true; location.hash = '#/'; };
+  const homeBtn = () => h('button.btn', { onclick: toHome }, 'Accueil');
+  /** L'organisateur a quitté : on attend un instant, car une nouvelle partie passe aussi par là. */
+  function setAway(on) {
+    if (!on) { clearTimeout(awayTimer); awayTimer = null; if (awayEl) { awayEl.remove(); awayEl = null; quitBtn.hidden = false; showStatus(); tell(last?.phase || 'home'); if (me) emos.show(true); } return; }
+    if (awayEl || awayTimer) return;
+    awayTimer = setTimeout(() => {
+      awayTimer = null; if (left || !joined) return;
+      const over = !!end; // soirée finie : le résultat et l'image souvenir restent là
+      if (!over) { clearTimeout(waitTimer); ask?.remove(); closePeople(); prank(null); show(null); emos.show(false); }
+      awayEl = over ? h('div.fete-away-bar', { role: 'status' }, h('b', '👋 L’organisateur a quitté la partie'), homeBtn())
+        : h('div.fete-away', { role: 'status' }, h('div', { style: { fontSize: '60px' } }, '👋'), h('div.big-msg', 'L’organisateur a quitté la partie'), h('p.muted', { style: { maxWidth: '340px', margin: 0 } }, 'Si la soirée reprend, tu y reviendras tout seul : laisse cette page ouverte.'), h('button.btn.btn-primary.btn-lg', { onclick: toHome }, 'Accueil'));
+      root.append(awayEl); quitBtn.hidden = true; showStatus(); if (!over) tell('gone');
+    }, 1200);
+  }
+  const pulse = setInterval(() => { if (joined && !left && beatAt && Date.now() - beatAt > 12000 && ['noroom', 'blocked'].includes(status)) setAway(true); alive(); if (document.visibilityState === 'visible') check(11000); }, 4000);
   async function stayAwake() { try { if (joined && !left && !lock && document.visibilityState === 'visible') { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch { lock = null; /* refusé ou absent : le téléphone peut se mettre en veille, la place est gardée */ } }
   const visible = () => { if (document.visibilityState !== 'visible') return; wait = 10000; stayAwake(); check(5000); alive(); };
   const online = () => { if (joined && !left) { renewAt = Date.now(); net.renew(); } };
   /** Étape d'historique en plus : le bouton ou le geste « retour » demande confirmation au lieu de quitter. */
   function guard() { if (joined && !left && !history.state?.fetePad) pushStep({ fetePad: 1 }); }
   let ask = null;
-  const popped = () => {
-    if (!joined || left || history.state?.fetePad) return;
-    guard(); ask?.remove();
+  const popped = () => { if (joined && !left && !history.state?.fetePad && location.hash.startsWith('#/manette')) { guard(); askQuit(); } };
+  function askQuit() {
+    ask?.remove();
     root.append(ask = h('div.fete-leave', h('div.panel', h('div.big-msg', { style: { fontSize: '26px' } }, 'Quitter la partie ?'), h('p.muted', 'Tes points sont gardés si tu reviens.'),
       h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => { ask.remove(); } }, 'Continuer à jouer'), h('button.btn.btn-ghost', { onclick: () => { ask.remove(); quit(); } }, 'Quitter'))));
-  };
+  }
   const gone = (ic, title, again) => {
-    left = true; tell('gone'); emos.show(false); stopCam?.(); stopGame(); stopMini(); prank(null); ask?.remove(); closePeople(); lock?.release();
-    wrap.replaceChildren(h('div', { style: { fontSize: '60px' } }, ic), h('div.big-msg', title), h('button.btn.btn-primary.btn-lg', { onclick: () => { me = null; enter(); } }, again));
+    left = true; setAway(false); quitBtn.hidden = true; tell('gone'); emos.show(false); stopCam?.(); stopGame(); stopMini(); prank(null); ask?.remove(); closePeople(); lock?.release();
+    wrap.replaceChildren(h('div', { style: { fontSize: '60px' } }, ic), h('div.big-msg', title), h('button.btn.btn-primary.btn-lg', { onclick: () => { me = null; quitBtn.hidden = false; enter(); } }, again), homeBtn());
   };
   const quit = () => { net.send({ type: 'leave', id, dev }); gone('👋', 'Tu as quitté la partie', 'Revenir dans la partie'); };
   // Page fermée : l'écran garde la place (et on revient si le navigateur la ressort de son cache)
@@ -2136,5 +2160,5 @@ export function controller(root, params) {
   hello();
   // page rechargée : on retourne à sa place sans repasser par le prénom, qui ferait croire que l'inscription a raté
   if (seatHere) { ({ id, name } = seatHere); tab = true; enter(); } else join();
-  return () => { evs.forEach(([t, k, f]) => t.removeEventListener(k, f)); clearInterval(pulse); clock.stop(); lock?.release(); page.style.overscrollBehavior = over; clearTimeout(waitTimer); stopCam?.(); pictures.clear(); sender.clear(); stopGame(); stopMini(); emos.close(); bye(); net.close(); };
+  return () => { evs.forEach(([t, k, f]) => t.removeEventListener(k, f)); clearInterval(pulse); clearTimeout(awayTimer); clock.stop(); lock?.release(); page.style.overscrollBehavior = over; clearTimeout(waitTimer); stopCam?.(); pictures.clear(); sender.clear(); stopGame(); stopMini(); emos.close(); bye(); net.close(); };
 }

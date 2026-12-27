@@ -29,7 +29,7 @@ export function assembler(onMsg, ask) {
     try {
       for (;;) {
         // une scène complète (ou un salon) permet de repartir d'où elle est
-        const k = ready.has(at + 1) && at ? at + 1 : [...ready].filter(([x, m]) => x > at && (m.t === 'full' || m.t === 'lobby')).map(([x]) => x).sort((a, b) => a - b)[0];
+        const k = ready.has(at + 1) && at ? at + 1 : [...ready].filter(([x, m]) => x > at && (m.t === 'full' || m.t === 'lobby' || m.t === 'away')).map(([x]) => x).sort((a, b) => a - b)[0];
         if (!k) break;
         const m = ready.get(k); at = k; ready.forEach((x, j) => { if (j <= at) { if (x.t === 'pic' && j !== k) onMsg(x); ready.delete(j); } });
         stuck = 0; onMsg(m);

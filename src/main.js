@@ -14,6 +14,7 @@ import { setupAccount } from './core/compte.js';
 import { initI18n } from './core/i18n.js';
 import { setupLeave, setHome, setGame } from './core/leave.js';
 import { ensureStyles } from './core/styles.js';
+import { framed, tellFrame } from './core/frame.js';
 
 ensureStyles();
 const root = document.getElementById('app');
@@ -24,6 +25,8 @@ function route() {
   const mine = ++turn; // page changée pendant un chargement : la première ne s'affiche plus
   const hash = location.hash.replace(/^#\/?/, '');
   const [page, arg] = hash.split(/[/?]/);
+  // Mode Fête sur un seul appareil : sortir d'un des deux cadres, c'est sortir de la page entière
+  if (framed && page !== 'jeu' && page !== 'manette') { tellFrame({ phase: 'quit', to: location.hash }); return; }
   window.scrollTo(0, 0);
   if (page === 'jeu' && byId(arg)) { unmount = mountGame(root, byId(arg)); return; }
   if (page === 'manette') { import('./games/mode-fete.js').then((m) => { if (mine === turn) unmount = m.controller(root, new URLSearchParams(hash.split('?')[1] || '')); }); return; }

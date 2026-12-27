@@ -9,6 +9,7 @@
  *   {t:'ops', o}     changements : ['c', id, enfants] ['a', id, nom, valeur] ['t', id, texte] ['n', id, images, options, instant]
  *                    ['k', id, image d'un canvas] ['s', id, défilement] ['f', nom, arguments] (son ou effet) ['z', l, h, haut] (taille imposée et place de l'en-tête, 0 : libre)
  *   {t:'pic', k, d}  image (photo d'un joueur), envoyée une fois puis citée par son nom
+ *   {t:'away', over}  l'organisateur a quitté le Mode Fête (ou il est entre deux parties : le message suivant arrive aussitôt)
  *   {t:'end'}        la soirée est finie, la dernière image reste ; {t:'beat'} signe de vie
  * Chaque message est compressé puis coupé en morceaux : le relais refuse ce qui dépasse 4 ko.
  */
@@ -24,8 +25,8 @@ const zip = async (bytes) => new Uint8Array(await new Response(new Blob([bytes])
 /** sendChunk({n, i, c, z, d}) : envoie un morceau ; onCount(n) : nombre d'écrans distants connectés. */
 export function screenCaster(sendChunk, onCount = () => {}) {
   const viewers = new Map(); // écran distant -> dernier signe de vie
-  let n = 0, chain = Promise.resolve();
-  let lobby = null, root = null, size = null, ended = false;
+  let n = Date.now(), chain = Promise.resolve(); // l'heure : après un rechargement, les numéros continuent de monter chez ceux qui regardent
+  let lobby = null, root = null, size = null, ended = false, away = null;
   let ids = new WeakMap(), nodes = new Map(), next = 1;
   const pics = new Map(); let sentPics = new Set();
   let ops = [], anims = [], kids = new Set(), attrs = new Map(), texts = new Set(), scrolls = new Set(), drawn = new Map();
@@ -100,7 +101,7 @@ export function screenCaster(sendChunk, onCount = () => {}) {
     clearTimeout(fullTimer); fullTimer = null;
     if (!viewers.size) return;
     sentPics = new Set();
-    if (!root) { if (lobby) post({ t: 'lobby', ...lobby, players: lobby.players.map((p) => ({ ...p, photo: p.photo ? light(p.photo) : null })) }); if (ended) post({ t: 'end' }); return; }
+    if (!root) { if (lobby) post({ t: 'lobby', ...lobby, players: lobby.players.map((p) => ({ ...p, photo: p.photo ? light(p.photo) : null })) }); if (ended) post({ t: 'end' }); if (away) post(away); return; }
     reset(); obs?.takeRecords();
     const tree = pack(root);
     const run = root.getAnimations({ subtree: true }).filter((a) => a.constructor.name === 'Animation' && ids.has(a.effect?.target)).map((a) => ['n', ids.get(a.effect.target), a.effect.getKeyframes().map(({ computedOffset, composite, ...f }) => f), a.effect.getTiming(), Math.round(a.currentTime || 0)]);
@@ -147,15 +148,17 @@ export function screenCaster(sendChunk, onCount = () => {}) {
     },
     /** Salon ouvert : info décrit les joueurs présents. */
     lobby(info) {
-      const same = !root && !ended && JSON.stringify(info) === JSON.stringify(lobby);
-      if (root) { unplug(); root = null; reset(); } ended = false; lobby = info;
+      const same = !root && !ended && !away && JSON.stringify(info) === JSON.stringify(lobby);
+      if (root) { unplug(); root = null; reset(); } ended = false; away = null; lobby = info;
       if (!same && viewers.size) askFull();
     },
     /** La partie commence ou reprend : tout ce qui est dans el est recopié. */
-    show(el) { if (root === el) return; unplug(); root = el; ended = false; plug(); askFull(); },
+    show(el) { if (root === el) return; unplug(); root = el; ended = false; away = null; plug(); askFull(); },
     /** Jeu dont les positions sont en pixels : les autres écrans prennent la même taille, puis mettent à l'échelle. */
     exact(on) { size = on && root ? [innerWidth, innerHeight, Math.round(root.getBoundingClientRect().top)] : null; if (obs) { ops.push(['z', ...(size || [0, 0])]); wake(); } },
     end() { if (!root) return; if (obs) { flush(); post({ t: 'end' }); } unplug(); root = null; ended = true; lobby = null; reset(); },
+    /** L'organisateur a quitté le Mode Fête ; over : la soirée était finie, le podium reste affiché. */
+    leave(over) { away = { t: 'away', over: over ? 1 : 0 }; lobby = null; if (viewers.size) post(away); },
     close() { unplug(); root = null; clearInterval(beat); clearInterval(timer); clearTimeout(fullTimer); viewers.clear(); },
   };
 }

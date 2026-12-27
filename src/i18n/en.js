@@ -30,6 +30,11 @@ export default {
   "Premium (achat unique) ajoute le jeu hors ligne et les archives du Code du Jour.": "Premium (one-time purchase) adds offline play and the Code of the Day archives.",
   "Les {0} jeux restent gratuits en ligne. Deux options pour aller plus loin : Premium (achat unique : jeu hors ligne, archives…) pour les joueurs réguliers, et le Pass Soirée pour un soir de fête avec le Mode Fête multi-écrans. {1}": "All {0} games stay free online. Two options to go further: Premium (one-time purchase: offline play, archives…) for regular players, and the Party Pass for a party night with multi-screen Party Mode. {1}",
   // Mode Fête à distance
+  "Quitter la partie": "Leave the game",
+  "👋 L’organisateur a quitté la partie": "👋 The host has left the game",
+  "L’organisateur a quitté la partie": "The host has left the game",
+  "Si la soirée reprend, tu y reviendras tout seul : laisse cette page ouverte.": "If the party starts again, you’ll be back in automatically: keep this page open.",
+  "Si la soirée reprend, elle s’affichera ici toute seule : laisse cette page ouverte.": "If the party starts again, it will show here by itself: keep this page open.",
   "Où sont les joueurs ?": "Where are the players?",
   "🏠 Tous ici": "🏠 All here",
   "🌍 À distance": "🌍 Remote",
