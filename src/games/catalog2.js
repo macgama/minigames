@@ -43,7 +43,7 @@ export const NEW_GAMES = [
     load: () => import('./cible-mouvante.js') },
   { id: 'prix-juste', num: 26, title: 'Prix Juste', emoji: '🏷️', c1: '#3ddc97', c2: '#ffb547', cat: ['solo', 'fete'], players: '1–6', duration: '2 min',
     tagline: 'Combien coûte une baguette ? Une PlayStation ? Une tonne de sable ?',
-    rules: ['Un objet du quotidien, un prix à deviner (en francs suisses, prix indicatifs).', 'Plus tu es proche, plus tu marques. Pile dans les 5 % = bonus.', 'En soirée : chacun tape son prix en secret, le plus proche gagne la manche.'],
+    rules: ['Un objet du quotidien, un prix à deviner (en euros, prix indicatifs).', 'Plus tu es proche, plus tu marques. Pile dans les 5 % = bonus.', 'En soirée : chacun tape son prix en secret, le plus proche gagne la manche.'],
     modes: [{ id: 'solo', label: 'Solo', desc: '8 objets, du café à la voiture.' }, { id: 'soiree', label: 'Soirée (2–6)', desc: 'On se passe le téléphone.' }, { id: 'jour', label: 'Caddie du jour', desc: 'Les mêmes objets pour tout le monde aujourd’hui.' }],
     medals: { default: [350, 500, 620, 720], jour: [350, 500, 620, 720] }, fmt: pts,
     feats: { pile: F('💰', 'Commissaire-priseur', 'Un prix à moins de 2 % près'), expert: F('🧾', 'Expert du caddie', '700 pts ou plus') },

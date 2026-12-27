@@ -17,6 +17,7 @@ import { tuneSound, playSound, stopSound } from '../core/synth.js';
 import { TEAMS, avatar, chip, chips, faces, mix, names, say } from './fete-ui.js';
 import { moles, TAUPE, TAUPE_MS } from './fete-taupes.js';
 import { arrows, arrowsMs, ARROW } from './fete-fleches.js';
+import { borne } from './fete-decors-quiz.js';
 import { deforme, EFFETS } from './fete-deforme.js';
 import { PERSOS } from '../data/personnages.js';
 import { ballroom, CHAIR, lava, bottleScene, eggScene } from './fete-decors.js';
@@ -489,7 +490,7 @@ export function epreuves(k) {
     scene.replaceChildren(banner('🔀 À vos téléphones !'), h('p.muted', 'Jaune : même sens. Rouge : sens inverse !'));
     const list = await phones({ game: 'fleches', seed }); if (!ctx.alive || !list) return list ? [] : fin(() => null, () => '');
     const arrow = h('div.fete-arrow', { html: ARROW }), num = h('p.faint', ' '), board = h('div.fete-tally'), paint = () => board.replaceChildren(...tally(list, (p) => String(score.get(p) || 0)));
-    scene.replaceChildren(num, field({ class: 'fleches' }, arrow), h('p.muted', 'Jaune : même sens. Rouge : sens inverse !'), board); paint();
+    scene.replaceChildren(num, borne(arrow), h('p.muted', 'Jaune : même sens. Rouge : sens inverse !'), board); paint();
     const t0 = now(); let cur = -1;
     const stop = loop((t) => { const e = t - t0, i = seq.findIndex((x) => e >= x.at && e < x.at + x.up); if (i === cur) return; cur = i; arrow.classList.toggle('on', i >= 0); if (i < 0) return; const m = seq[i]; arrow.classList.toggle('red', m.red); arrow.style.setProperty('--r', `${m.dir * 90}deg`); num.textContent = `🔀 Flèche ${i + 1} sur ${seq.length}`; sfx.tick(); });
     k.live((p, m) => { const v = Math.round(Number(m.v)); if (!list.includes(p) || !(v >= 0 && v <= seq.length)) return; score.set(p, v); paint(); });

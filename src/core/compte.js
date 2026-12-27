@@ -77,6 +77,8 @@ function mergeKey(key, a, b) {
   if (key === 'totals') return { games: Math.max(a.games || 0, b.games || 0), multi: Math.max(a.multi || 0, b.multi || 0), played: union(a.played, b.played) };
   if (key === 'ach') { const o = { ...b, ...a }; for (const k in b) if (a[k]) o[k] = Math.min(a[k], b[k]); return o; }
   if (key === 'featdefs') return { ...b, ...a };
+  if (key === 'fete') return { n: Math.max(a.n || 0, b.n || 0), ids: union(a.ids, b.ids).slice(-30), games: union(a.games, b.games) };
+  if (key === 'online') return { wins: Math.max(a.wins || 0, b.wins || 0), run: Math.max(a.run || 0, b.run || 0) };
   if (key === 'gravite:prog') {
     const o = { ...b, ...a };
     for (const k in b) if (a[k]) o[k] = { stars: Math.max(a[k].stars || 0, b[k].stars || 0), time: Math.min(a[k].time ?? Infinity, b[k].time ?? Infinity) };
