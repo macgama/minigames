@@ -7,6 +7,7 @@ import { h } from '../core/dom.js';
 import { sfx } from '../core/sfx.js';
 import '../styles/fete-direct.css';
 import { TEAMS, faces } from './fete-ui.js';
+import { tableOf, token, matches } from './fete-decors-plateau.js';
 import { ROUGE, BLEU } from '../data/encres.js';
 
 const VOTE = 'Votez à chaque tour : le coup le plus choisi est joué.';
@@ -40,7 +41,7 @@ const quatre = {
       if (l.length >= 4) { s.win = me; s.line = l; }
     }
   },
-  draw: (s, vote) => cells(7, 'min(7.2vh, 11vw)', '', [...Array.from({ length: 7 }, (_, c) => h('span', vote && s.g[c] < 0 ? numb(c + 1) : '')), ...s.g.map((x, i) => h('span.fp-hole', { class: `${COTE[x] || ''} ${i === s.last || s.line.includes(i) ? 'new' : ''}` }))]),
+  draw: (s, vote) => tableOf('plage', cells(7, 'min(6.4vh, 11vw)', 'c4', [...Array.from({ length: 7 }, (_, c) => h('span', vote && s.g[c] < 0 ? numb(c + 1) : '')), ...s.g.map((x, i) => h('span.fp-hole', { class: `${COTE[x] || ''} ${i === s.last && !vote ? 'drop' : ''} ${i === s.last || s.line.includes(i) ? 'new' : ''}`, style: { '--row': Math.floor(i / 7) + 1 } }))])),
   score: (s) => [+(s.win === 0), +(s.win === 1)],
 };
 // ——— ❌ Morpion ultime ———
@@ -57,9 +58,9 @@ const morpion = {
     const w = trio(b); if (w >= 0) s.won[s.next] = w; else if (b.every((x) => x >= 0)) s.won[s.next] = 2; // 2 : morpion nul
     s.next = s.won[k] < 0 ? k : -1; s.side = 1 - s.side;
   },
-  draw: (s, vote) => h('div.fp-ultime', { translate: 'no' }, s.b.map((b, i) => h('div.fp-mini', { class: `${COTE[s.won[i]] || ''} ${vote && (s.next === i || (s.next < 0 && s.won[i] < 0)) ? 'on' : ''}` },
-    s.won[i] >= 0 && s.won[i] < 2 ? h('b.over', s.won[i] ? '⭕' : '❌') : vote && s.next < 0 && s.won[i] < 0 ? h('b.over', numb(i + 1)) : '',
-    b.map((x, j) => h('span', { class: s.last?.[0] === i && s.last[1] === j ? 'new' : '' }, x >= 0 ? (x ? '⭕' : '❌') : vote && s.next === i ? h('small', String(j + 1)) : ''))))),
+  draw: (s, vote) => tableOf('ardoise', h('div.fp-ultime', { translate: 'no' }, s.b.map((b, i) => h('div.fp-mini', { class: `${COTE[s.won[i]] || ''} ${vote && (s.next === i || (s.next < 0 && s.won[i] < 0)) ? 'on' : ''}` },
+    s.won[i] >= 0 && s.won[i] < 2 ? h('b.over', token(s.won[i])) : vote && s.next < 0 && s.won[i] < 0 ? h('b.over', numb(i + 1)) : '',
+    b.map((x, j) => h('span', { class: s.last?.[0] === i && s.last[1] === j ? 'new' : '' }, x >= 0 ? token(x) : vote && s.next === i ? h('small', String(j + 1)) : '')))))),
   score: (s) => { const w = trio(s.won); return w >= 0 && w < 2 ? [+(w === 0), +(w === 1)] : [0, 1].map((x) => s.won.filter((y) => y === x).length); },
 };
 // ——— ⚫ Retournement (6 × 6) ———
@@ -72,7 +73,7 @@ const retourne = {
   turn: (s) => (canFlip(s.g, s.side).length ? s.side : canFlip(s.g, 1 - s.side).length ? (s.side = 1 - s.side) : -1), // une équipe bloquée passe son tour
   moves: (s) => canFlip(s.g, s.side).map((k, i) => ({ k, t: String(i + 1) })),
   play(s, k) { const l = flips(s.g, k, s.side); s.last = [k, ...l]; s.last.forEach((i) => { s.g[i] = s.side; }); s.side = 1 - s.side; },
-  draw(s, vote) { const m = vote ? canFlip(s.g, s.side) : []; return cells(N, 'min(8.2vh, 13vw)', 'green', s.g.map((x, i) => (m.includes(i) ? h('span', numb(m.indexOf(i) + 1)) : h('span.fp-hole', { class: `${COTE[x] || 'none'} ${s.last.includes(i) ? 'new' : ''}` })))); },
+  draw(s, vote) { const m = vote ? canFlip(s.g, s.side) : []; return tableOf('jardin', cells(N, 'min(7.2vh, 13vw)', 'green', s.g.map((x, i) => (m.includes(i) ? h('span', numb(m.indexOf(i) + 1)) : h('span.fp-hole', { class: `${COTE[x] || 'none'} ${s.last.includes(i) ? 'new' : ''} ${!vote && s.last.indexOf(i) > 0 ? 'flip' : ''}` }))))); },
   score: (s) => [0, 1].map((x) => s.g.filter((y) => y === x).length),
 };
 // ——— 🌰 Awalé : trous 0 à 5 pour le rouge (en bas), 6 à 11 pour le bleu ———
@@ -91,8 +92,8 @@ const graines = {
   turn: (s) => (s.got.some((x) => x >= 25) || !graines.moves(s).length ? -1 : s.side),
   play(s, k) { const r = sow(s, k); s.g = r.g; s.got[s.side] += r.won; s.end = r.end; s.side = 1 - s.side; },
   draw(s, vote) {
-    const hole = (i) => h('div.pit', { class: `${i < 6 ? 'r' : 'b'} ${s.end === i ? 'new' : ''}` }, h('span.seeds', '🌰'.repeat(Math.min(9, s.g[i]))), h('b', String(s.g[i])), vote && Math.floor(i / 6) === s.side && s.g[i] ? numb((i % 6) + 1) : '');
-    return h('div.fp-awale', { translate: 'no' }, h('div.store.b', h('small', '🌰'), String(s.got[1])), h('div.pits', [11, 10, 9, 8, 7, 6, 0, 1, 2, 3, 4, 5].map(hole)), h('div.store.r', h('small', '🌰'), String(s.got[0])));
+    const hole = (i) => h('div.pit', { class: `${i < 6 ? 'r' : 'b'} ${s.end === i ? 'new' : ''}` }, h('span.seeds', Array.from({ length: Math.min(14, s.g[i]) }, (_, j) => h('i', { style: { left: `${50 + Math.cos(j * 2.4) * Math.sqrt(j) * 10.5}%`, top: `${50 + Math.sin(j * 2.4) * Math.sqrt(j) * 10.5}%` } }))), h('b', String(s.g[i])), vote && Math.floor(i / 6) === s.side && s.g[i] ? numb((i % 6) + 1) : '');
+    return tableOf('savane', h('div.fp-awale', { translate: 'no' }, h('div.store.b', h('small', '🌰'), String(s.got[1])), h('div.pits', [11, 10, 9, 8, 7, 6, 0, 1, 2, 3, 4, 5].map(hole)), h('div.store.r', h('small', '🌰'), String(s.got[0]))));
   },
   score: (s) => s.got,
 };
@@ -105,7 +106,7 @@ const carres = {
   turn: (s) => (s.e.every((x) => x >= 0) || [0, 1].some((x) => s.box.filter((y) => y === x).length > 4) ? -1 : s.side),
   moves: (s) => s.e.map((x, k) => ({ x, k, t: String(k + 1) })).filter((m) => m.x < 0),
   play(s, k) { s.e[k] = s.side; s.last = k; const done = BOX.map((b, i) => i).filter((i) => s.box[i] < 0 && BOX[i].every((e) => s.e[e] >= 0)); done.forEach((i) => { s.box[i] = s.side; }); if (!done.length) s.side = 1 - s.side; },
-  draw: (s, vote) => h('div.fp-dots', { translate: 'no', html: `<svg viewBox="-12 -12 324 324">${s.box.map((x, i) => (x < 0 ? '' : `<rect x="${(i % 3) * 100 + 6}" y="${Math.floor(i / 3) * 100 + 6}" width="88" height="88" rx="10" fill="${TEAMS[x].c}" opacity=".75"/>`)).join('')}${EDGES.map((e, i) => { const x = e.x * 100, y = e.y * 100, x2 = x + (e.v ? 0 : 100), y2 = y + (e.v ? 100 : 0), on = s.e[i] >= 0; return `<line x1="${x}" y1="${y}" x2="${x2}" y2="${y2}" stroke="${on ? (i === s.last ? '#ffd23f' : TEAMS[s.e[i]].c) : 'rgba(255,255,255,.16)'}" stroke-width="${on ? 9 : 4}" stroke-linecap="round"/>${!on && vote ? `<circle cx="${(x + x2) / 2}" cy="${(y + y2) / 2}" r="13" fill="#ffd23f"/><text x="${(x + x2) / 2}" y="${(y + y2) / 2 + 5.5}" text-anchor="middle" font-size="16" font-weight="900" fill="#14172e">${i + 1}</text>` : ''}`; }).join('')}${Array.from({ length: 16 }, (_, i) => `<circle cx="${(i % 4) * 100}" cy="${Math.floor(i / 4) * 100}" r="8" fill="#fff"/>`).join('')}</svg>` }),
+  draw: (s, vote) => tableOf('cahier', h('div.fp-dots', { translate: 'no', html: `<svg viewBox="-12 -12 324 324">${s.box.map((x, i) => (x < 0 ? '' : `<rect x="${(i % 3) * 100 + 6}" y="${Math.floor(i / 3) * 100 + 6}" width="88" height="88" rx="10" fill="${TEAMS[x].c}" opacity=".8"/><path d="M${(i % 3) * 100 + 14} ${Math.floor(i / 3) * 100 + 60}l46-46m-30 70 56-56m-26 60 26-26" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".45"/>`)).join('')}${EDGES.map((e, i) => { const x = e.x * 100, y = e.y * 100, x2 = x + (e.v ? 0 : 100), y2 = y + (e.v ? 100 : 0), on = s.e[i] >= 0; return `<line x1="${x}" y1="${y}" x2="${x2}" y2="${y2}" stroke="${on ? (i === s.last ? '#ff8a00' : [ROUGE, BLEU][s.e[i]]) : 'rgba(20,23,46,.2)'}" stroke-width="${on ? 9 : 4}" stroke-linecap="round"/>${!on && vote ? `<circle cx="${(x + x2) / 2}" cy="${(y + y2) / 2}" r="13" fill="#ffd23f"/><text x="${(x + x2) / 2}" y="${(y + y2) / 2 + 5.5}" text-anchor="middle" font-size="16" font-weight="900" fill="#14172e">${i + 1}</text>` : ''}`; }).join('')}${Array.from({ length: 16 }, (_, i) => `<circle cx="${(i % 4) * 100}" cy="${Math.floor(i / 4) * 100}" r="8" fill="#14172e"/>`).join('')}</svg>` })),
   score: (s) => [0, 1].map((x) => s.box.filter((y) => y === x).length),
 };
 // ——— 🔥 Allumettes : 2 manches gagnantes ———
@@ -115,7 +116,7 @@ const feu = {
   turn: (s) => (s.w.some((x) => x >= 2) ? -1 : s.side),
   moves: (s) => [1, 2, 3].filter((k) => k <= s.n).map((k) => ({ k, t: '🔥'.repeat(k) + ` ${k}` })),
   play(s, k) { s.n -= k; s.took = k; s.side = 1 - s.side; if (!s.n) { s.w[s.side]++; s.first = 1 - s.first; s.side = s.first; if (Math.max(...s.w) < 2) { s.n = 15 + Math.floor(Math.random() * 7); s.took = 0; } } },
-  draw: (s) => h('div.fp-fire', { translate: 'no' }, h('div.fp-count', Array.from({ length: s.n + s.took }, (_, i) => h('i', { class: i >= s.n ? 'gone' : '' }))), h('div.big-msg', String(s.n))),
+  draw: (s) => tableOf('atelier', h('div.fp-fire', { translate: 'no' }, matches(s.n, s.took), h('div.matchbox', h('b', String(s.n))))),
   score: (s) => s.w,
 };
 
@@ -127,7 +128,7 @@ export function plateau(k) {
     if (k.teams()) { const t = [0, 1].map((x) => all.filter((p) => p.team === x)); if (t[0].length && t[1].length) return t; }
     const l = shuffle(all); return [l.filter((_, i) => i % 2 === 0), l.filter((_, i) => i % 2 === 1)];
   }
-  async function run(G, icon) {
+  async function run(G, mark) {
     const T = sides(), s = G.init(), t0 = performance.now(), MAX = calm(5 * 60_000, 1.4);
     const bar2 = (on) => { const sc = G.score(s); return h('div.fp-sides', T.map((l, i) => h('div.fp-side', { class: on === i ? 'on' : '', style: { '--pc': TEAMS[i].c } }, h('span', TEAMS[i].e), faces(l, l.length > 5 ? 34 : 46), G === quatre || G === morpion ? '' : h('b', { translate: 'no' }, String(sc[i]))))); };
     pause('Regarde l’écran', Object.fromEntries(T.flatMap((l, i) => l.map((p) => [p.id, i ? '🔵 Tu es dans l’équipe Bleue' : '🔴 Tu es dans l’équipe Rouge']))));
@@ -147,7 +148,7 @@ export function plateau(k) {
         pickK = best[Math.floor(Math.random() * best.length)];
         pause('Regarde l’écran');
       }
-      const name = moves.find((m) => m.k === pickK).t; G.play(s, pickK); sfx.pop();
+      const icon = Array.isArray(mark) ? mark[side] : mark, name = moves.find((m) => m.k === pickK).t; G.play(s, pickK); sfx.pop();
       scene.replaceChildren(bar2(side), banner(!votes ? 'Un seul coup possible' : votes.size ? (icon === '🔥' ? name : `${icon} ${name}`) : '🎲 Pas de vote : coup au hasard'), G.draw(s, false));
       await ctx.wait(calm(1300)); if (!ctx.alive) return [];
     }
@@ -158,5 +159,5 @@ export function plateau(k) {
     const of = (p) => T.findIndex((l) => l.includes(p));
     return fin((p) => (of(p) >= 0 && (w < 0 || of(p) === w) ? 1 : null), (p) => (of(p) < 0 ? '' : TEAMS[of(p)].name));
   }
-  return { 'quatre-en-ligne': () => run(quatre, '🔴'), 'morpion-ultime': () => run(morpion, '❌'), retournement: () => run(retourne, '⚫'), awale: () => run(graines, '🌰'), 'points-carres': () => run(carres, '🟦'), allumettes: () => run(feu, '🔥') };
+  return { 'quatre-en-ligne': () => run(quatre, ['🔴', '🔵']), 'morpion-ultime': () => run(morpion, ['❌', '⭕']), retournement: () => run(retourne, ['🔴', '🔵']), awale: () => run(graines, '🌰'), 'points-carres': () => run(carres, '🟦'), allumettes: () => run(feu, '🔥') };
 }

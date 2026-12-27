@@ -6,24 +6,26 @@ import '../styles/fete-direct.css';
 import { h } from '../core/dom.js';
 import { sfx } from '../core/sfx.js';
 import { avatar, mix, faceOf } from './fete-ui.js';
+import { ride } from './fete-decors-jeux.js';
 
 /** Temps laissé à tous pour un jeu, en ms : assez pour s'amuser, jamais assez pour que les premiers finis s'ennuient. */
 export const limitOf = (secs, fixed = 0) => (fixed || Math.min(110, Math.max(60, secs + 15))) * 1000;
 
 /**
+ * mood : ambiance de la piste (fete-decors-jeux.js) ; chaque joueur y avance avec son score, à l'échelle du premier.
  * players : joueurs avec un téléphone ; diff : le score peut être négatif.
  * set(p, v, txt) : score en cours ; end(p, v, txt, icon) : il a fini ; stop() arrête l'horloge.
  */
-export function directScene({ icon, title, players, ms, diff = false }) {
+export function directScene({ icon, title, players, ms, diff = false, mood = 'stade' }) {
   const n = players.length, two = n > 8, H = two || n > 6 ? 58 : 74, rowsN = two ? Math.ceil(n / 2) : n;
   const st = new Map(players.map((p, i) => {
-    const bar = h('i'), txt = h('b.val', { translate: 'no' }, '–'), pos = h('span.pos'), tag = h('span.tag');
-    const el = h('div.dr-row', { style: { '--pc': p.color } }, bar, pos, avatar(p, H - 18), h('span.nm', { translate: 'no' }, p.name), tag, txt);
-    return [p, { el, bar, txt, pos, tag, v: null, done: false, i }];
+    const bar = h('i.trail'), run = h('div.run', ride(mood, p.color), avatar(p, H - 30)), txt = h('b.val', { translate: 'no' }, '–'), pos = h('span.pos'), tag = h('span.tag');
+    const el = h('div.dr-row', { style: { '--pc': p.color } }, pos, h('span.nm', { translate: 'no' }, p.name), h('div.lane', bar, h('div.way', run)), tag, txt);
+    return [p, { el, txt, pos, tag, v: null, done: false, i }];
   }));
   const clock = h('b.dr-clock', { translate: 'no' }), left = h('i'), news = h('div.dr-news', 'À vos téléphones ! Tout le monde joue la même partie.');
   const board = h('div.dr-board', { class: two ? 'two' : '', style: { height: `${rowsN * H}px` } }, [...st.values()].map((s) => s.el));
-  const el = h('div.fete-direct', h('div.dr-head', h('span.ic', icon), h('div.big-msg', title), clock), h('div.dr-time', left), news, board);
+  const el = h('div.fete-direct', { class: `mood-${mood}` }, h('div.dr-head', h('span.ic', icon), h('div.big-msg', title), clock), h('div.dr-time', left), news, board);
   const t0 = performance.now(); let lead = null, quiet = 0, warned = false, over = false;
   const tell = (kids, ms2 = 2600) => { quiet = performance.now() + ms2; news.replaceChildren(...[kids].flat()); news.animate([{ transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 260 }); };
   const order = () => [...st].sort(([, a], [, b]) => (b.v ?? -1e9) - (a.v ?? -1e9) || a.i - b.i);
@@ -32,7 +34,7 @@ export function directScene({ icon, title, players, ms, diff = false }) {
     list.forEach(([, s], i) => {
       s.el.style.transform = `translate(${two && i >= rowsN ? '100%' : '0'}, ${(i % rowsN) * H}px)`; s.el.style.height = `${H - 8}px`;
       s.pos.textContent = s.v == null ? '·' : String(1 + vals.filter((v, j) => list[j][1].v != null && v > s.v).length);
-      s.bar.style.width = `${s.v == null ? 0 : Math.max(4, ((s.v - low) / (top - low)) * 100)}%`;
+      s.el.style.setProperty('--x', s.v == null ? 0 : Math.max(0, (s.v - low) / (top - low)).toFixed(3)); s.el.classList.toggle('go', s.v != null);
       s.el.classList.toggle('first', s.v != null && s.v === vals[0] && (diff || s.v > 0));
     });
     const [p, s] = list[0], alone = s.v != null && (diff || s.v > 0) && list[1]?.[1].v !== s.v;

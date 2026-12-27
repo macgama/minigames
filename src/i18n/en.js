@@ -17165,6 +17165,7 @@ export default {
   "Sans choix, la soirée pioche parmi tous les jeux": "With nothing chosen, the party draws from every game",
   "✅ Tous les jeux ({0})": "✅ All games ({0})",
   "📱 Même partie pour tous, chacun sur son téléphone. La course est en direct ici !": "📱 Same game for everyone, each on their own phone. The race is live right here!",
+  "{0} ont trouvé !": "{0} got it!",
   "📱 À vos téléphones !": "📱 Grab your phones!",
   "⏱️ Terminé ! Regarde l’écran": "⏱️ Time’s up! Look at the screen",
   "Regarde le grand écran, la course continue.": "Look at the big screen, the race goes on.",
