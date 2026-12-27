@@ -89,6 +89,7 @@ import { mineScene, beamMeter, BEAMS } from './fete-mine.js';
 import { drawnRules } from './fete-regles.js';
 import { music, drumRoll, say as speak, hush, hasVoice, onVoices, openSound, sound } from './fete-son.js';
 import { standingsScene, finalScene } from './fete-parcours.js';
+import { padClock, tapAge } from '../core/tap-clock.js';
 import { raceScene, balloonScene, bombScene, nervesScene, watchScene, boardScene, drumScene, gaugeScene, lightsScene, robotScene, meadow, cardTable, guessField, shelf, lotto, showcase, player } from './fete-decors.js';
 
 const GOAL = 60;
@@ -393,7 +394,8 @@ export default {
     const boss = () => { const ps = [...players.values()].filter((p) => !p.gone); return ps.find((p) => !p.local) || ps[0]; };
     // Gestionnaires de l'épreuve en cours
     let onLive = null, onTap = null, onPick = null, onNum = null, onScore = null, onGo = null;
-    const tap = (id) => { const p = players.get(id); if (p && onTap) { p.st.taps++; onTap(p); } };
+    /** age : millisecondes écoulées depuis le toucher réel sur le téléphone (0 si inconnu). */
+    const tap = (id, age = 0) => { const p = players.get(id); if (p && onTap) { p.st.taps++; onTap(p, age); } };
     const pick = (id, k, i) => { const p = players.get(id); if (p && onPick) onPick(p, k, i); };
     const num = (id, v) => { const p = players.get(id); const n = Math.round(Number(v)); if (p && onNum && Number.isFinite(n)) onNum(p, Math.max(0, Math.min(99999, n))); };
     const react = reactionLayer(ctx.stage);
@@ -417,7 +419,8 @@ export default {
       if (m.type === 'help' && players.has(m.id)) setHelp(players.get(m.id), !!m.on);
       if (m.type === 'part' && players.has(m.from)) photos.part(m);
       if (m.type === 'nophoto' && players.has(m.id)) { const p = players.get(m.id); p.photo = p.mini = null; tellFaces(); lobby(); }
-      if (m.type === 'tap') tap(m.id);
+      if (m.type === 'clock' && players.has(m.id)) net.send({ type: 'clock', to: m.id, sent: m.sent, host: Date.now() });
+      if (m.type === 'tap') tap(m.id, tapAge(m.at));
       const stale = m.q != null && m.q !== qNow; // réponse à une question déjà close
       if (m.type === 'pick' && !stale) pick(m.id, m.k, m.i);
       if (m.type === 'num' && !stale) num(m.id, m.v);
@@ -1292,12 +1295,14 @@ export default {
         const gauge = gaugeScene(zone);
         scene.replaceChildren(h('p.faint', `🎯 Manche ${r + 1} sur ${ROUNDS} · zone verte de plus en plus petite`), banner('Tapez quand le curseur est dans le VERT'), gauge.el, localPads());
         padState({ phase: 'play', label: '🎯 Tape dans le vert !' });
-        const t0 = performance.now(); let raf = 0, x = 0;
-        const tick = () => { x = 0.5 - 0.5 * Math.cos(((performance.now() - t0) / 1000) * speed * Math.PI); gauge.set(x); raf = requestAnimationFrame(tick); };
+        const t0 = performance.now(), at = (t) => 0.5 - 0.5 * Math.cos((Math.max(0, t - t0) / 1000) * speed * Math.PI); let raf = 0, end = Infinity;
+        const tick = () => { gauge.set(at(performance.now())); raf = requestAnimationFrame(tick); };
         tick(); ctx.onCleanup(() => cancelAnimationFrame(raf));
         await new Promise((res) => {
-          onTap = (p) => { if (hits.has(p)) return; hits.set(p, x); sfx.tick(); gauge.pin(p, x); if (allIn(hits)) ctx.timeout(res, 500); };
-          ctx.timeout(res, calm(6000));
+          // la place du curseur au moment du toucher, pas à l'arrivée du message : à cette vitesse, 100 ms de réseau font rater la zone
+          onTap = (p, age) => { const t = performance.now() - age; if (hits.has(p) || t > end) return; const x = at(t); hits.set(p, x); sfx.tick(); gauge.pin(p, x); if (allIn(hits)) ctx.timeout(res, 500); };
+          // fin de manche : le curseur s'arrête, puis on laisse arriver les touchers déjà partis
+          ctx.timeout(() => { end = performance.now(); cancelAnimationFrame(raf); ctx.timeout(res, 300); }, calm(6000));
         });
         cancelAnimationFrame(raf); onTap = null; if (!ctx.alive) return [];
         hits.forEach((v, p) => { const d = Math.abs(v - 0.5) * (p.help ? 0.6 : 1); score.set(p, (score.get(p) || 0) + (d <= zone / 2 ? 3 + (d < zone / 6 ? 2 : 0) : 0)); });
@@ -1713,6 +1718,7 @@ export function controller(root, params) {
   const statusEl = h('p.faint', { style: { position: 'fixed', left: 0, right: 0, bottom: '12px', margin: 0, fontSize: '13px', textAlign: 'center', pointerEvents: 'none' } });
   const gameRoot = h('div', { style: { position: 'fixed', inset: 0, zIndex: 10, display: 'none' } });
   clear(root).append(wrap, statusEl, gameRoot);
+  const clock = padClock((sent) => net.send({ type: 'clock', id, sent }));
   const emos = reactionBar(root, (e) => net.send({ type: 'emo', id, e }));
   const STATUS_TXT = { signal: '⏳ Recherche du salon en ligne…', connecting: '⏳ Liaison directe avec l’écran…', blocked: '🟠 Le réseau bloque la liaison directe, nouvel essai…', online: '🟢 Connecté à l’écran', lost: '🟠 Connexion perdue, reconnexion…', noroom: `🔴 Aucun écran trouvé pour le salon ${room || '????'}`, offline: '🔴 Pas d’Internet, nouvel essai…' };
   function showStatus() { statusEl.textContent = STATUS_TXT[status] || ''; }
@@ -1890,7 +1896,7 @@ export function controller(root, params) {
     if (end && isImageData(data)) { end.pic = data; if (last?.phase === 'end' || last?.phase === 'lobby') { if (!stopCam) ending(); } } }, (need) => net.send({ type: 'need', to: 'host', ...need }));
   const pad = (msg) => {
     const b = h('button.fete-tap', { style: { '--pc': me.color }, 'aria-label': 'Tape ici',
-      onpointerdown: (e) => { e.preventDefault(); net.send({ type: 'tap', id }); vibrate(8); b.animate([{ transform: 'scale(.94)' }, { transform: 'scale(1)' }], { duration: 120 }); } }, photo ? h('img', { src: photo, alt: '', draggable: false }) : me.emoji);
+      onpointerdown: (e) => { e.preventDefault(); net.send({ type: 'tap', id, at: clock.at(e) }); vibrate(8); b.animate([{ transform: 'scale(.94)' }, { transform: 'scale(1)' }], { duration: 120 }); } }, photo ? h('img', { src: photo, alt: '', draggable: false }) : me.emoji);
     wrap.replaceChildren(h('div.big-msg', msg), b, h('p.muted', 'Regarde le grand écran et tape ici.'));
   };
   // Boutons de réponse (quiz, vote, couleurs…). count > 1 : une suite de touches (mémoire).
@@ -1938,10 +1944,11 @@ export function controller(root, params) {
     const sendScore = (msg) => { if (g.sent) return; g.sent = { type: 'score', id, round: m.r, ...msg }; net.send(g.sent); };
     // score en cours, 2 fois par seconde au plus ; le dernier part toujours
     const flush = () => { if (!g.live || g.sent || g.live === g.told) return; g.told = g.live; net.send(g.live); };
-    g.chip = h('div.fete-left'); g.chip.hidden = true; root.append(g.chip);
+    g.chip = h('div.fete-left'); g.chip.hidden = true; // prend la place du titre du jeu, sans rien cacher
     g.tick = setInterval(() => {
       flush(); const s = Math.max(0, Math.ceil((end - performance.now()) / 1000));
       if (s > 15 || g.sent) { g.chip.hidden = true; return; }
+      if (!g.chip.isConnected) (gameRoot.querySelector('.game-header .title') || root).append(g.chip);
       if (g.chip.hidden) vibrate(60); g.chip.hidden = false; g.chip.textContent = `⏳ ${s} s`;
     }, 500);
     g.unmount = mountGame(gameRoot, meta, {
@@ -2000,13 +2007,14 @@ export function controller(root, params) {
       if (left) return;
       saveSeat(room, id, m.name || name);
       if (m.photo && photo) sendPhoto();
-      const first = !me, helped = !!me?.help !== !!m.help, changed = me && me.emoji !== m.emoji; me = m; tab = notMe = false; clearTimeout(waitTimer); emos.show(true);
+      const first = !me, helped = !!me?.help !== !!m.help, changed = me && me.emoji !== m.emoji; me = m; tab = notMe = false; clock.start(); clearTimeout(waitTimer); emos.show(true);
       if (first) { show(null); vibrate(30); }
       else if (changed && !stopCam && (!last || last.phase === 'lobby')) show(last);
       else if (helped) document.querySelector('.fete-help-pad')?.replaceWith(helpButton());
     }
     if (!joined && m.type === 'part' && m.to === 'pads' && String(m.key).startsWith('mini-')) pictures.part(m);
     if (!me || left) return;
+    if (m.type === 'clock' && m.to === id) clock.reply(m);
     if (m.type === 'need' && m.to === id) sender.onNeed(m);
     if (m.type === 'part' && m.to === 'pads') pictures.part(m);
     if (m.type === 'faces') {
@@ -2051,5 +2059,5 @@ export function controller(root, params) {
   hello();
   // page rechargée : on retourne à sa place sans repasser par le prénom, qui ferait croire que l'inscription a raté
   if (seatHere) { ({ id, name } = seatHere); tab = true; enter(); } else join();
-  return () => { evs.forEach(([t, k, f]) => t.removeEventListener(k, f)); clearInterval(pulse); lock?.release(); page.style.overscrollBehavior = over; clearTimeout(waitTimer); stopCam?.(); pictures.clear(); sender.clear(); stopGame(); stopMini(); emos.close(); bye(); net.close(); };
+  return () => { evs.forEach(([t, k, f]) => t.removeEventListener(k, f)); clearInterval(pulse); clock.stop(); lock?.release(); page.style.overscrollBehavior = over; clearTimeout(waitTimer); stopCam?.(); pictures.clear(); sender.clear(); stopGame(); stopMini(); emos.close(); bye(); net.close(); };
 }

@@ -4,9 +4,11 @@ import { h, clear, sleep } from './core/dom.js';
 import { sfx, vibrate } from './core/sfx.js';
 import { confetti, toast } from './core/fx.js';
 import { getBest, submitScore } from './core/store.js';
+import { worldLine, worldRecord } from './core/worldboard.js';
+import { boardOfMode } from './core/world-catalog.js';
 import { share } from './core/share.js';
 import { canParty, canPartyNow, trialState, trialLeft, startTrial, TRIAL_MS, OFFERS } from './core/premium.js';
-import { makeRng } from './core/rng.js';
+import { makeRng, todayKey } from './core/rng.js';
 import { MEDALS, medalFor, nextMedal, bestMedal, recordGame, profile, saveProfile, noteChallengeSent } from './core/progress.js';
 import { GAMES } from './games/index.js';
 import { icon } from './icons.js';
@@ -94,12 +96,13 @@ export function mountGame(root, meta, party = null) {
     const seg = meta.modes && !challenge && h('div.seg', { role: 'group', 'aria-label': 'Mode de jeu' }, meta.modes.map((m) => h('button', {
       'aria-pressed': String(m.id === mode), onclick: (e) => { mode = m.id; [...seg.children].forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); sfx.click(); paintModeDesc(); },
     }, m.label)));
+    const world = h('p.world-line');
     const modeDesc = h('p.faint', { style: { fontSize: '14px', minHeight: '1.2em' } });
-    const paintModeDesc = () => { modeDesc.textContent = meta.modes?.find((m) => m.id === mode)?.desc || ''; };
-    paintModeDesc();
+    const paintModeDesc = () => { modeDesc.textContent = meta.modes?.find((m) => m.id === mode)?.desc || ''; worldLine(world, meta, boardOfMode(meta, mode), (v) => fmtOf(meta)(v, boardOfMode(meta, mode))); };
     const best = getBest(meta.id);
     const card = h('div.card.intro-card',
       h('div.tile', meta.emoji), h('h2', meta.title), h('p.muted', meta.tagline),
+      world,
       challenge && h('div.challenge-banner', h('span', '⚔️'), h('div', h('b', `${challenge.name} te défie !`), h('div', `Score à battre : ${challenge.display}`))),
       h('ol.rules', meta.rules.map((r, i) => h('li', h('span', i + 1), h('span', r)))),
       seg, meta.modes && modeDesc,
@@ -107,6 +110,7 @@ export function mountGame(root, meta, party = null) {
       meta.online && h('p.note', '🛰️ ', meta.online),
       h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => { if (isParty && !canPartyNow()) { stop(); clear(stage); return intro(); } sfx.unlock(); sfx.go(); start(mode); } }, challenge ? 'Relever le défi' : 'Jouer'),
       best && h('p.faint', `Ton record : ${best.display}`));
+    paintModeDesc();
     stage.append(h('div.overlay', card));
   }
 
@@ -155,7 +159,7 @@ export function mountGame(root, meta, party = null) {
   }
 
   function makeCtx(mode, seed) {
-    let ownLive = false; const shown = {}; // Mode Fête : ce qu'affiche l'en-tête, pour en tirer le score en cours
+    let ownLive = false; const shown = {}, day = todayKey(), replay = challenge != null && seed === challenge.seed; // Mode Fête : ce qu'affiche l'en-tête, pour en tirer le score en cours
     const ctx = {
       meta, mode, stage, alive: true, seed, rng: makeRng(seed), challenge, party: !!party,
       /** Mode Fête : score en cours (plus grand = mieux), affiché sur le grand écran. */
@@ -199,11 +203,11 @@ export function mountGame(root, meta, party = null) {
         const board = res.board || null;
         const key = board ? `${meta.id}:${board}` : meta.id;
         const lower = res.lowerIsBetter ?? meta.lowerIsBetter;
-        const rec = res.score != null && res.record !== false ? submitScore(key, res.score, res.display ?? String(res.score), lower) : null;
+        const rec = res.score != null && res.record !== false ? submitScore(key, res.score, res.display ?? String(res.score), lower, replay) : null;
         const beat = challenge && res.score != null && (challenge.board || null) === board && (lower ? res.score < challenge.score : res.score > challenge.score);
         const prog = recordGame({ ...meta, medals: medalsOf(meta, board), lowerIsBetter: lower }, { score: res.score, multi: res.multi, feats: res.feats, isRecord: rec?.isRecord, beatChallenge: beat }, GAMES);
         stop();
-        results(res, rec, mode, seed, prog, beat, board, key, lower);
+        results(res, rec, mode, seed, prog, beat, board, key, lower, day, replay);
       },
       restart: (resume = null) => start(mode, party?.seed, resume),
     };
@@ -220,7 +224,7 @@ export function mountGame(root, meta, party = null) {
       h('p.muted', '📺 Score envoyé ! Regarde le grand écran.'))));
   }
 
-  function results(res, rec, mode, seed, prog, beat, board, key, lower) {
+  function results(res, rec, mode, seed, prog, beat, board, key, lower, day, replay) {
     const best = getBest(key);
     const celebrate = res.win ?? (rec?.isRecord || prog.newMedal > 0);
     if (celebrate) { confetti(); sfx.win(); vibrate([20, 40, 20]); } else if (res.win === false) sfx.lose();
@@ -255,6 +259,7 @@ export function mountGame(root, meta, party = null) {
         nxt ? h('p.next-medal', `Encore ${(meta.fmtGap || f)(Math.abs(nxt.delta), board)} pour ${nxt.medal.icon} ${nxt.medal.name}`) : got === 4 ? h('p.next-medal', 'Platine ! Le sommet est atteint 💎') : null),
       best && res.score != null && h('div.best-line', h('span.chip', `Record : ${best.display}`), h('span.chip', `Parties : ${rec?.plays ?? '-'}`)),
       res.extra,
+      !res.multi && res.score != null && res.record !== false && worldRecord(meta, board, { score: res.score, best, lower, fmt: (v) => f(v, board), day, replay }),
       h('div.xp-block',
         h('div.xp-head', h('b', `+${prog.xp} XP`), h('span.faint', prog.levelUp ? `Niveau ${prog.levelUp.to} atteint !` : `Niveau ${prog.after.lvl} · ${prog.after.title}`)),
         xpBar,

@@ -121,6 +121,8 @@ section { margin-bottom: 48px; }
 .game-header .title .emoji { font-size: 24px; }
 .hud { display: flex; gap: 8px; align-items: center; }
 .hud .chip { background: rgba(0, 0, 0, 0.3); color: var(--text); font-variant-numeric: tabular-nums; }
+.stage { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.stage :is(input, textarea) { user-select: text; -webkit-user-select: text; }
 .stage { position: relative; flex: 1; min-height: 0; z-index: 1; padding-bottom: var(--safe-bottom); }
 .stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 
@@ -137,6 +139,8 @@ section { margin-bottom: 48px; }
 .score-big { font-size: clamp(56px, 14vw, 88px); font-weight: 800; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
 .score-label { color: var(--text-2); font-size: 17px; }
 .best-line { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.world-line { font-size: 14px; color: var(--text-2, inherit); }
+.world-line:empty { display: none; }
 .new-record { color: var(--brand-3); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; font-size: 13px; animation: pulse 1s infinite; }
 
 /* Centre d'une scène DOM */

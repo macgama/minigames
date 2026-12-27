@@ -79,14 +79,16 @@ export default {
       for (const hh of hits) { const y = cy + ((TY - hh.y) / TR) * rad; if (Math.abs(y - cy) > rad * 1.2) continue; g.fillStyle = hh.shot === shot && phase === 'hit' ? '#00e5ff' : '#5a3a1a'; g.beginPath(); g.arc(cx + ((hh.shot * 37) % 11 - 5) * rad * 0.03, y, Math.max(2, rad * 0.04), 0, 7); g.fill(); }
     };
     const drawAll = () => {
-      g.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); g.fillStyle = '#1e3a2a'; g.fillRect(0, 0, view.w, view.h);
+      g.setTransform(view.dpr, 0, 0, view.dpr, 0, 0); g.fillStyle = '#9fd3ff'; g.fillRect(0, 0, view.w, view.h / 2); g.fillStyle = '#7fb069'; g.fillRect(0, view.h / 2, view.w, view.h / 2);
+      // téléphone debout : le ciel et l'herbe remplissent l'écran, textes agrandis, cible de près dans le ciel
+      const tall = view.h / view.w > 1.2, big = tall ? 1.9 : 1;
       F.begin(g);
       const sky = g.createLinearGradient(0, 0, 0, LH); sky.addColorStop(0, '#9fd3ff'); sky.addColorStop(1, '#e8f6ff'); g.fillStyle = sky; g.fillRect(0, 0, LW, LH);
       g.fillStyle = '#7fb069'; g.fillRect(0, LH - 70, LW, 70); g.fillStyle = '#5c8f4a'; for (let x = 0; x < LW; x += 30) g.fillRect(x, LH - 70, 14, 4);
       // vent : drapeau
       g.fillStyle = '#555'; g.fillRect(LW / 2, LH - 160, 3, 90);
       g.fillStyle = wind >= 0 ? '#ff5c3a' : '#3a8bff'; const fl = clamp(Math.abs(wind) * 8, 6, 60) * Math.sign(wind || 1); g.beginPath(); g.moveTo(LW / 2 + 3, LH - 160); g.lineTo(LW / 2 + 3 + fl, LH - 152 + Math.sin(t * 8) * 3); g.lineTo(LW / 2 + 3, LH - 144); g.fill();
-      g.fillStyle = '#1b1450'; g.font = '800 16px Outfit, sans-serif'; g.textAlign = 'center'; g.fillText(`Vent ${wind > 0 ? '→' : wind < 0 ? '←' : ''} ${Math.abs(wind).toFixed(1).replace('.', ',')} m/s · cible à ${dist} m`, LW / 2, 26);
+      g.fillStyle = '#1b1450'; g.font = `800 ${16 * big}px Outfit, sans-serif`; g.textAlign = 'center'; g.fillText(`Vent ${wind > 0 ? '→' : wind < 0 ? '←' : ''} ${Math.abs(wind).toFixed(1).replace('.', ',')} m/s · cible à ${dist} m`, LW / 2, tall ? 48 : 26);
       // cible (vue de côté)
       const tx = WX(dist); g.fillStyle = '#8a5a2b'; g.fillRect(tx - 3, WY(TY), 6, WY(0) - WY(TY)); g.fillStyle = '#ff3d5a'; g.fillRect(tx - 4, WY(TY + TR), 8, WY(TY - TR) - WY(TY + TR)); g.fillStyle = '#ffd23f'; g.fillRect(tx - 4, WY(TY + 0.1), 8, WY(TY - 0.1) - WY(TY + 0.1));
       // archer
@@ -104,10 +106,11 @@ export default {
         const an = arrow.stuck ? 0 : Math.atan2(arrow.vy * 2.2, arrow.vx); g.save(); g.translate(WX(arrow.x), WY(arrow.y)); g.rotate(-an); g.strokeStyle = '#333'; g.lineWidth = 3; g.beginPath(); g.moveTo(-22, 0); g.lineTo(0, 0); g.stroke(); g.fillStyle = '#ff3d5a'; g.fillRect(-24, -3, 6, 6); g.restore();
       }
       // vue rapprochée de la cible
-      g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(LW - 95, 120, 82, 0, 7); g.fill();
-      drawTarget(LW - 95, 120, 74, cur().hits);
+      g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); const [cx, cy, cr] = tall ? [LW / 2, -170, 160] : [LW - 95, 120, 74]; g.arc(cx, cy, cr * 1.1, 0, 7); g.fill();
+      drawTarget(cx, cy, cr, cur().hits);
       // jauge
-      if (phase === 'aim') { g.fillStyle = 'rgba(27,20,80,.2)'; g.fillRect(40, LH - 40, 200, 12); g.fillStyle = holdT > 2.2 ? '#ff3d5a' : draw >= 1 ? '#3ddc97' : '#ffb547'; g.fillRect(40, LH - 40, 200 * draw, 12); g.fillStyle = '#1b1450'; g.font = '700 13px Outfit, sans-serif'; g.textAlign = 'left'; g.fillText(holdT > 2.2 ? 'Le bras tremble ! Tire !' : draw >= 1 ? 'Arc tendu : relâche pour tirer' : 'Maintiens pour tendre, glisse ↑↓ pour viser', 40, LH - 48); }
+      const gy = tall ? LH + 40 : LH - 40;
+      if (phase === 'aim') { g.fillStyle = 'rgba(27,20,80,.2)'; g.fillRect(40, gy, 200 * big, 12 * big); g.fillStyle = holdT > 2.2 ? '#ff3d5a' : draw >= 1 ? '#3ddc97' : '#ffb547'; g.fillRect(40, gy, 200 * big * draw, 12 * big); g.fillStyle = '#1b1450'; g.font = `700 ${13 * big}px Outfit, sans-serif`; g.textAlign = 'left'; g.fillText(holdT > 2.2 ? 'Le bras tremble ! Tire !' : draw >= 1 ? 'Arc tendu : relâche pour tirer' : 'Maintiens pour tendre, glisse ↑↓ pour viser', 40, gy - 8 * big); }
       F.end(g);
     };
     setup();
