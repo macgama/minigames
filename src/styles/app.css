@@ -300,3 +300,17 @@ kbd.key { display: inline-grid; place-items: center; min-width: 1.7em; height: 1
 .leave-ask { position: fixed; inset: 0; z-index: 950; display: grid; place-items: center; padding: 16px; overflow-y: auto; background: rgba(8, 10, 20, .8); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); touch-action: none; }
 .leave-ask .card { max-width: 420px; background: var(--surface-solid); gap: 14px; }
 .leave-ask .card h2 { font-size: clamp(22px, 5vw, 28px); text-wrap: balance; }
+
+/* Salons privés en ligne : QR code, code et joueurs présents */
+.salon-box { gap: 12px; max-width: 440px; margin: 0 auto; }
+.salon-invite { display: grid; gap: 12px; width: 100%; }
+.salon-codes { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.salon-qr { flex: none; width: clamp(112px, 20vh, 170px); padding: 9px; border-radius: 14px; background: #fff; line-height: 0; }
+.salon-qr svg { width: 100%; height: auto; }
+.salon-code { font-size: 40px; font-weight: 800; letter-spacing: 0.16em; margin-right: -0.16em; line-height: 1.2; }
+.salon-codes p { font-size: 13px; }
+.salon-players { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.salon-players .me { background: var(--brand-1); color: #fff; border-color: transparent; }
+.salon-input { width: 120px; padding: 10px; border-radius: 12px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.06); color: var(--text); font-size: 22px; letter-spacing: 0.2em; text-align: center; text-transform: uppercase; }
+.salon-input.name { width: 170px; font-size: 16px; letter-spacing: 0; text-transform: none; }
+.salon-box [hidden] { display: none; }
