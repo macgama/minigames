@@ -22,6 +22,7 @@ export { onlineName };
 export function joinOnline(ctx, roomName, { msgs = [], title = 'Recherche de joueurs…', timeoutMs = 8000, join = {}, note = 'Les places libres sont prises par des robots : la partie démarre même si tu es seul.' } = {}) {
   const name = onlineName();
   if (!navigator.onLine) return Promise.resolve(null);
+  ctx.net = true;
   const status = h('p.muted', 'Connexion au serveur…');
   const list = h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'center', maxWidth: '420px' } });
   const big = h('div.big-msg', { style: { fontSize: 'clamp(26px,7vw,40px)' } }, '🛰️');
@@ -31,7 +32,7 @@ export function joinOnline(ctx, roomName, { msgs = [], title = 'Recherche de jou
 
   return new Promise((resolve) => {
     let room = null, settled = false;
-    const done = (v) => { if (settled) return; settled = true; box.remove(); resolve(v); };
+    const done = (v) => { if (settled) return; settled = true; ctx.net = !!v; box.remove(); resolve(v); };
     ctx.onCleanup(() => { try { room?.leave(); } catch { /* déjà partie */ } done(null); });
     const giveUp = setTimeout(() => { if (!room) done(null); }, timeoutMs);
     new Client(serverUrl()).joinOrCreate(roomName, { ...join, name }).then((r) => {

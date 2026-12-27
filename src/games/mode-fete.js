@@ -42,6 +42,7 @@
  * Chaque épreuve renvoie fin(valeur, détail, note) : valeurs égales = même place, valeur null = aucun point.
  */
 import qrcode from 'qrcode-generator';
+import { pushStep } from '../core/leave.js';
 import { h, clear } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { PCOLORS } from '../core/players.js';
@@ -2036,7 +2037,7 @@ export function controller(root, params) {
   const visible = () => { if (document.visibilityState !== 'visible') return; wait = 10000; stayAwake(); check(5000); alive(); };
   const online = () => { if (joined && !left) { renewAt = Date.now(); net.renew(); } };
   /** Étape d'historique en plus : le bouton ou le geste « retour » demande confirmation au lieu de quitter. */
-  function guard() { if (joined && !left && !history.state?.fetePad) history.pushState({ fetePad: 1 }, ''); }
+  function guard() { if (joined && !left && !history.state?.fetePad) pushStep({ fetePad: 1 }); }
   let ask = null;
   const popped = () => {
     if (!joined || left || history.state?.fetePad) return;
