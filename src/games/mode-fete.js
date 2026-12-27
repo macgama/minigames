@@ -1938,10 +1938,11 @@ export function controller(root, params) {
     const sendScore = (msg) => { if (g.sent) return; g.sent = { type: 'score', id, round: m.r, ...msg }; net.send(g.sent); };
     // score en cours, 2 fois par seconde au plus ; le dernier part toujours
     const flush = () => { if (!g.live || g.sent || g.live === g.told) return; g.told = g.live; net.send(g.live); };
-    g.chip = h('div.fete-left'); g.chip.hidden = true; root.append(g.chip);
+    g.chip = h('div.fete-left'); g.chip.hidden = true; // prend la place du titre du jeu, sans rien cacher
     g.tick = setInterval(() => {
       flush(); const s = Math.max(0, Math.ceil((end - performance.now()) / 1000));
       if (s > 15 || g.sent) { g.chip.hidden = true; return; }
+      if (!g.chip.isConnected) (gameRoot.querySelector('.game-header .title') || root).append(g.chip);
       if (g.chip.hidden) vibrate(60); g.chip.hidden = false; g.chip.textContent = `⏳ ${s} s`;
     }, 500);
     g.unmount = mountGame(gameRoot, meta, {
