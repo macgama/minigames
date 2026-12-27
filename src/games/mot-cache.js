@@ -48,7 +48,7 @@ export default {
       candle.replaceChildren(
         h('div', { style: { position: 'absolute', bottom: 0, left: '15px', width: '30px', height: hgt + 'px', background: 'linear-gradient(90deg,#f5e6c8,#fff8e8,#e8d2a8)', borderRadius: '6px 6px 4px 4px', transition: 'height .3s' } }),
         h('div', { style: { position: 'absolute', bottom: hgt + 'px', left: '29px', width: '2px', height: '10px', background: '#333' } }),
-        left > 0 && h('div', { style: { position: 'absolute', bottom: hgt + 8 + 'px', left: '21px', width: '18px', height: '26px', borderRadius: '50% 50% 50% 50% / 60% 60% 40% 40%', background: 'radial-gradient(circle at 50% 70%, #fff6a0, #ffb547 55%, rgba(255,90,30,.2) 75%)', animation: 'none', filter: 'blur(.3px)' } }));
+        left > 0 ? h('div', { style: { position: 'absolute', bottom: hgt + 8 + 'px', left: '21px', width: '18px', height: '26px', borderRadius: '50% 50% 50% 50% / 60% 60% 40% 40%', background: 'radial-gradient(circle at 50% 70%, #fff6a0, #ffb547 55%, rgba(255,90,30,.2) 75%)', animation: 'none', filter: 'blur(.3px)' } }) : '');
     };
     const paint = () => {
       themeEl.textContent = duo ? 'MOT SECRET' : `THÈME : ${t(theme).toUpperCase()} · MOT ${wi + 1}/5`;
