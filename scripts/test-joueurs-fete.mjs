@@ -15,6 +15,8 @@ async function party(names, picks = []) {
   await host.setViewportSize({ width: 1366, height: 768 }); host.on('pageerror', (e) => js.push(e.stack));
   await host.goto(BASE + '?relay=off&peer=off#/jeu/mode-fete');
   await host.locator('.intro-card button.btn-primary').first().click();
+  for (const t of picks) await host.locator('.fete-pick', { hasText: t }).first().evaluate((b) => b.click()); // sa famille peut être repliée
+  await host.getByText('Valider et inscrire les joueurs').click();
   const room = (await host.locator('.fete .mono').first().textContent()).trim();
   const phone = async (tag) => {
     const p = await context.newPage(); await p.setViewportSize({ width: 390, height: 844 }); p.on('pageerror', (e) => js.push(e.stack));
@@ -24,7 +26,6 @@ async function party(names, picks = []) {
   const join = async (p, name) => { await p.locator('input.input').fill(name); await p.getByText('Rejoindre', { exact: true }).click(); };
   const pads = {};
   for (const n of names) { pads[n] = await phone(n); await join(pads[n], n); await pads[n].getByText('C’est bon !').waitFor(); }
-  for (const t of picks) await host.locator('.fete-pick', { hasText: t }).first().evaluate((b) => b.click()); // sa famille peut être repliée
   const list = async () => (await host.locator('.fete .players-list').first().locator('.player-row > b').allTextContents());
   return { context, host, phone, join, pads, list, shot: (p, n) => SHOTS && p.screenshot({ path: `${SHOTS}/${n}.png` }) };
 }
