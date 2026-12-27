@@ -48,7 +48,7 @@ export const GAMES = [
     rules: ['Le bloc se balance en haut de l’écran.', 'Appuie pour le lâcher sur la tour.', 'Celui qui fait tomber la tour a perdu. En solo : monte le plus haut possible.'],
     modes: [{ id: '1', label: 'Solo' }, { id: '2', label: '2 joueurs' }, { id: '3', label: '3 joueurs' }, { id: '4', label: '4 joueurs' }],
     load: () => import('./tour-bancale.js') },
-  { id: 'daily-defi', num: 11, title: 'Défi du Jour', emoji: '📅', c1: '#3ddc97', c2: '#ffb547', cat: ['solo'], players: '1', duration: '2 min',
+  { id: 'daily-defi', num: 11, title: 'Code du Jour', emoji: '🔓', c1: '#3ddc97', c2: '#ffb547', cat: ['solo'], players: '1', duration: '2 min',
     tagline: 'Le même code secret pour tout le monde, chaque jour. Partage ta grille.',
     rules: ['Trouve le code de 4 couleurs en 6 essais.', '✅ bonne couleur bien placée, 🟡 bonne couleur mal placée.', 'Un nouveau code chaque jour à minuit, le même pour tous.'],
     load: () => import('./daily-defi.js') },

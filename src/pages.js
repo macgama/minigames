@@ -5,14 +5,14 @@ import { themeOf, themesIn, playableAlone, partyCount } from './games/themes.js'
 import { getBest, store } from './core/store.js';
 import { icon } from './icons.js';
 import { OFFERS, PRODUCT, PARTY_FREE, salesOpen, testMode, isPremium, hasPremium, hasPass, passUntil, premiumUntil, me, checkout, managePremium, trialState, trialLeft } from './core/premium.js';
-import { dayNumber } from './core/rng.js';
 import { toast, confetti } from './core/fx.js';
 import { installPrompt } from './pwa.js';
 import { profile, saveProfile, streak, dailyQuests, questLabel, questGoal, bestMedal, MEDALS, medalCount, ACHIEVEMENTS, unlockedAchievements, AVATARS } from './core/progress.js';
 import { account, accountStatus, accountReady, openAccount } from './core/compte.js';
 import { lang, setLang, t } from './core/i18n.js';
+import { crown, defiDuJour, trophies, DEFI_AVATARS, defiAvatarOpen, REWARDS } from './core/defi-jour.js';
 
-function topbar() {
+export function topbar() {
   const prem = isPremium();
   return h('header.topbar', h('div.container',
     h('a.btn.btn-sm.btn-ghost.back-manigames', { href: 'https://manigames.online/', title: 'Retour à manigames.online', 'aria-label': 'Retour à manigames.online', html: icon('back', 18) + '<span class="hide-sm">ManiGames</span>' }),
@@ -20,10 +20,13 @@ function topbar() {
     h('div.spacer'),
     langButton(),
     installPrompt.available() && h('button.btn.btn-sm.hide-sm', { onclick: () => installPrompt.prompt(), html: icon('download', 18) + ' Installer' }),
-    (() => { const p = profile(); const s = streak(); return h('a.btn.btn-sm.btn-ghost.tb-profile', { href: '#/profil', 'aria-label': `Mon profil, niveau ${p.lvl}` }, h('span', { style: { fontSize: '20px' } }, p.avatar), h('span', h('span.tb-niv', 'Niv. '), p.lvl), s.n > 0 && h('span.hide-sm', `🔥${s.n}`)); })(),
+    (() => { const p = profile(); const s = streak(); return h('a.btn.btn-sm.btn-ghost.tb-profile', { href: '#/profil', 'aria-label': `Mon profil, niveau ${p.lvl}` }, h('span', { class: crownClass(), style: { fontSize: '20px' } }, p.avatar), h('span', h('span.tb-niv', 'Niv. '), p.lvl), s.n > 0 && h('span.hide-sm', `🔥${s.n}`)); })(),
     accountButton(),
     salesOpen() && h('a.chip.chip-premium.tb-offres', { href: '#/premium', 'aria-label': prem ? 'Premium' : 'Offres', style: { textDecoration: 'none', height: '36px' } }, '★', h('span.tb-lbl', prem ? 'Premium' : 'Offres'))));
 }
+
+/** Couronne du Défi du jour sur l'avatar (24 h pour les 3 premiers). */
+const crownClass = () => { const r = crown(); return r ? `crowned r${r}` : ''; };
 
 /** Bascule de langue FR / EN (le texte du bouton n'est jamais traduit). */
 function langButton() {
@@ -100,8 +103,9 @@ const entry = ({ href, emoji, title, text, info, c1, c2 }) => h('a.entry-card', 
   h('div.entry-body', h('h2', title), h('p', text), h('span.entry-info', info)));
 
 function dailyEntry() {
-  return entry({ href: '#/jeu/daily-defi', emoji: '📅', title: 'Défi du jour', c1: '#0c8f6a', c2: '#0b5fa8',
-    text: 'Le même défi pour tout le monde, avec un classement mondial.', info: `Défi #${dayNumber()}` });
+  const d = defiDuJour();
+  return entry({ href: d.href, emoji: d.game.emoji, title: 'Défi du jour', c1: '#0c8f6a', c2: '#0b5fa8',
+    text: `Aujourd’hui : ${d.game.title}. ${d.reward}`, info: d.played ? `Ton résultat : ${d.played.display}` : 'Un jeu différent chaque jour' });
 }
 
 export function home(root) {
@@ -212,7 +216,7 @@ export function premiumPage(root) {
   clear(root).append(topbar(), h('div.container.page',
     h('a.back-link', { href: '#/', html: icon('back', 18) + ' Tous les jeux' }),
     h('h1', 'Jouer sans pub, ', h('span.grad-text', 'soutenir le projet')),
-    h('p.muted', { style: { marginBottom: '28px', maxWidth: '60ch' } }, PARTY_FREE ? `Les ${CATALOGUE.length} jeux restent gratuits en ligne, et le Mode Fête l’est aussi en ce moment. ${salesOpen() ? 'Premium (achat unique) ajoute le jeu hors ligne et les archives du Code du Jour.' : 'Les offres arrivent bientôt.'}` : `Les ${CATALOGUE.length} jeux restent gratuits en ligne. Deux options pour aller plus loin : Premium (achat unique : jeu hors ligne, archives…) pour les joueurs réguliers, et le Pass Soirée pour un soir de fête avec le Mode Fête multi-écrans. ${salesOpen() ? 'Sans pub, pour toujours.' : 'Les offres arrivent bientôt. En attendant, tout est offert : Mode Fête, jeu hors ligne et archives du Défi du jour.'}`),
+    h('p.muted', { style: { marginBottom: '28px', maxWidth: '60ch' } }, PARTY_FREE ? `Les ${CATALOGUE.length} jeux restent gratuits en ligne, et le Mode Fête l’est aussi en ce moment. ${salesOpen() ? 'Premium (achat unique) ajoute le jeu hors ligne et les archives du Code du Jour.' : 'Les offres arrivent bientôt.'}` : `Les ${CATALOGUE.length} jeux restent gratuits en ligne. Deux options pour aller plus loin : Premium (achat unique : jeu hors ligne, archives…) pour les joueurs réguliers, et le Pass Soirée pour un soir de fête avec le Mode Fête multi-écrans. ${salesOpen() ? 'Sans pub, pour toujours.' : 'Les offres arrivent bientôt. En attendant, tout est offert : Mode Fête, jeu hors ligne et archives du Code du Jour.'}`),
     offers(),
     salesOpen() && !account() && h('div.panel.lock-card', { style: { marginTop: '24px' } },
       h('span.icon', '👤'),
@@ -248,14 +252,17 @@ export function profilePage(root) {
   const total = rows.reduce((n, r) => n + r.plays, 0);
   clear(root).append(topbar(), h('div.container.page',
     h('a.back-link', { href: '#/', html: icon('back', 18) + ' Tous les jeux' }),
-    h('div.profile-top', { style: { marginBottom: '18px' } }, h('span.avatar', { style: { width: '84px', height: '84px', fontSize: '50px' } }, p.avatar),
+    h('div.profile-top', { style: { marginBottom: '18px' } }, h('span.avatar', { class: crownClass(), style: { width: '84px', height: '84px', fontSize: '50px' } }, p.avatar),
       h('div.who', h('h1', { style: { margin: 0 } }, p.name || 'Joueur·se mystère'), h('span.muted', `Niveau ${p.lvl} · ${p.title} · ${p.xp} XP · ${total} parties · record de série ${s.best} jour${s.best > 1 ? 's' : ''}`))),
     accountPanel(),
     h('section.panel', { style: { padding: '20px', display: 'grid', gap: '14px' } },
       h('h2', { style: { fontSize: '22px' } }, 'Pseudo et avatar'),
       h('div', { style: { display: 'flex', gap: '8px' } }, nameIn, h('button.btn.btn-primary', { onclick: () => { saveProfile({ name: nameIn.value.trim() }); toast('Pseudo enregistré'); route(); } }, 'Enregistrer')),
       h('p.faint', 'Les avatars se débloquent en montant de niveau.'),
-      h('div.avatar-grid', AVATARS.map((a) => h('button', { 'aria-pressed': String(a.e === p.avatar), disabled: p.lvl < a.lvl, 'data-lvl': 'Niv. ' + a.lvl, 'aria-label': p.lvl < a.lvl ? `Avatar verrouillé, niveau ${a.lvl}` : `Choisir ${a.e}`, onclick: () => { saveProfile({ avatar: a.e }); route(); } }, a.e)))),
+      h('div.avatar-grid', AVATARS.map((a) => h('button', { 'aria-pressed': String(a.e === p.avatar), disabled: p.lvl < a.lvl, 'data-lvl': 'Niv. ' + a.lvl, 'aria-label': p.lvl < a.lvl ? `Avatar verrouillé, niveau ${a.lvl}` : `Choisir ${a.e}`, onclick: () => { saveProfile({ avatar: a.e }); route(); } }, a.e))),
+      h('p.faint', 'Personnages exclusifs : finis dans les 3 premiers du ', h('a', { href: '#/defi' }, 'Défi du jour'), '.'),
+      h('div.avatar-grid', DEFI_AVATARS.map((a) => { const open = defiAvatarOpen(a); return h('button', { 'aria-pressed': String(a.e === p.avatar), disabled: !open, 'data-lvl': a.how, 'aria-label': open ? `Choisir ${a.e}` : `Avatar verrouillé : ${a.how}`, onclick: () => { saveProfile({ avatar: a.e }); route(); } }, a.e); })),
+      trophies().podiums > 0 && h('div.stat-row', REWARDS.map((r, i) => h('span.chip', `${r.icon} ${trophies().counts[i]}`)), h('span.muted', 'Trophées du Défi du jour'))),
     h('section', h('div.section-head', h('h2', 'Médailles'), h('p.muted', 'Bronze, argent, or, platine : vise le sommet dans chaque jeu.')),
       h('div.games-grid', { style: { gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,230px),1fr))' } },
         rows.map(({ g, best, plays, m }) => h('a.panel', { href: '#/jeu/' + g.id, style: { padding: '14px', textDecoration: 'none', display: 'flex', gap: '12px', alignItems: 'center' } },

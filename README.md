@@ -76,7 +76,7 @@ scripts/build-maps.mjs    régénère public/data/cartes.json (Natural Earth via
 - **Médailles** bronze, argent, or, platine par jeu (et par mode quand il a son propre classement).
 - **Succès** globaux et propres à chaque jeu, **3 quêtes du jour**, **série** de jours joués.
 - **Défier un ami** : lien avec la même graine et le score à battre.
-- Modes « du jour » (même partie pour tout le monde) : Tap Royale, Défi du Jour (+ Expert), Course de Mots, Gravité Folle, Chasse à l’Intrus, et une vingtaine des nouveaux jeux.
+- Modes « du jour » (même partie pour tout le monde) : Tap Royale, Code du Jour (+ Expert), Course de Mots, Gravité Folle, Chasse à l’Intrus, et une vingtaine des nouveaux jeux.
 - Filtre **✨ Nouveaux** et recherche sur l’accueil ; succès « Joue aux 100 jeux ».
 
 ## Contenu de chaque jeu
@@ -93,7 +93,7 @@ scripts/build-maps.mjs    régénère public/data/cartes.json (Natural Earth via
 | 8 | Copie Conforme | Classique, Survie, Miroir | 16 formes en 3 niveaux, étoiles | — |
 | 9 | Bombe Patate | Classique, Enfants, Avec lettre | Événements surprises, stats de fin | Multi-téléphones |
 | 10 | Tour Bancale | Solo, 2 à 4 joueurs | Formes, blocs spéciaux, parfaits et ciment, vent | Réglage fin |
-| 11 | Défi du Jour | Jour, Expert, Entraînement | Stats et distribution, archives Premium, couleurs exclues | Classement du jour |
+| 11 | Code du Jour | Jour, Expert, Entraînement | Stats et distribution, archives Premium, couleurs exclues | Classement du jour |
 | 12 | Écho Rythmique | Classique, 6 pads, À l’envers, Duel | Paliers qui accélèrent, 2e chance | Sons plus riches |
 | 13 | Course de Mots | Rapide, Tirage du jour, Marathon | Combos, +5 s, indices, compteur par longueur | Classement en direct |
 | 14 | Gravité Folle | 10 niveaux, Labyrinthe du jour | Gemmes, trous, 3 ⭐ par niveau, fantôme | Fantômes mondiaux |
