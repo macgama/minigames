@@ -24,12 +24,13 @@ for (const lag of LAGS.length ? LAGS : [0, 60, 150]) {
   await host.setViewportSize({ width: 1366, height: 768 }); await host.addInitScript(slowNet, { lag, skew: 0 });
   await host.goto(BASE + '?relay=off&peer=off#/jeu/mode-fete');
   await host.locator('.intro-card button.btn-primary').first().click();
+  await host.locator('.fete-pick', { hasText: 'Stop la jauge' }).first().evaluate((b) => b.click());
+  await host.getByText('Valider et inscrire les joueurs').click();
   const room = (await host.locator('.fete .mono').first().textContent()).trim();
   const pad = await context.newPage(); pad.on('pageerror', (e) => js.push(e.message));
   await pad.setViewportSize({ width: 390, height: 844 }); await pad.addInitScript(slowNet, { lag, skew: 7000 });
   await pad.goto(`${BASE}?relay=off&peer=off#/manette?room=${room}`);
   await pad.locator('input.input').fill('Léa'); await pad.getByText('Rejoindre', { exact: true }).click(); await pad.getByText('C’est bon !').waitFor();
-  await host.locator('.fete-pick', { hasText: 'Stop la jauge' }).first().evaluate((b) => b.click());
   // trajet du curseur, relevé à chaque déplacement
   await host.evaluate(() => { window.path = []; new MutationObserver((l) => l.forEach((m) => { if (m.target.matches?.('.meter .cursor')) window.path.push([window.realNow(), parseFloat(m.target.style.left) / 100]); })).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['style'] }); });
   await host.getByText(/Lancer/).first().evaluate((b) => b.closest('button').click());

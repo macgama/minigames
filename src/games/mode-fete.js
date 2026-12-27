@@ -36,6 +36,7 @@
  * faces {used: [[id, emoji]], pics: [id]} : personnages pris et joueurs avec photo ; part mini-… : vignettes des photos pour les téléphones.
  * Emojis pour rigoler (fete-reactions.js) : manette → écran emo {id, e}.
  *
+ * Avant la partie : d'abord l'écran des réglages (settingsPage), puis, une fois validés (session.ready), celui du QR code et des joueurs (joinPage).
  * Partie à distance (session.far) : core/mirror.js recopie l'écran chez les autres foyers, fete-distance.js l'affiche. Un écran distant envoie view {v, ask?, bye?}.
  *
  * Photos des joueurs : gardées en mémoire seulement. L'écran les oublie à la fin de la partie ; à la revanche, chaque téléphone renvoie la sienne.
@@ -186,7 +187,8 @@ export default {
     const saved = ctx.resume || (session ? null : savedParty());
     if (saved && session?.room !== saved.room) { session?.net?.close(); session = null; }
     const keep = !session && !!saved;
-    session ||= { room: saved?.room || newRoomCode(), players: new Map(), net: null, status: 'connecting', picked: [], flow: null, mins: 20, mood: 'family', pace: 'normal', bonus: true, vote: true, teams: false, far: false, call: true };
+    session ||= { room: saved?.room || newRoomCode(), players: new Map(), net: null, status: 'connecting', picked: [], flow: null, mins: 20, mood: 'family', pace: 'normal', bonus: true, vote: true, teams: false, far: false, call: true, ready: false };
+    if (!saved && !session.players.size) session.ready = false; // salon vide : on repart des réglages
     if (saved) {
       Object.assign(session, saved.set); session.players.clear();
       session.picked = knownIds(session.picked);
@@ -359,8 +361,8 @@ export default {
     let snap = null, clock = null; // dernière sauvegarde ; clock() : temps de jeu écoulé
     /** Garde l'état actuel. Les cartes bonus jouées mais pas encore comptées sont rendues ; gain : points sur le point d'être ajoutés. */
     const keepGame = (stage, game = null, gain = null) => {
-      const { picked, flow, draw, mins, mood, pace, bonus, vote, teams, far, call } = session;
-      snap = { room: session.room, stage, game, set: { picked, flow, draw, mins, mood, pace, bonus, vote, teams, far, call },
+      const { picked, flow, draw, mins, mood, pace, bonus, vote, teams, far, call, ready } = session;
+      snap = { room: session.room, stage, game, set: { picked, flow, draw, mins, mood, pace, bonus, vote, teams, far, call, ready },
         players: [...players.values()].filter((p) => !p.out).map((p) => ({ id: p.id, tel: p.tel, name: p.name, color: p.color, emoji: p.emoji, local: p.local, team: p.team, help: !!p.help, pos: 0, pic: !!p.photo || !!p.wantPhoto,
           pts: Math.max(0, p.pts + (gain?.get(p) || 0)), st: p.st, hand: p.hand && [...p.hand, ...(gain ? [] : plays.filter((x) => x.p === p).map((x) => x.id))], fresh: p.fresh || null })) };
       snap = JSON.parse(JSON.stringify(snap)); // copie : la suite de l'épreuve ne doit pas la modifier
@@ -447,16 +449,16 @@ export default {
     const farUrl = () => `${location.href.split('#')[0]}#/distance?room=${session.room}`;
     /** Tout sur ce téléphone : cet écran en haut, sa manette en bas (fete-distance.js). */
     const alone = () => { keepGame('lobby'); refresh(false); snap = null; const room = session.room; releaseHost(); location.hash = `#/distance?host=${room}`; };
-    const farPanel = () => h('div.fete-far', h('div.fete-set', h('b', 'Où sont les joueurs ?'), h('div.seg', { role: 'group', 'aria-label': 'Où sont les joueurs ?' }, [[false, '🏠 Tous ici'], [true, '🌍 À distance']].map(([v, txt]) => h('button', { 'aria-pressed': String(session.far === v), onclick: () => { sfx.click(); setFar(v); } }, txt)))),
+    const farChoice = () => h('div.fete-far', h('div.fete-set', h('b', 'Où sont les joueurs ?'), h('div.seg', { role: 'group', 'aria-label': 'Où sont les joueurs ?' }, [[false, '🏠 Tous ici'], [true, '🌍 À distance']].map(([v, txt]) => h('button', { 'aria-pressed': String(session.far === v), onclick: () => { sfx.click(); setFar(v); } }, txt)))),
       session.far ? [
-        h('p.muted', { style: { margin: 0 } }, 'Envoie ce lien. Chez eux, le grand écran s’affiche en direct : sur un ordinateur ou une télé à plusieurs, ou sur un seul téléphone avec la manette.'),
-        h('button.btn.btn-primary', { onclick: () => { sfx.click(); share(`🎉 Rejoins ma soirée jeux à distance !\n${farUrl()}`); } }, '📨 Envoyer l’invitation'),
-        h('b.fete-far-n', session.caster?.count ? `🟢 ${session.caster.count} écran${session.caster.count > 1 ? 's' : ''} à distance` : '⏳ Aucun écran à distance pour l’instant'),
         h('div.fete-set', h('b', 'En appel ?'), h('div.seg', { role: 'group', 'aria-label': 'En appel ?' }, [[true, '📞 Oui'], [false, 'Non']].map(([v, txt]) => h('button', { 'aria-pressed': String(session.call === v), onclick: () => { session.call = v; sfx.click(); setFar(true); } }, txt)))),
-        h('span.faint', { style: { fontSize: '13px' } }, session.call ? 'Un appel WhatsApp, Meet ou Discord à côté permet de se voir et de rigoler. Mets le son du jeu moins fort que l’appel.' : 'Sans appel, les jeux où il faut parler ou mimer ne sortent pas.'),
-        h('span.faint', { style: { fontSize: '13px' } }, `Les ${TROP_JUSTE.length} jeux de réflexe sur le grand écran ne sortent pas : l’image arrive un peu plus tard à distance. Tu peux les choisir à la main.`),
-      ] : '',
-      framed ? '' : h('button.btn.btn-sm.btn-ghost', { onclick: () => { sfx.click(); alone(); } }, '📱 Je n’ai que cet appareil : jouer ici aussi'));
+        h('span.faint.fete-tip', session.call ? 'Un appel WhatsApp, Meet ou Discord à côté permet de se voir et de rigoler. Mets le son du jeu moins fort que l’appel.' : 'Sans appel, les jeux où il faut parler ou mimer ne sortent pas.'),
+        h('span.faint.fete-tip', `Les ${TROP_JUSTE.length} jeux de réflexe sur le grand écran ne sortent pas : l’image arrive un peu plus tard à distance. Tu peux les choisir à la main.`),
+      ] : '');
+    const farInvite = () => (session.far ? h('div.fete-far',
+      h('p.muted', { style: { margin: 0 } }, 'Envoie ce lien. Chez eux, le grand écran s’affiche en direct : sur un ordinateur ou une télé à plusieurs, ou sur un seul téléphone avec la manette.'),
+      h('button.btn.btn-primary', { onclick: () => { sfx.click(); share(`🎉 Rejoins ma soirée jeux à distance !\n${farUrl()}`); } }, '📨 Envoyer l’invitation'),
+      h('b.fete-far-n', session.caster?.count ? `🟢 ${session.caster.count} écran${session.caster.count > 1 ? 's' : ''} à distance` : '⏳ Aucun écran à distance pour l’instant')) : '');
     /** À chaque changement de moment : ce que voient les autres foyers, et la page qui contient cet écran s'il est dans un cadre. */
     const caster = () => {
       if (phase === 'lobby') session.caster?.lobby({ room: session.room, players: [...players.values()].filter((p) => !p.gone).map((p) => ({ name: p.name, emoji: p.emoji, color: p.color, photo: p.photo || null })) });
@@ -483,14 +485,15 @@ export default {
     function lobby() {
       if (phase !== 'lobby') return;
       music('lobby'); caster();
-      if (players.size) keepGame('lobby');
-      const room = session.room, url = roomUrl();
-      const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
-      const [dot, stText] = STATUS[session.status] || STATUS.connecting;
-      const list = [...players.values()];
+      if (players.size || session.ready) keepGame('lobby');
       redraw();
-      const picked = session.picked, draw = session.draw;
-      const mix = picked.length > 0 && isMix(), everything = fullSet(picked);
+      if (session.ready) joinPage(); else settingsPage();
+    }
+    /** Passe des réglages aux joueurs, ou revient en arrière : les joueurs déjà inscrits restent. */
+    const goTo = (ready) => { session.ready = ready; sfx.ok(); lobby(); scene.scrollTop = 0; window.scrollTo(0, 0); };
+    /** Écran 1 : tous les choix de la soirée. Le nombre de joueurs n'est pas encore connu, rien ne doit en dépendre. */
+    function settingsPage() {
+      const picked = session.picked, draw = session.draw, mix = picked.length > 0 && isMix(), everything = fullSet(picked), n = players.size;
       /** Bouton d'une épreuve ou d'un jeu : numéro d'ordre, ou coche quand la soirée pioche au hasard. */
       const pickBtn = (id, title, txt, extra = '') => {
         const n = picked.indexOf(id) + 1;
@@ -505,47 +508,71 @@ export default {
           h('div.grid', ids.map(epreuve).map((E) => pickBtn(E.id, E.how, `${E.icon} ${E.name}`))));
       });
       const has = (ids) => ids.every((id) => picked.includes(id));
-      const launchTxt = picked.length && !mix ? (picked.length > 1 ? `🎉 Lancer ${picked.length} jeux` : '🎉 Lancer 1 jeu') : `🎉 Lancer la soirée (${session.mins} min)`;
+      const hint = (txt) => h('span.faint.fete-tip', txt);
       const seg = (label, key, opts) => h('div.fete-set', h('b', label), h('div.seg', { role: 'group', 'aria-label': label }, opts.map(([v, txt]) => h('button', { 'aria-pressed': String(session[key] === v), onclick: () => { session[key] = v; sfx.click(); lobby(); } }, txt))));
-      const teamOk = list.length >= 4;
-      const settings = [
-        seg('Ambiance', 'mood', [['family', '👨‍👩‍👧 En famille'], ['friends', '🥳 Entre amis']]),
-        seg('Rythme', 'pace', [['normal', '⚡ Normal'], ['slow', '🐢 Tranquille']]),
-        session.pace === 'slow' ? h('span.faint', { style: { fontSize: '13px' } }, 'Beaucoup plus de temps pour lire, répondre et réagir. Aux questions, répondre juste suffit : pas besoin d’être le plus rapide.') : '',
-        list.length ? h('span.faint', { style: { fontSize: '13px' } }, '⏳ Coup de pouce : touche le sablier d’un joueur pour l’avantager dans les épreuves de vitesse.') : '',
-        h('div.fete-set.fete-draw', h('b', 'Jeux au hasard'), h('div.seg', { role: 'group', 'aria-label': 'Jeux au hasard' }, [...DRAWS, ALL].map((n) => h('button', { 'aria-pressed': String(draw === n), onclick: () => { session.draw = n; session.drawn = null; sfx.pop(); lobby(); } }, n === ALL ? 'Tous' : String(n))))),
-        draw ? h('span.faint', { style: { fontSize: '13px' } }, `${picked.length} jeux tirés au hasard, joués une fois chacun. Touche encore le bouton pour un autre tirage.`) : '',
-        picked.length > 1 && !draw ? h('div.fete-set', h('b', 'Déroulé'), h('div.seg', { role: 'group', 'aria-label': 'Déroulé' }, [[true, '🎲 Au hasard'], [false, everything ? '🔀 Tout jouer, ordre mélangé' : '➡️ Tout, dans l’ordre']].map(([v, txt]) => h('button', { 'aria-pressed': String(mix === v), onclick: () => { session.flow = v; sfx.click(); lobby(); } }, txt)))) : '',
-        mix ? h('span.faint', { style: { fontSize: '13px' } }, `La soirée pioche parmi tes ${picked.length} jeux choisis, jusqu’à la fin du temps.`) : '',
-        picked.length && !mix ? '' : seg('Durée', 'mins', DURATIONS.map((d) => [d, `${d} min`])),
-        picked.length && !mix ? '' : seg('Épreuve suivante', 'vote', [[true, '🗳️ Vote'], [false, '🎲 Hasard']]),
-        list.length > 1 ? seg('Bonus', 'bonus', [[true, '🎁 Avec'], [false, 'Sans']]) : '',
-        h('div.fete-set', h('b', 'Son'), h('div.seg.fete-toggles', { role: 'group', 'aria-label': 'Son' }, [['music', MUSIC, sound.music], hasVoice() && ['voice', VOICE, sound.voice]].filter(Boolean).map(([key, txt, on]) => { const b = soundBtn('button', key, txt); b.setAttribute('aria-pressed', String(on)); return b; }))),
-        teamOk ? seg('Équipes', 'teams', [[false, 'Chacun pour soi'], [true, '🔴 🔵 2 équipes']]) : '',
-        teamOk && session.teams ? h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } }, h('button.btn.btn-sm', { onclick: () => { shuffle(list).forEach((p, i) => { p.team = i % 2; }); sfx.pop(); lobby(); } }, '🔀 Mélanger les équipes'), h('span.faint', { style: { fontSize: '13px' } }, 'Touche un joueur pour le changer d’équipe.')) : '',
-      ];
-      const teamed = teamOk && session.teams;
       scene.replaceChildren(
-        h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,280px),1fr))', gap: '18px', width: '100%', maxWidth: '900px', alignItems: 'start' } },
-          h('div.panel', { style: { padding: '22px', display: 'grid', gap: '14px', justifyItems: 'center', textAlign: 'center' } },
-            h('div.faint', { style: { fontWeight: 700, letterSpacing: '.12em', fontSize: '12px' } }, 'SCANNE POUR REJOINDRE'),
-            h('div', { style: { background: '#fff', padding: '12px', borderRadius: '18px', width: 'min(64vw,240px)' }, html: qr.createSvgTag({ scalable: true, margin: 0 }) }),
-            h('div', 'Code du salon'), h('div.mono', { style: { fontSize: '42px', fontWeight: 800, letterSpacing: '.2em' } }, room),
-            h('button.btn.btn-sm', { onclick: () => window.open(url, '_blank'), html: icon('share', 16) + ' Ouvrir une manette (nouvel onglet)' })),
-          h('div.panel', { style: { padding: '22px', display: 'grid', gap: '14px' } },
-            h('h2', { style: { fontSize: '24px' } }, `Joueurs (${list.length}/${MAX_PLAYERS})`),
-            list.length ? h('div.players-list', { class: `${list.length > 4 ? 'fete-two' : ''} ${list.length >= CROWD ? 'fete-dense' : ''}` }, list.map((p) => h('div.player-row', { class: p.gone ? 'gone' : '', style: teamed ? { cursor: 'pointer' } : {}, onclick: () => { if (teamed) { p.team = 1 - p.team; sfx.tick(); lobby(); } } }, p.local ? h('button.fete-av-btn', { type: 'button', 'aria-label': 'Changer de personnage', title: 'Changer de personnage', onclick: (e) => { e.stopPropagation(); chooseFace(p); } }, avatar(p, list.length >= CROWD ? 30 : 44)) : avatar(p, list.length >= CROWD ? 30 : 44), h('b', { style: { color: p.color, flex: 1, textAlign: 'left' } }, p.name), teamed ? h('span', { style: { fontSize: '20px' } }, TEAMS[p.team].e) : '', h('button.fete-help', { type: 'button', 'aria-pressed': String(!!p.help), 'aria-label': 'Coup de pouce', title: 'Coup de pouce : un avantage dans les épreuves de vitesse', onclick: (e) => { e.stopPropagation(); sfx.tick(); setHelp(p, !p.help); } }, '⏳'), h('span.chip', p.gone ? '📵 Absent' : list.length > 4 ? (p.local ? '🖥️' : '📱') : p.local ? 'sur cet écran' : '📱 manette', p.local && keyOf(p) ? kbd(keyOf(p)[0]) : ''), removeBtn(p, lobby))))
-              : h('p.muted', 'En attente des manettes… Scanne le QR code avec un téléphone, ou ajoute des joueurs sur cet écran pour tester.'),
-            h('button.btn', { onclick: () => addPlayer('local-' + Math.random().toString(36).slice(2, 8), null, true), disabled: players.size >= MAX_PLAYERS }, '+ Joueur sur cet écran'),
-            farPanel(), settings,
-            h('button.btn.btn-primary.btn-lg', { disabled: players.size < 1, onclick: () => soiree([...picked], mix) }, launchTxt),
-            h('p.note', { 'data-net': session.status }, `${dot} ${stText}`))),
-        h('div.panel', { style: { padding: '18px 22px', display: 'grid', gap: '12px', width: '100%', maxWidth: '900px' } },
+        h('div.fete-choose.fete-wide', h('h2.fete-page-h', 'Réglages de la partie'), h('span.faint', n ? (n > 1 ? `${n} joueurs déjà inscrits` : '1 joueur déjà inscrit') : 'Le QR code s’affiche juste après')),
+        h('div.fete-cols',
+          h('div.panel.fete-box',
+            seg('Ambiance', 'mood', [['family', '👨‍👩‍👧 En famille'], ['friends', '🥳 Entre amis']]),
+            seg('Rythme', 'pace', [['normal', '⚡ Normal'], ['slow', '🐢 Tranquille']]),
+            session.pace === 'slow' ? hint('Beaucoup plus de temps pour lire, répondre et réagir. Aux questions, répondre juste suffit : pas besoin d’être le plus rapide.') : '',
+            seg('Bonus', 'bonus', [[true, '🎁 Avec'], [false, 'Sans']]),
+            seg('Équipes', 'teams', [[false, 'Chacun pour soi'], [true, '🔴 🔵 2 équipes']]),
+            session.teams ? hint('Les équipes se forment à partir de 4 joueurs.') : '',
+            h('div.fete-set', h('b', 'Son'), h('div.seg.fete-toggles', { role: 'group', 'aria-label': 'Son' }, [['music', MUSIC, sound.music], hasVoice() && ['voice', VOICE, sound.voice]].filter(Boolean).map(([key, txt, on]) => { const b = soundBtn('button', key, txt); b.setAttribute('aria-pressed', String(on)); return b; })))),
+          h('div.panel.fete-box',
+            farChoice(),
+            h('div.fete-set.fete-draw', h('b', 'Jeux au hasard'), h('div.seg', { role: 'group', 'aria-label': 'Jeux au hasard' }, [...DRAWS, ALL].map((k) => h('button', { 'aria-pressed': String(draw === k), onclick: () => { session.draw = k; session.drawn = null; sfx.pop(); lobby(); } }, k === ALL ? 'Tous' : String(k))))),
+            draw ? hint(`${picked.length} jeux tirés au hasard, joués une fois chacun. Touche encore le bouton pour un autre tirage.`) : '',
+            picked.length > 1 && !draw ? h('div.fete-set', h('b', 'Déroulé'), h('div.seg', { role: 'group', 'aria-label': 'Déroulé' }, [[true, '🎲 Au hasard'], [false, everything ? '🔀 Tout jouer, ordre mélangé' : '➡️ Tout, dans l’ordre']].map(([v, txt]) => h('button', { 'aria-pressed': String(mix === v), onclick: () => { session.flow = v; sfx.click(); lobby(); } }, txt)))) : '',
+            mix ? hint(`La soirée pioche parmi tes ${picked.length} jeux choisis, jusqu’à la fin du temps.`) : '',
+            picked.length && !mix ? '' : seg('Durée', 'mins', DURATIONS.map((d) => [d, `${d} min`])),
+            picked.length && !mix ? '' : seg('Épreuve suivante', 'vote', [[true, '🗳️ Vote'], [false, '🎲 Hasard']]))),
+        h('div.panel.fete-box.fete-wide',
           h('div.fete-choose', h('h2', 'Choisis tes jeux'), h('span.faint', picked.length ? `${picked.length} choisi${picked.length > 1 ? 's' : ''}` : 'Sans choix, la soirée pioche parmi tous les jeux')),
           h('div.fete-all',
             h('button.btn', { 'aria-pressed': String(has(epIds)), onclick: () => pickAll(epIds.filter((id) => !unfit(id)), !has(epIds)) }, `✅ Tous les jeux (${epIds.length})`),
             h('button.btn.btn-ghost', { disabled: !picked.length, onclick: () => pickAll([...picked], false) }, '✖ Tout enlever')),
-          epFams));
+          epFams),
+        h('div.fete-valid', h('button.btn.btn-primary.btn-lg', { onclick: () => goTo(true) }, '✅ Valider et inscrire les joueurs')));
+    }
+    /** Écran 2 : le QR code, les joueurs qui arrivent, le rappel des réglages et le départ. */
+    function joinPage() {
+      const url = roomUrl(), [dot, stText] = STATUS[session.status] || STATUS.connecting;
+      const list = [...players.values()], here = list.filter((p) => !p.gone).length;
+      const picked = session.picked, mix = picked.length > 0 && isMix(), timed = !picked.length || mix;
+      // jeux choisis qui ne peuvent pas se jouer avec les joueurs inscrits pour l'instant
+      const wish = session.draw === ALL ? EPREUVES.filter((E) => !unfit(E.id)) : session.draw ? [] : picked.map(epreuve);
+      const waiting = here ? wish.filter((E) => !enough(E)).length : 0, ready = here ? picked.filter((id) => enough(epreuve(id))).length : picked.length;
+      const stuck = picked.length > 0 && !ready;
+      const teamOk = here >= 4, teamed = teamOk && session.teams;
+      const launchTxt = timed || stuck ? '🎉 Lancer la soirée' : ready > 1 ? `🎉 Lancer ${ready} jeux` : '🎉 Lancer 1 jeu';
+      const recap = [
+        !picked.length ? '🎲 Tous les jeux' : picked.length > 1 ? `🎲 ${picked.length} jeux` : '🎲 1 jeu',
+        timed && `⏱️ ${session.mins} min`, timed && (session.vote ? '🗳️ Vote' : '🎲 Hasard'),
+        session.mood === 'friends' ? '🥳 Entre amis' : '👨‍👩‍👧 En famille', session.pace === 'slow' ? '🐢 Tranquille' : '⚡ Normal',
+        session.bonus ? '🎁 Avec bonus' : 'Sans bonus', session.teams && '🔴 🔵 2 équipes', session.far && '🌍 À distance'].filter(Boolean);
+      scene.replaceChildren(
+        h('div.fete-cols',
+          h('div.panel.fete-box.fete-join',
+            h('div.faint', { style: { fontWeight: 700, letterSpacing: '.12em', fontSize: '12px' } }, 'SCANNE POUR REJOINDRE'),
+            qrBox(),
+            h('div', 'Code du salon'), h('div.mono', { style: { fontSize: '42px', fontWeight: 800, letterSpacing: '.2em' } }, session.room),
+            h('button.btn.btn-sm', { onclick: () => window.open(url, '_blank'), html: icon('share', 16) + ' Ouvrir une manette (nouvel onglet)' }),
+            framed ? '' : h('button.btn.btn-sm.btn-ghost', { onclick: () => { sfx.click(); alone(); } }, '📱 Je n’ai que cet appareil : jouer ici aussi'),
+            h('p.note', { 'data-net': session.status }, `${dot} ${stText}`)),
+          h('div.panel.fete-box',
+            h('h2.fete-page-h', `Joueurs (${list.length}/${MAX_PLAYERS})`),
+            list.length ? h('div.players-list', { class: `${list.length > 4 ? 'fete-two' : ''} ${list.length >= CROWD ? 'fete-dense' : ''}` }, list.map((p) => h('div.player-row', { class: p.gone ? 'gone' : '', style: teamed ? { cursor: 'pointer' } : {}, onclick: () => { if (teamed) { p.team = 1 - p.team; sfx.tick(); lobby(); } } }, p.local ? h('button.fete-av-btn', { type: 'button', 'aria-label': 'Changer de personnage', title: 'Changer de personnage', onclick: (e) => { e.stopPropagation(); chooseFace(p); } }, avatar(p, list.length >= CROWD ? 30 : 44)) : avatar(p, list.length >= CROWD ? 30 : 44), h('b', { style: { color: p.color, flex: 1, textAlign: 'left' } }, p.name), teamed ? h('span', { style: { fontSize: '20px' } }, TEAMS[p.team].e) : '', h('button.fete-help', { type: 'button', 'aria-pressed': String(!!p.help), 'aria-label': 'Coup de pouce', title: 'Coup de pouce : un avantage dans les épreuves de vitesse', onclick: (e) => { e.stopPropagation(); sfx.tick(); setHelp(p, !p.help); } }, '⏳'), h('span.chip', p.gone ? '📵 Absent' : list.length > 4 ? (p.local ? '🖥️' : '📱') : p.local ? 'sur cet écran' : '📱 manette', p.local && keyOf(p) ? kbd(keyOf(p)[0]) : ''), removeBtn(p, lobby))))
+              : h('p.muted', 'En attente des manettes… Scanne le QR code avec un téléphone, ou ajoute des joueurs sur cet écran pour tester.'),
+            list.length ? h('span.faint.fete-tip', '⏳ Coup de pouce : touche le sablier d’un joueur pour l’avantager dans les épreuves de vitesse.') : '',
+            teamed ? h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' } }, h('button.btn.btn-sm', { onclick: () => { shuffle(list).forEach((p, i) => { p.team = i % 2; }); sfx.pop(); lobby(); } }, '🔀 Mélanger les équipes'), h('span.faint.fete-tip', 'Touche un joueur pour le changer d’équipe.')) : session.teams ? h('span.faint.fete-tip', 'Les équipes se forment à partir de 4 joueurs.') : '',
+            h('button.btn', { onclick: () => addPlayer('local-' + Math.random().toString(36).slice(2, 8), null, true), disabled: players.size >= MAX_PLAYERS }, '+ Joueur sur cet écran'),
+            farInvite(),
+            h('div.fete-recap', recap.map((t) => h('span.chip', t)), h('button.btn.btn-sm', { onclick: () => goTo(false) }, '⚙️ Modifier les réglages')),
+            stuck ? h('p.note', { style: { margin: 0 } }, '⚠️ Pas encore assez de joueurs ou de téléphones pour les jeux choisis.') : waiting ? h('span.faint.fete-tip', waiting > 1 ? `${waiting} jeux demandent plus de joueurs ou un téléphone : ils seront sautés.` : '1 jeu demande plus de joueurs ou un téléphone : il sera sauté.') : '')),
+        h('div.fete-valid', h('button.btn.btn-primary.btn-lg', { disabled: !here || stuck, onclick: () => soiree([...picked], mix) }, launchTxt)));
     }
     /** Déroulé : au hasard dans la sélection (par défaut dès qu'elle est longue), ou toute la sélection dans l'ordre. */
     /** Toutes les épreuves sont choisies (celles qui demandent plus de joueurs peuvent manquer) : l'ordre de la liste n'est pas un choix. */
@@ -559,8 +586,10 @@ export default {
     /** Mémoire des jeux passés, gardée d'une soirée à l'autre. */
     const TOUR = 'fete:tour';
     const inTurn = (ids, n) => (ids.length ? rotated({ shuffle }, TOUR, ids, n) : []);
+    /** Assez de joueurs présents, et au moins un téléphone si le jeu s'y joue. */
+    const enough = (E) => (!E.min || present() >= E.min) && (!E.phone || [...players.values()].some((p) => !p.local && !p.gone));
     /** Jouable avec les joueurs présents et le son actuel. */
-    const playable = (E) => (!E.sound || !sfx.muted) && (!E.min || present() >= E.min) && (!E.phone || [...players.values()].some((p) => !p.local && !p.gone));
+    const playable = (E) => (!E.sound || !sfx.muted) && enough(E);
     /** Convient à un tirage au hasard : pas de jeu injuste à distance, pas de culture trop difficile en famille, et en rythme tranquille pas de jeu dont la vitesse ne se règle pas. */
     const suits = (E) => !unfit(E.id) && (session.mood === 'friends' || !NOT_FAMILY.includes(E.id)) && (!slow() || !TROP_VITE.includes(E.id));
     /** Alterne les jeux : ceux où chacun regarde son téléphone sont répartis entre les autres. */
@@ -573,7 +602,7 @@ export default {
     function redraw() {
       const n = session.draw;
       if (!n || phase !== 'lobby') return;
-      const can = EPREUVES.filter((E) => !unfit(E.id) && (!players.size || playable(E))), key = `${n}:${can.filter(suits).map((E) => E.id)}:${can.length}`;
+      const can = EPREUVES.filter((E) => !unfit(E.id) && (!session.ready || !players.size || playable(E))), key = `${n}:${can.filter(suits).map((E) => E.id)}:${can.length}`;
       if (session.drawn === key) return;
       session.drawn = key;
       const count = Math.min(n, can.length), pickIn = (ok, k) => inTurn(can.filter(ok).map((E) => E.id), Math.max(k, 1)).slice(0, Math.max(k, 0));
@@ -705,7 +734,7 @@ export default {
       else {
         players.forEach((p) => { p.pts = 0; p.st = newStats(); p.hand = p.fresh = null; });
         removed.forEach((p) => { p.pts = 0; p.st = newStats(); p.hand = null; });
-        order = order.filter((id) => { const E = epreuve(id); return E && (!E.min || players.size >= E.min); });
+        order = order.filter((id) => { const E = epreuve(id); return E && enough(E); });
         pool = mix && order.length ? order : null; session.drawn = null; // la prochaine soirée aura un autre tirage
         if (mix) order = [];
         else if (!session.draw && fullSet(order)) {
