@@ -7,7 +7,7 @@
  * Tests en local : ?relay=ws://127.0.0.1:2567 avant le # de l'adresse.
  */
 import { Client } from '@colyseus/sdk';
-import { h } from './dom.js';
+import { h, foreign } from './dom.js';
 import { onlineName } from './who.js';
 
 const SERVER = 'wss://pixelsports.manigames.online';
@@ -128,8 +128,8 @@ export async function joinArena(ctx, { max = 4, title } = {}) {
   if (!net) { offlineNotice(ctx); return null; }
   const { room, start } = net;
   const subs = [], hl = [];
-  const early = [...room.take('m')];
-  room.onMessage('m', (m) => subs.forEach((f) => f(m)));
+  const early = room.take('m').map(foreign);
+  room.onMessage('m', (m) => { foreign(m); subs.forEach((f) => f(m)); });
   room.onMessage('hostleft', (m) => hl.forEach((f) => f(m)));
   return {
     seed: start.seed, seat: start.seat, seats: start.seats, host: start.host,

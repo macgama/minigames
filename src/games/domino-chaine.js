@@ -1,5 +1,6 @@
 import { h } from '../core/dom.js';
 import { sfx, vibrate, tone } from '../core/sfx.js';
+import { store } from '../core/store.js';
 
 // S départ · B cloche · # mur · A/a portails reliés
 const LEVELS = [
@@ -15,9 +16,8 @@ const LEVELS = [
   ['B..#..B.', '...#....', 'a..#..##', '####....', '...B....', '.##.##.#', '......#.', 'B##.A..#', '...#..S.', 'B..#....'],
 ];
 const W = 8, H = 10;
-const KEY = 'mg:domino';
-const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-const save = (s) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
+const load = () => store.get('domino') || {};
+const save = (s) => store.set('domino', s);
 const N8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 
 function parse(rows) {

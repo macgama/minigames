@@ -16,8 +16,11 @@ import { levelInfo } from './progress.js';
 const SCRIPT = 'https://manigames.online/compte/compte.js';
 const GAME = 'minigames';
 const K_SAVE = 'manigames.save.' + GAME; // sauvegarde lue par compte.js
-// Réglages propres à l'appareil, jamais envoyés : son, joueurs de la soirée, filtre, offres de démo.
-const DEVICE_ONLY = /^(muted|playerCount|players|cat|premium|pass|shop|feteTrial)$/;
+const K_OWNER = 'manigames.owner.' + GAME; // compte à qui appartient la progression de cet appareil (vide : invité)
+const K_ASIDE = 'manigames.aside.' + GAME + ':'; // + compte : progression mise de côté quand un autre compte se connecte ici
+// Jamais envoyés : réglages propres à l'appareil (son, joueurs de la soirée, filtre, offres de démo) et parcours de
+// Gravité Folle, trop lourds (le serveur refuse une sauvegarde de plus de 300 Ko, plus rien ne serait gardé en ligne).
+const DEVICE_ONLY = /^(muted|playerCount|players|cat|premium|pass|shop|feteTrial|ghost:.*)$/;
 
 const listeners = new Set();
 /** fn() à chaque changement du compte (connexion, déconnexion, synchro). */
@@ -50,6 +53,24 @@ function apply(data) {
   }
 }
 
+/* ---------- Appareil partagé : chaque compte garde sa progression ---------- */
+const owner = () => { try { return localStorage.getItem(K_OWNER) || null; } catch { return null; } };
+const setOwner = (id) => { try { localStorage.setItem(K_OWNER, id); } catch { /* stockage indisponible */ } };
+/** Un autre compte que celui de la progression présente vient de se connecter. */
+const otherAccount = () => { const id = account()?.id, o = owner(); return !!(id && o && id !== o); };
+/** Range la progression du compte précédent et rend celle que le compte connecté avait laissée ici (null : aucune). */
+function changeOwner() {
+  const id = account().id, old = snapshot();
+  try {
+    localStorage.setItem(K_ASIDE + owner(), JSON.stringify(old));
+    for (const key of Object.keys(old)) localStorage.removeItem(STORE_PREFIX + key);
+    for (const k of Object.keys(localStorage)) if (k.startsWith(STORE_PREFIX + 'ghost:')) localStorage.removeItem(k);
+    const mine = JSON.parse(localStorage.getItem(K_ASIDE + id) || 'null');
+    localStorage.removeItem(K_ASIDE + id); setOwner(id);
+    return mine;
+  } catch { return null; }
+}
+
 /* ---------- Fusion appareil + compte (rien ne se perd) ---------- */
 const isObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
 const union = (a = [], b = []) => [...new Set([...a, ...b])];
@@ -76,6 +97,7 @@ function mergeKey(key, a, b) {
   }
   if (key === 'totals') return { games: Math.max(a.games || 0, b.games || 0), multi: Math.max(a.multi || 0, b.multi || 0), played: union(a.played, b.played) };
   if (key === 'ach') { const o = { ...b, ...a }; for (const k in b) if (a[k]) o[k] = Math.min(a[k], b[k]); return o; }
+  if (key === 'domino' || key === 'pont') { const o = { ...b, ...a }; for (const k in b) o[k] = Math.max(a[k] || 0, b[k] || 0); return o; } // étoiles par tableau
   if (key === 'featdefs') return { ...b, ...a };
   if (key === 'fete') return { n: Math.max(a.n || 0, b.n || 0), ids: union(a.ids, b.ids).slice(-30), games: union(a.games, b.games) };
   if (key === 'online') return { wins: Math.max(a.wins || 0, b.wins || 0), run: Math.max(a.run || 0, b.run || 0) };
@@ -98,7 +120,7 @@ function mergeKey(key, a, b) {
 }
 export function mergeSaves(device, cloud) {
   const out = {};
-  for (const key of union(Object.keys(device || {}), Object.keys(cloud || {}))) out[key] = mergeKey(key, device?.[key], cloud?.[key]);
+  for (const key of union(Object.keys(device || {}), Object.keys(cloud || {}))) if (!DEVICE_ONLY.test(key)) out[key] = mergeKey(key, device?.[key], cloud?.[key]);
   return out;
 }
 
@@ -122,7 +144,8 @@ function summary(d) {
 export function setupAccount(rerender) {
   if (typeof window === 'undefined' || window.__mgCompte) return;
   window.__mgCompte = true;
-  window.ManiGamesMerge = mergeSaves;
+  // la progression d'un autre compte ne se mélange pas à celle du compte qui se connecte
+  window.ManiGamesMerge = (device, cloud) => (otherAccount() ? mergeSaves({}, cloud) : mergeSaves(device, cloud));
 
   // La sauvegarde de l'appareil doit exister avant que compte.js la lise (première visite depuis l'ajout du compte).
   try {
@@ -133,7 +156,7 @@ export function setupAccount(rerender) {
 
   let timer = 0; let lastRev = 0; let lastAcc = '';
   const push = () => {
-    const mg = MG(); if (!mg) return;
+    const mg = MG(); if (!mg || otherAccount()) return;
     const d = snapshot();
     mg.save(d);
     if (mg.account) mg.stats(summary(d));
@@ -146,12 +169,21 @@ export function setupAccount(rerender) {
   s.onload = () => {
     const mg = MG(); if (!mg) return;
     lastRev = mg.rev;
+    if (mg.account && !owner()) setOwner(mg.account.id);
     const inGame = () => /^#\/?(jeu|manette)\b/.test(location.hash);
     mg.onchange(() => {
       const acc = mg.account ? mg.account.id + ':' + mg.account.name : '';
-      if (mg.rev !== lastRev) { // données venues du compte (connexion, autre appareil)
-        lastRev = mg.rev;
-        apply(mg.load());
+      const fresh = mg.rev !== lastRev; lastRev = mg.rev; // données venues du compte (connexion, autre appareil)
+      const swap = otherAccount();
+      if (fresh || swap) {
+        // autre compte : ce qui est arrivé du serveur (rien encore si !fresh), et ce qu'il avait laissé sur cet appareil.
+        // même compte : une partie a pu finir pendant l'échange, on la garde.
+        const mine = swap ? changeOwner() : snapshot(), next = mergeSaves(mine || {}, fresh ? mg.load() : {});
+        apply(next);
+        mg.save(next); // avant l'envoi en cours : c'est cette progression qui part
+      }
+      if (mg.account) setOwner(mg.account.id);
+      if (fresh || swap) {
         if (!inGame()) rerender();
       } else if (acc !== lastAcc && !inGame()) rerender();
       lastAcc = acc;

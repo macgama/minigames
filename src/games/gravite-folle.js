@@ -34,6 +34,7 @@ function maze(seed, N) {
 
 export default {
   start(ctx) {
+    dropOldGhosts();
     const daily = ctx.mode === 'jour';
     const prog = store.get('gravite:prog', {}); // niveau -> { stars, time }
     if (daily) return play(ctx, { k: 0, N: 9, seed: 'gravite-jour-' + todayKey(), holes: 3, daily: true });
@@ -55,6 +56,11 @@ export default {
     ctx.stage.append(wrap);
   },
 };
+
+/** Les fantômes des labyrinthes des jours passés ne serviront plus : sans ce ménage, ils finissent par remplir le stockage. */
+function dropOldGhosts() {
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('mg:ghost:gravite-jour-') && !k.endsWith(todayKey())) localStorage.removeItem(k); } catch { /* stockage bloqué */ }
+}
 
 function play(ctx, L) {
   {

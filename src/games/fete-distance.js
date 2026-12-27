@@ -7,7 +7,7 @@
 import qrcode from 'qrcode-generator';
 import './mode-fete.js'; // styles des épreuves, à recopier dans la scène
 import '../styles/fete-distance.css';
-import { h, clear } from '../core/dom.js';
+import { h, clear, foreign } from '../core/dom.js';
 import { setGame } from '../core/leave.js';
 import { sfx } from '../core/sfx.js';
 import { viewNet } from '../core/party-net.js';
@@ -50,7 +50,7 @@ export function distance(root, params) {
     const say = (extra = {}) => link.send({ type: 'view', v: me, ...extra });
     const asm = assembler((m) => {
       if (m.t === 'pic' || m.t === 'full' || m.t === 'ops') view.push(m);
-      if (m.t === 'lobby') { live = false; over = false; hall = m; view.quiet(); }
+      if (m.t === 'lobby') { live = false; over = false; hall = foreign(m); view.quiet(); }
       if (m.t === 'full') { live = true; over = false; }
       if (m.t === 'end') { over = true; view.quiet(); }
       if (m.t !== 'ops' && m.t !== 'pic') paint();
