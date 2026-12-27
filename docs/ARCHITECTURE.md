@@ -24,3 +24,9 @@ L’hébergement web Infomaniak sert parfaitement le site statique, mais il ne g
 2. **Un service temps réel géré** (par ex. Cloudflare Durable Objects ou PartyKit) pour les salons, et l’API ailleurs.
 
 Le code du Mode Fête isole déjà le transport (`transport()` dans `src/games/mode-fete.js`) : il suffit de remplacer le `BroadcastChannel` par un WebSocket.
+
+## Records mondiaux
+
+Tous les jeux solo ont un record absolu (un par mode qui a son propre record) et, s’ils ont un mode « du jour », un classement remis à zéro chaque jour (seule la première partie du jour compte). La liste vient du catalogue (`src/core/world-catalog.js`), l’affichage est dans `src/core/worldboard.js`, le stockage dans mmosports (`server/src/minigamesBoards.ts`).
+
+Après l’ajout d’un jeu ou d’un mode à médailles : `node scripts/world-boards.mjs ../mmosports/server/src/minigamesCatalog.ts`, puis fusionner ce fichier dans mmosports. Sans cela, le serveur refuse le score et le jeu affiche « classement injoignable ».
