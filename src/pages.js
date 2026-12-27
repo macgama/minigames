@@ -1,17 +1,16 @@
 /** Pages : accueil (hub), offres, statistiques. */
 import { h, clear } from './core/dom.js';
-import { GAMES, CATS } from './games/index.js';
-import { getBest, store, totalPlays } from './core/store.js';
+import { GAMES, byId } from './games/index.js';
+import { themeOf, themesIn, playableAlone, partyCount } from './games/themes.js';
+import { getBest, store } from './core/store.js';
 import { icon } from './icons.js';
 import { OFFERS, PRODUCT, PARTY_FREE, salesOpen, testMode, isPremium, hasPremium, hasPass, passUntil, premiumUntil, me, checkout, managePremium, trialState, trialLeft } from './core/premium.js';
-import { dayNumber } from './core/rng.js';
 import { toast, confetti } from './core/fx.js';
 import { installPrompt } from './pwa.js';
 import { profile, saveProfile, streak, dailyQuests, questLabel, questGoal, bestMedal, MEDALS, medalCount, ACHIEVEMENTS, unlockedAchievements, AVATARS } from './core/progress.js';
-import { byId } from './games/index.js';
 import { account, accountStatus, accountReady, openAccount } from './core/compte.js';
-import { crown, trophies, DEFI_AVATARS, defiAvatarOpen, REWARDS } from './core/defi-jour.js';
-import { lang, isEn, setLang } from './core/i18n.js';
+import { lang, setLang, t } from './core/i18n.js';
+import { crown, defiDuJour, trophies, DEFI_AVATARS, defiAvatarOpen, REWARDS } from './core/defi-jour.js';
 
 export function topbar() {
   const prem = isPremium();
@@ -71,46 +70,76 @@ function gameCard(g, i) {
       h('div.game-meta', h('span.chip', '⏱ ' + g.duration), h('span.chip', '👤 ' + g.players), best && h('span.chip.game-best', '★ ' + best.display))));
 }
 
-export function home(root) {
-  document.title = 'Minigames · Mini-jeux de 30 secondes · par Manigames';
-  let cat = store.get('cat', 'all');
+/** Jeux du catalogue : le Mode Fête a sa propre entrée, il n'est pas dans la grille. */
+const CATALOGUE = GAMES.filter((g) => g.id !== 'mode-fete');
+const SOLO = CATALOGUE.filter(playableAlone);
+const plain = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/** Recherche, filtres par thème et grille. key : où retenir le thème choisi. */
+function gameBrowser(games, key) {
+  const themes = themesIn(games);
+  let theme = store.get(key, null);
+  if (!themes.includes(theme)) theme = null;
   const grid = h('div.games-grid');
-  const search = h('input.input', { type: 'search', placeholder: '🔎 Chercher un jeu', 'aria-label': 'Chercher un jeu', style: { maxWidth: '320px', marginBottom: '12px' }, oninput: () => paint() });
+  const search = h('input.input.game-search', { type: 'search', placeholder: '🔎 Chercher un jeu', 'aria-label': 'Chercher un jeu', oninput: () => { if (search.value && theme) pick(null); else paint(); } });
   const paint = () => {
-    const q = search.value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    const list = GAMES.filter((g) => (cat === 'all' || (cat === 'new' ? g.isNew : g.cat.includes(cat))) && (!q || (g.title + ' ' + g.tagline).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q)));
+    const q = plain(search.value.trim());
+    // en anglais, on cherche aussi dans le titre et l'accroche traduits
+    const list = games.filter((g) => (!theme || themeOf(g) === theme) && (!q || plain([g.title, g.tagline, t(g.title), t(g.tagline)].join(' ')).includes(q)));
     grid.replaceChildren(...(list.length ? list.map(gameCard) : [h('p.muted', 'Aucun jeu ne correspond.')]));
   };
-  const filters = h('div.filters', { role: 'toolbar', 'aria-label': 'Filtrer les jeux' }, CATS.map((c) => h('button', {
-    'aria-pressed': String(c.id === cat), onclick: (e) => { cat = c.id; store.set('cat', cat); [...filters.children].forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); paint(); },
-  }, c.label)));
-  const plays = totalPlays(GAMES.map((g) => g.id));
+  // une recherche porte sur tous les thèmes
+  const pick = (name) => { theme = name; store.set(key, name); [...filters.children].forEach((b, i) => b.setAttribute('aria-pressed', String([null, ...themes][i] === name))); paint(); };
+  const filters = h('div.filters', { role: 'toolbar', 'aria-label': 'Filtrer les jeux par thème' }, [null, ...themes].map((name) => h('button', {
+    'aria-pressed': String(name === theme), onclick: () => pick(name),
+  }, name || 'Tous')));
+  paint();
+  return [search, filters, grid];
+}
+
+/** Une des trois grandes entrées de l'accueil. */
+const entry = ({ href, emoji, title, text, info, c1, c2 }) => h('a.entry-card', { href, style: { '--c1': c1, '--c2': c2 } },
+  h('span.entry-emoji', { 'aria-hidden': 'true' }, emoji),
+  h('div.entry-body', h('h2', title), h('p', text), h('span.entry-info', info)));
+
+function dailyEntry() {
+  const d = defiDuJour();
+  return entry({ href: d.href, emoji: d.game.emoji, title: 'Défi du jour', c1: '#0c8f6a', c2: '#0b5fa8',
+    text: `Aujourd’hui : ${d.game.title}. ${d.reward}`, info: d.played ? `Ton résultat : ${d.played.display}` : 'Un jeu différent chaque jour' });
+}
+
+export function home(root) {
+  document.title = 'Minigames · Mini-jeux gratuits et sans pub · par Manigames';
   clear(root).append(
     topbar(),
     h('div.container',
       h('section.hero',
-        h('h1', 'Des mini-jeux de ', h('span.grad-text', '30 secondes'), '.'),
-        h('p', `Seul, à deux ou en soirée. Les ${GAMES.length} jeux sont gratuits, sans pub et sans compte obligatoire.`),
-        h('div.btn-row',
-          h('a.btn.btn-primary.btn-lg', { href: '#/jeu/daily-defi' }, `📅 Défi du jour #${dayNumber()}`),
-          h('a.btn.btn-lg', { href: '#/jeu/mode-fete' }, '🎉 Mode Fête')),
-        h('div.hero-stats', h('div', h('b', String(GAMES.length)), 'mini-jeux gratuits'), h('div', h('b', '0'), 'publicité'), h('div', h('b', plays), (isEn ? plays !== 1 : plays > 1) ? 'parties jouées' : 'partie jouée'))),
+        h('h1', h('span.grad-text', `${CATALOGUE.length} mini-jeux`), ' à lancer tout de suite.'),
+        h('p', 'Seul, à deux ou à toute une bande. C’est gratuit, sans pub et sans compte obligatoire.')),
+      h('nav.entries', { 'aria-label': 'Choisir comment jouer' },
+        entry({ href: '#/jeu/mode-fete', emoji: '🎉', title: 'Mode Fête', c1: '#7c3cff', c2: '#d6247f',
+          text: 'La partie sur un écran, vos téléphones comme manettes. Rien à installer.', info: `${partyCount()} jeux · ${byId('mode-fete').players} joueurs` }),
+        entry({ href: '#/solo', emoji: '🎯', title: 'Mode solo', c1: '#d9480f', c2: '#c2185b',
+          text: 'Vise le record du monde, gagne des médailles et monte de niveau.', info: `${SOLO.length} jeux à jouer seul` }),
+        dailyEntry()),
       dashboard(),
-      h('div.featured',
-        h('a.feature-card', { href: '#/jeu/dix-secondes', style: { background: 'linear-gradient(135deg,#ffb547,#ff4f4f 70%)' } },
-          h('span.big-emoji', '⏱️'), h('span.kicker', 'Le plus partagé'), h('h3', '10 Secondes Pile'), h('p', 'Arrête le chrono à 10,00 s. Personne n’y arrive du premier coup.')),
-        h('a.feature-card', { href: '#/jeu/qui-a-dessine', style: { background: 'linear-gradient(135deg,#ff4fa3,#7c5cff 75%)' } },
-          h('span.big-emoji', '🎨'), h('span.kicker', 'En soirée'), h('h3', 'Qui A Dessiné Ça ?'), h('p', 'Un téléphone, 15 secondes chacun, des fous rires garantis.')),
-        h('a.feature-card', { href: '#/jeu/tap-royale', style: { background: 'linear-gradient(135deg,#ffd23f,#ff3d77 75%)' } },
-          h('span.big-emoji', '👑'), h('span.kicker', 'Battle royale'), h('h3', 'Tap Royale'), h('p', '100 joueurs, une épreuve toutes les 5 secondes. Un seul survivant.'))),
       h('section',
         h('div.section-head', h('h2', 'Tous les jeux')),
-        search, filters, grid),
+        gameBrowser(CATALOGUE, 'theme')),
       h('section',
         h('div.section-head', h('h2', 'Aller plus loin'), h('p.muted', salesOpen() ? 'Zéro pub, pour toujours. Tous les jeux restent gratuits en ligne.' : 'Zéro pub, pour toujours. Les offres arrivent bientôt : en attendant, tout est offert, Mode Fête et jeu hors ligne compris.')),
         offers()),
       h('footer.footer', h('p', 'Minigames, une plateforme ', h('a', { href: 'https://manigames.online/' }, 'ManiGames'), ' · ', h('a', { href: '#/premium' }, 'Offres'), ' · ', h('a', { href: '#/profil' }, 'Profil')))));
-  paint();
+}
+
+/** Mode solo : les jeux jouables seul, par thème. */
+export function soloPage(root) {
+  document.title = 'Mode solo · Minigames';
+  clear(root).append(topbar(), h('div.container.page',
+    h('a.back-link', { href: '#/', html: icon('back', 18) + ' Accueil' }),
+    h('h1', 'Mode solo'),
+    h('p.muted.solo-lead', `${SOLO.length} jeux à jouer seul, contre le chrono, l’ordi ou ton propre record.`),
+    gameBrowser(SOLO, 'theme-solo')));
 }
 
 const fmtDate = (t) => new Date(t).toLocaleDateString('fr-CH', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -187,7 +216,7 @@ export function premiumPage(root) {
   clear(root).append(topbar(), h('div.container.page',
     h('a.back-link', { href: '#/', html: icon('back', 18) + ' Tous les jeux' }),
     h('h1', 'Jouer sans pub, ', h('span.grad-text', 'soutenir le projet')),
-    h('p.muted', { style: { marginBottom: '28px', maxWidth: '60ch' } }, PARTY_FREE ? `Les ${GAMES.length} jeux restent gratuits en ligne, et le Mode Fête l’est aussi en ce moment. ${salesOpen() ? 'Premium (achat unique) ajoute le jeu hors ligne, les salons privés et les statistiques.' : 'Les offres arrivent bientôt.'}` : `Les ${GAMES.length} jeux restent gratuits en ligne. Deux options pour aller plus loin : Premium (achat unique : jeu hors ligne, salons privés, stats…) pour les joueurs réguliers, et le Pass Soirée pour un soir de fête avec le Mode Fête multi-écrans. ${salesOpen() ? 'Sans pub, pour toujours.' : 'Les offres arrivent bientôt. En attendant, tout est offert : Mode Fête, jeu hors ligne et archives du Code du Jour.'}`),
+    h('p.muted', { style: { marginBottom: '28px', maxWidth: '60ch' } }, PARTY_FREE ? `Les ${CATALOGUE.length} jeux restent gratuits en ligne, et le Mode Fête l’est aussi en ce moment. ${salesOpen() ? 'Premium (achat unique) ajoute le jeu hors ligne et les archives du Code du Jour.' : 'Les offres arrivent bientôt.'}` : `Les ${CATALOGUE.length} jeux restent gratuits en ligne. Deux options pour aller plus loin : Premium (achat unique : jeu hors ligne, archives…) pour les joueurs réguliers, et le Pass Soirée pour un soir de fête avec le Mode Fête multi-écrans. ${salesOpen() ? 'Sans pub, pour toujours.' : 'Les offres arrivent bientôt. En attendant, tout est offert : Mode Fête, jeu hors ligne et archives du Code du Jour.'}`),
     offers(),
     salesOpen() && !account() && h('div.panel.lock-card', { style: { marginTop: '24px' } },
       h('span.icon', '👤'),

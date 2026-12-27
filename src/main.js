@@ -2,7 +2,7 @@ import './styles/base.css';
 import './styles/app.css';
 import { byId } from './games/index.js';
 import { mountGame } from './shell.js';
-import { home, premiumPage, profilePage, setRerender } from './pages.js';
+import { home, soloPage, premiumPage, profilePage, setRerender } from './pages.js';
 import { defiPage } from './defi-page.js';
 import { claimDefi, REWARDS } from './core/defi-jour.js';
 import { setupPWA, installPrompt } from './pwa.js';
@@ -24,6 +24,7 @@ function route() {
   if (page === 'jeu' && byId(arg)) { unmount = mountGame(root, byId(arg)); return; }
   if (page === 'manette') { import('./games/mode-fete.js').then((m) => { if (mine === turn) unmount = m.controller(root, new URLSearchParams(hash.split('?')[1] || '')); }); return; }
   if (page === 'distance') { import('./games/fete-distance.js').then((m) => { if (mine === turn) unmount = m.distance(root, new URLSearchParams(hash.split('?')[1] || '')); }); return; }
+  if (page === 'solo') return soloPage(root);
   if (page === 'premium') return premiumPage(root);
   if (page === 'stats' || page === 'profil') return profilePage(root);
   if (page === 'defi') { unmount = defiPage(root); return; }
