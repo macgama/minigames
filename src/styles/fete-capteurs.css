@@ -73,21 +73,21 @@
 
 /* ——— Sur le grand écran : une colonne par joueur ——— */
 .fete-field.capt { height: auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 12px clamp(8px, 2.6cqw, 36px); padding: clamp(28px, 6vh, 60px) 14px 16px; }
-.capt .fc-col { display: grid; justify-items: center; gap: 5px; width: clamp(84px, 14cqw, 150px); }
-.capt:not(.many):not(:has(.fc-col:nth-child(6))) .fc-col { width: clamp(100px, 17cqw, 190px); }
-.capt.many .fc-col { width: 10.4cqw; }
-.capt.many { gap: 10px 10px; padding-top: 20px; }
-.capt .who { display: flex; align-items: center; justify-content: center; gap: 6px; }
-.capt .val { min-width: 1.6em; padding: 0 8px; border-radius: 12px; background: rgba(10, 12, 28, 0.85); color: #fff; font-size: 24px; line-height: 1.5; text-align: center; white-space: nowrap; }
-.capt.many .val { font-size: 16px; padding: 0 5px; }
-.capt .off { filter: saturate(0.4); opacity: 0.7; }
-.capt .won { filter: drop-shadow(0 0 14px #ffe600); }
-.capt .no { position: absolute; left: 50%; top: 4px; transform: translateX(-50%); z-index: 2; padding: 0 8px; border-radius: 9px; background: #14172e; color: #fff; font-weight: 800; font-size: 14px; }
+.capt:where(.fete-field) .fc-col { display: grid; justify-items: center; gap: 5px; width: clamp(84px, 14cqw, 150px); }
+.capt:where(.fete-field):not(.many):not(:has(.fc-col:nth-child(6))) .fc-col { width: clamp(100px, 17cqw, 190px); }
+.capt:where(.fete-field).many .fc-col { width: 10.4cqw; }
+.capt:where(.fete-field).many { gap: 10px 10px; padding-top: 20px; }
+.capt:where(.fete-field) .who { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.capt:where(.fete-field) .val { min-width: 1.6em; padding: 0 8px; border-radius: 12px; background: rgba(10, 12, 28, 0.85); color: #fff; font-size: 24px; line-height: 1.5; text-align: center; white-space: nowrap; }
+.capt:where(.fete-field).many .val { font-size: 16px; padding: 0 5px; }
+.capt:where(.fete-field) .off { filter: saturate(0.4); opacity: 0.7; }
+.capt:where(.fete-field) .won { filter: drop-shadow(0 0 14px #ffe600); }
+.capt:where(.fete-field) .no { position: absolute; left: 50%; top: 4px; transform: translateX(-50%); z-index: 2; padding: 0 8px; border-radius: 9px; background: #14172e; color: #fff; font-weight: 800; font-size: 14px; }
 .fc-msg { min-height: 48px; margin: 0; text-align: center; font-size: 22px; }
 
 .fete-field.anniv { background: radial-gradient(12px 12px at 12% 18%, #ffe600, transparent), radial-gradient(10px 10px at 30% 9%, #fff, transparent), radial-gradient(12px 12px at 54% 14%, #4cc9f0, transparent), radial-gradient(10px 10px at 73% 8%, #ffe600, transparent), radial-gradient(12px 12px at 89% 19%, #fff, transparent), linear-gradient(#7c3aed, #d6336c 78%, #8a4f22 78%); }
-.capt .fc-cake { width: 100%; padding-top: 34px; }
-.capt.many .fc-cake { padding-top: 18px; }
+.capt:where(.fete-field) .fc-cake { width: 100%; padding-top: 34px; }
+.capt:where(.fete-field).many .fc-cake { padding-top: 18px; }
 .fete-field.billard { height: auto; padding: 14px; display: grid; place-items: center; background: linear-gradient(#1f4d3f, #0a3f2e); }
 .fc-table { position: relative; height: clamp(230px, 48vh, 420px); aspect-ratio: 130 / 100; border-radius: 22px; background: repeating-linear-gradient(#c98f55 0 9%, #bd824a 9% 18%); box-shadow: 0 0 0 9px #6b3f18; }
 .fc-table .pit { width: 10.7%; }
@@ -95,30 +95,30 @@
 .fc-table .marble.gone { opacity: 0.25; }
 .fc-table .plus { position: absolute; left: 50%; top: -4px; font-size: 26px; line-height: 1; transform: translate(-50%, -100%); animation: pop 0.25s; }
 .fete-field.cuisine { padding-top: clamp(120px, 21vh, 190px); background: repeating-linear-gradient(90deg, rgba(47, 134, 255, 0.22) 0 40px, transparent 40px 80px), repeating-linear-gradient(rgba(47, 134, 255, 0.22) 0 40px, transparent 40px 80px), #fff4e6; }
-.capt .fc-pan2 { position: relative; width: 100%; aspect-ratio: 160 / 90; }
+.capt:where(.fete-field) .fc-pan2 { position: relative; width: 100%; aspect-ratio: 160 / 90; }
 .fc-pan2 .cake { position: absolute; left: 9%; top: 24%; width: 58%; aspect-ratio: 100 / 30; }
-.cuisine.many { padding-top: 90px; row-gap: 40px; }
+.cuisine:where(.fete-field).many { padding-top: 90px; row-gap: 40px; }
 .fete-field.bar { background: linear-gradient(transparent 82%, #6b3f18 82%), radial-gradient(circle at 20% 20%, rgba(255, 200, 90, 0.5), transparent 26%), radial-gradient(circle at 80% 20%, rgba(255, 200, 90, 0.5), transparent 26%), linear-gradient(#14507a, #0b2f4d); }
-.capt .fc-glass { width: 74%; border-width: 5px; }
-.capt .fc-glass .water { transition: height 0.15s linear; }
-.capt .fc-glass .line { left: -9px; right: -9px; height: 5px; }
+.capt:where(.fete-field) .fc-glass { width: 74%; border-width: 5px; }
+.capt:where(.fete-field) .fc-glass .water { transition: height 0.15s linear; }
+.capt:where(.fete-field) .fc-glass .line { left: -9px; right: -9px; height: 5px; }
 .fete-field.plage { background: radial-gradient(circle at 82% 22%, #ffe600 0 8%, transparent 8.5%), linear-gradient(#ff9d5c, #ffd89a 56%, #1f7fd6 56% 72%, #f0c98a 72%); }
 .fc-mar { height: clamp(120px, 25vh, 210px); aspect-ratio: 90 / 170; }
-.capt.many .fc-mar { height: 13vh; }
+.capt:where(.fete-field).many .fc-mar { height: 13vh; }
 .fc-mar .shake { height: 100%; transform-origin: 50% 90%; transition: filter 0.2s; }
 .fete-field.saloon { background: linear-gradient(transparent 80%, #c98f55 80%), repeating-linear-gradient(90deg, rgba(60, 26, 8, 0.35) 0 5px, transparent 5px 90px), linear-gradient(#ff9d5c, #ffd89a 40%, #a8682c 40%); }
 .fc-cow { position: relative; height: clamp(130px, 25vh, 210px); aspect-ratio: 140 / 190; margin-bottom: -4px; }
-.capt.many .fc-cow { height: 13vh; }
+.capt:where(.fete-field).many .fc-cow { height: 13vh; }
 .fc-cow > .fc-art:first-child { height: 100%; }
 .fc-cow .hat { position: absolute; left: 14%; top: 14%; width: 72%; z-index: 2; }
-.saloon .fc-cow .fete-av { position: absolute; left: 50%; top: 25%; transform: translateX(-50%); z-index: 1; }
-.saloon .who .fete-av { display: none; }
-.saloon .arm { transition: transform 0.1s; transform-origin: 96px 104px; }
-.saloon .fire .arm { transform: rotate(-78deg); }
+.saloon:where(.fete-field) .fc-cow .fete-av { position: absolute; left: 50%; top: 25%; transform: translateX(-50%); z-index: 1; }
+.saloon:where(.fete-field) .who .fete-av { display: none; }
+.saloon:where(.fete-field) .arm { transition: transform 0.1s; transform-origin: 96px 104px; }
+.saloon:where(.fete-field) .fire .arm { transform: rotate(-78deg); }
 .fc-word { min-height: 1.3em; } .fc-word.hot { font-size: clamp(44px, 9vw, 96px); line-height: 1.05; } .fc-word.fire { color: #ff5a1f; }
 .fete-field.disco { background: radial-gradient(ellipse at 20% -10%, rgba(255, 79, 163, 0.8), transparent 50%), radial-gradient(ellipse at 80% -10%, rgba(76, 201, 240, 0.8), transparent 50%), linear-gradient(#1a0b3b 70%, transparent 70%), repeating-linear-gradient(90deg, #7c3aed 0 60px, #ff4fa3 60px 120px); }
 .fete-field.disco.stop { background: linear-gradient(#59607c, #22263d); }
-.fc-star { font-size: clamp(74px, 15vh, 130px); line-height: 1.15; } .capt.many .fc-star { font-size: 8vh; }
+.fc-star { font-size: clamp(74px, 15vh, 130px); line-height: 1.15; } .capt:where(.fete-field).many .fc-star { font-size: 8vh; }
 .fc-star .star { display: inline-block; }
 .fete-field.atelier { background: radial-gradient(circle, rgba(20, 23, 46, 0.35) 0 3px, transparent 4px) 0 0 / 34px 34px, linear-gradient(#ffc53d, #e08a00); }
 .fc-wood { position: relative; width: 78%; aspect-ratio: 0.62; overflow: hidden; }
@@ -134,42 +134,42 @@
 .fc-hand .tips { display: flex; gap: 5px; margin-top: 4px; padding: 4px 8px; border-radius: 12px; background: #14172e; }
 .fc-hand .tips i { width: 13px; height: 13px; border-radius: 50%; background: #59607c; } .fc-hand .tips i.on { background: #21c56b; }
 .fete-field.mesure { height: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 24px; padding: 22px; background: repeating-linear-gradient(90deg, rgba(20, 23, 46, 0.6) 0 3px, transparent 3px 5%) 0 100% / 100% 16px no-repeat, linear-gradient(#7cc4f5, #f0c98a 80%); }
-.mesure .fc-frame { width: clamp(200px, 46vh, 420px); }
+.mesure:where(.fete-field) .fc-frame { width: clamp(200px, 46vh, 420px); }
 .fc-sizes { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; flex: 1; min-width: 300px; max-width: 520px; }
 .fc-sizes .one { display: grid; justify-items: center; gap: 4px; color: #14172e; font-size: 20px; }
 .fc-sizes .fc-frame { position: relative; width: 96px; border-radius: 10px; box-shadow: 0 0 0 4px #8a5a2b; }
 .fc-sizes .want { position: absolute; left: 50%; top: 50%; width: calc(var(--s) * 1cqw); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; outline: 3px dashed #21c56b; }
 .fete-field.manoir { height: auto; aspect-ratio: 1000 / 440; max-height: 58vh; width: min(94vw, 1100px, 132vh); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 440'%3E%3Cg fill='%23232a55'%3E%3Cpath d='M70 60h120v170H70zM810 50h120v180H810zM420 40h160v110H420z'/%3E%3Cpath d='M240 250h200v90H240zM640 230h40v150h-40zM610 210h100v24H610zM60 290h110v110H60zM820 300h130v100H820z'/%3E%3C/g%3E%3Cpath d='M130 60v170M70 145h120M870 50v180M810 140h120' stroke='%23141a3c' stroke-width='8'/%3E%3Cpath d='M0 400h1000v40H0z' fill='%231a1f44'/%3E%3C/svg%3E") center / 100% 100%, #0d1130; transition: background-color 0.6s; }
-.manoir .torche { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle, rgba(255, 246, 200, 0.62), rgba(255, 246, 200, 0.4) 62%, transparent 70%); }
-.manoir .torche { transition: opacity 0.4s; } .manoir .torche.asleep { opacity: 0.35; }
-.manoir .torche::after { content: ''; position: absolute; inset: 14%; border-radius: 50%; border: 3px solid var(--pc); opacity: 0.75; }
-.manoir .torche .fete-av { position: absolute; top: 88%; z-index: 2; }
-.manoir .ghost { position: absolute; width: 7%; transform: translate(-50%, -50%) scale(calc(1 + var(--k, 0) * 0.45)); opacity: 0; z-index: 1; }
-.manoir .ghost.gold svg path { fill: #ffd23f; }
-.manoir.day { background-color: #59607c; }
-.manoir .caught { position: absolute; z-index: 4; display: inline-flex; gap: 6px; align-items: center; transform: translate(-50%, -50%); font-size: 34px; color: #ffe600; animation: pop 0.25s; }
+.manoir:where(.fete-field) .torche { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle, rgba(255, 246, 200, 0.62), rgba(255, 246, 200, 0.4) 62%, transparent 70%); }
+.manoir:where(.fete-field) .torche { transition: opacity 0.4s; } .manoir:where(.fete-field) .torche.asleep { opacity: 0.35; }
+.manoir:where(.fete-field) .torche::after { content: ''; position: absolute; inset: 14%; border-radius: 50%; border: 3px solid var(--pc); opacity: 0.75; }
+.manoir:where(.fete-field) .torche .fete-av { position: absolute; top: 88%; z-index: 2; }
+.manoir:where(.fete-field) .ghost { position: absolute; width: 7%; transform: translate(-50%, -50%) scale(calc(1 + var(--k, 0) * 0.45)); opacity: 0; z-index: 1; }
+.manoir:where(.fete-field) .ghost.gold svg path { fill: #ffd23f; }
+.manoir:where(.fete-field).day { background-color: #59607c; }
+.manoir:where(.fete-field) .caught { position: absolute; z-index: 4; display: inline-flex; gap: 6px; align-items: center; transform: translate(-50%, -50%); font-size: 34px; color: #ffe600; animation: pop 0.25s; }
 .fete-field.caserne { height: auto; display: grid; justify-items: center; gap: 18px; padding: 20px 18px; background: linear-gradient(#5c7a3a, #33481f); }
-.caserne .order { display: grid; justify-items: center; gap: 8px; width: 100%; }
-.caserne .pic { font-size: clamp(90px, 21vh, 190px); line-height: 1.1; }
-.caserne .big-msg { font-size: clamp(34px, 6vw, 70px); line-height: 1.05; text-align: center; }
-.caserne .fc-meter { width: min(80%, 640px); }
-.caserne .crew { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 16px; }
-.caserne .crew .one { position: relative; display: grid; justify-items: center; padding: 6px; border-radius: 16px; font-size: 20px; border: 4px solid transparent; }
-.caserne .crew .ok { border-color: #21c56b; background: rgba(33, 197, 107, 0.35); } .caserne .crew .ko { border-color: #e8112d; background: rgba(232, 17, 45, 0.35); }
+.caserne:where(.fete-field) .order { display: grid; justify-items: center; gap: 8px; width: 100%; }
+.caserne:where(.fete-field) .pic { font-size: clamp(90px, 21vh, 190px); line-height: 1.1; }
+.caserne:where(.fete-field) .big-msg { font-size: clamp(34px, 6vw, 70px); line-height: 1.05; text-align: center; }
+.caserne:where(.fete-field) .fc-meter { width: min(80%, 640px); }
+.caserne:where(.fete-field) .crew { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 16px; }
+.caserne:where(.fete-field) .crew .one { position: relative; display: grid; justify-items: center; padding: 6px; border-radius: 16px; font-size: 20px; border: 4px solid transparent; }
+.caserne:where(.fete-field) .crew .ok { border-color: #21c56b; background: rgba(33, 197, 107, 0.35); } .caserne:where(.fete-field) .crew .ko { border-color: #e8112d; background: rgba(232, 17, 45, 0.35); }
 .fete-field.chambre { background: radial-gradient(circle at 86% 18%, #fdf8e6 0 5%, transparent 5.4%), radial-gradient(2px 2px at 20% 20%, #fff, transparent), radial-gradient(2px 2px at 45% 12%, #fff, transparent), radial-gradient(2px 2px at 65% 28%, #fff, transparent), linear-gradient(#1b2a6b 76%, #5d3a7a 76%); }
 .fc-bed { display: grid; gap: 8px; width: 100%; } .fc-bed .fc-meter { width: 100%; height: 14px; }
 .fc-bed .crib { transform-origin: 50% 100%; animation: fc-berce 2s ease-in-out infinite alternate; }
 @keyframes fc-berce { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
 .cry .dort { display: none; } .cry .pleure { display: inline; } .cry .crib { animation-duration: 0.12s; }
-.chambre .won .crib { animation: none; }
+.chambre:where(.fete-field) .won .crib { animation: none; }
 .fete-field.jardin { height: auto; padding: 8px 0; background: repeating-linear-gradient(90deg, #5cc06f 0 70px, #54b567 70px 140px); }
-.jardin .path { position: relative; height: var(--lh); border-bottom: 2px dashed rgba(255, 255, 255, 0.4); margin: 0 14px; } .jardin .path:last-child { border: 0; }
-.jardin .two { display: grid; grid-template-columns: 1fr 1fr; }
-.jardin .snail { position: absolute; left: calc(var(--x, 0) * (100% - var(--lh) * 2.2)); bottom: 2px; display: inline-flex; align-items: flex-end; gap: 6px; height: calc(var(--lh) - 8px); transition: left 0.2s linear; }
-.jardin .snail .fc-art { height: 100%; aspect-ratio: 150 / 100; }
-.jardin .worry .fc-art { animation: fc-peur 0.12s infinite alternate; } @keyframes fc-peur { to { transform: translateX(3px); } }
-.jardin .off { filter: grayscale(0.8); opacity: 0.65; } .jardin .zz { font-style: normal; font-size: calc(var(--lh) * 0.45); align-self: flex-start; }
-@media (prefers-reduced-motion: reduce) { .fc-bed .crib, .jardin .worry .fc-art { animation: none; } }
+.jardin:where(.fete-field) .path { position: relative; height: var(--lh); border-bottom: 2px dashed rgba(255, 255, 255, 0.4); margin: 0 14px; } .jardin:where(.fete-field) .path:last-child { border: 0; }
+.jardin:where(.fete-field) .two { display: grid; grid-template-columns: 1fr 1fr; }
+.jardin:where(.fete-field) .snail { position: absolute; left: calc(var(--x, 0) * (100% - var(--lh) * 2.2)); bottom: 2px; display: inline-flex; align-items: flex-end; gap: 6px; height: calc(var(--lh) - 8px); transition: left 0.2s linear; }
+.jardin:where(.fete-field) .snail .fc-art { height: 100%; aspect-ratio: 150 / 100; }
+.jardin:where(.fete-field) .worry .fc-art { animation: fc-peur 0.12s infinite alternate; } @keyframes fc-peur { to { transform: translateX(3px); } }
+.jardin:where(.fete-field) .off { filter: grayscale(0.8); opacity: 0.65; } .jardin:where(.fete-field) .zz { font-style: normal; font-size: calc(var(--lh) * 0.45); align-self: flex-start; }
+@media (prefers-reduced-motion: reduce) { .fc-bed .crib, .jardin:where(.fete-field) .worry .fc-art { animation: none; } }
 /* règles en images */
 .fete-how .tel.fc-down { transform: rotate(180deg); }
 .fete-how .tel.fc-down .e { transform: rotate(180deg); }

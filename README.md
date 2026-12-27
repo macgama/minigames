@@ -37,6 +37,8 @@ Le routage se fait par `#/…` : aucune règle de réécriture serveur n’est n
 
 `npx vite --port 5173`, puis `node scripts/test-points-fete.mjs` : des joueurs robots jouent toutes les épreuves, recomptent les points et signalent toute attribution fausse. `OPT='{"bonus":true}'`, `'{"ghost":true}'` (joueuse absente) ou `'{"slow":true}'` pour choisir la variante. À relancer après chaque changement d’une épreuve ; une nouvelle épreuve doit y être ajoutée.
 
+`node scripts/test-fuites-styles.mjs` : les styles du Mode Fête restent chargés quand on le quitte ; ce robot enchaîne toutes les fiches et tous les jeux et signale chaque règle de `fete*.css` qui les touche. Un décor s’écrit `.nom:where(.fete-field) …`, jamais `.nom …` seul.
+
 ## Version anglaise
 
 Le site est aussi en anglais britannique (bouton FR / EN, `?lang=en`, ou langue du navigateur). Les jeux restent écrits en français et sont traduits à l’affichage par `src/core/i18n.js` avec le dictionnaire `src/i18n/en.js`. `npm run i18n` liste les textes sans traduction. Voir [docs/TRADUCTION.md](docs/TRADUCTION.md).

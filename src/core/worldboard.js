@@ -199,6 +199,6 @@ export function worldPanels(el, meta, mode, fmt) {
       if (v.total) count.textContent = `${v.total} joueur${v.total > 1 ? 's' : ''}`;
       body.replaceChildren(...(v.total ? boardRows(v, f) : [h('p.faint', 'Aucun score pour l’instant : ouvre le classement !')]));
     })();
-    return h('div.board', h('div.board-head', h('b', b.kind === 'top' ? '🌍 Records du monde' : '📅 Aujourd’hui'), label && h('small.faint', label), count), body);
+    return h('div.world-board', h('div.board-head', h('b', b.kind === 'top' ? '🌍 Records du monde' : '📅 Aujourd’hui'), label && h('small.faint', label), count), body);
   }));
 }

@@ -85,7 +85,7 @@ export function mountGame(root, meta, party = null) {
     const modeDesc = h('p.faint', { style: { fontSize: '14px', minHeight: '1.2em' } });
     const paintModeDesc = () => { modeDesc.textContent = meta.modes?.find((m) => m.id === mode)?.desc || ''; paintBoards(); };
     // médailles, record personnel et classements du mode choisi
-    const mine = h('div.mine'), panels = h('div.boards');
+    const mine = h('div.own-best'), panels = h('div.world-boards');
     const paintBoards = () => {
       const board = boardOfMode(meta, mode), f = fmtOf(meta);
       const own = recordOfMode(meta, mode); // undefined : mode à plusieurs, sans record
