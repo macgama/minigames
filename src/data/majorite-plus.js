@@ -1,7 +1,7 @@
 // Sondages supplémentaires pour Majorité (et le Mode Fête) : [question, [choix…]]
 export const Q_PLUS = [
   ['Tu préfères…', ['🏙️ Vivre en ville', '🌾 Vivre à la campagne']], ['Le matin…', ['⏰ Debout dès le réveil', '😴 Encore 5 minutes']],
-  ['Ton repas de fête ?', ['🧀 Raclette', '🫕 Fondue', '🍕 Pizza', '🍣 Sushis']], ['Plutôt…', ['📞 Appeler', '💬 Écrire un message']],
+  ['Ton repas de fête ?', ['🧀 Raclette', '🍲 Couscous', '🍕 Pizza', '🍣 Sushis']], ['Le plat à goûter une fois dans sa vie ?', ['🍟 Poutine du Québec', '🐟 Thiéboudiène du Sénégal', '🦪 Moules-frites de Belgique', '🥘 Tajine du Maroc']], ['Vacances de rêve ?', ['🏝️ Tahiti', '🐪 Le Sahara', '❄️ Le Québec en hiver', '🏔️ Les Alpes']], ['Tu préfères danser sur…', ['🪘 De la rumba congolaise', '🎺 Du zouk', '🎤 Du raï', '🎧 De l’électro']], ['Une boisson pour les amis ?', ['🍵 Thé à la menthe', '🌺 Jus de bissap', '☕ Café', '🍎 Jus de pomme']], ['Ton animal totem ?', ['🦁 Lion', '🦉 Harfang des neiges', '🐒 Lémurien', '🐻 Ours']], ['Plutôt…', ['📞 Appeler', '💬 Écrire un message']],
   ['Le meilleur goûter ?', ['🍞 Pain-chocolat', '🍎 Un fruit', '🍪 Des biscuits', '🥨 Du salé']], ['Pour un week-end…', ['🏕️ Camping', '🏨 Hôtel', '🏠 Rester chez soi']],
   ['Tu préfères…', ['🐬 Nager avec les dauphins', '🦅 Voler avec les aigles']], ['Ton super-transport ?', ['🛸 Soucoupe volante', '🚀 Fusée', '🧹 Balai magique', '🐉 Dragon']],
   ['La pire corvée ?', ['🧺 Le linge', '🍽️ La vaisselle', '🧹 L’aspirateur', '🛒 Les courses']], ['Tu préfères avoir…', ['🦒 Un cou de girafe', '🐘 Une trompe d’éléphant']],
