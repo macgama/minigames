@@ -5,6 +5,7 @@ import { sfx } from '../core/sfx.js';
 import { confetti, toast } from '../core/fx.js';
 import { t, isEn } from '../core/i18n.js';
 import { PERSOS } from '../data/personnages.js';
+import { partyCount } from './themes.js';
 
 export const TEAMS = [{ name: 'Équipe Rouge', c: '#ff5c7a', e: '🔴' }, { name: 'Équipe Bleue', c: '#3a8bff', e: '🔵' }];
 const MEDAL = ['🥇', '🥈', '🥉'];
@@ -219,7 +220,7 @@ export async function souvenir({ groups, ranked, titles, headline }) {
     text(a.icon, x + cw - 40 * k, y + 38 * k, 36 * k, { raw: true });
   }
   g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, H - 118, W, 118);
-  text('minigames.manigames.online', W / 2, H - 76, 40, { raw: true }); text('100 mini-jeux gratuits, vos téléphones comme manettes', W / 2, H - 34, 25, { color: '#c9c4ee', weight: 600 });
+  text('minigames.manigames.online', W / 2, H - 76, 40, { raw: true }); text(`${partyCount()} mini-jeux gratuits, vos téléphones comme manettes`, W / 2, H - 34, 25, { color: '#c9c4ee', weight: 600 });
   return c;
 }
 export function shrink(canvas, w, q = 0.78) {

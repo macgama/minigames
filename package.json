@@ -1,7 +1,7 @@
 {
   "name": "manigames",
   "version": "0.1.0",
-  "description": "Manigames : 20 mini-jeux web (PWA)",
+  "description": "Minigames par ManiGames : mini-jeux web et Mode Fête (PWA)",
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",

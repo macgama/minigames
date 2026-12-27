@@ -132,7 +132,7 @@ function summary(d) {
   const s = {
     'Niveau': levelInfo(xp).lvl,
     'Parties jouées': t.games || 0,
-    'Jeux essayés': `${(t.played || []).length} / ${GAMES.length}`,
+    'Jeux essayés': `${(t.played || []).filter((id) => id !== 'mode-fete').length} / ${GAMES.length - 1}`, // sans l'entrée Mode Fête
     'Médailles d’or': gold,
     'Succès': ach,
   };
