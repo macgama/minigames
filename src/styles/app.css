@@ -281,3 +281,15 @@ kbd.key { display: inline-grid; place-items: center; min-width: 1.7em; height: 1
 .player-row > .input { flex: 1; min-width: 0; width: 0; }
 /* Lien « Tous les jeux » : cible tactile d'au moins 40 px */
 .back-link { min-height: 40px; padding: 8px 4px 8px 0; margin-bottom: 12px; }
+
+/* Fiche d'un jeu : infos, record et classements */
+.facts { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.mine { display: grid; gap: 10px; }
+.mine:empty, .boards:empty { display: none; }
+.boards { display: grid; gap: 10px; text-align: left; }
+.boards h3 { font-size: 18px; text-align: center; margin-top: 6px; }
+.board { display: grid; gap: 6px; padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, .05); border: 1px solid var(--border); }
+.board-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.board-head small:last-child { margin-left: auto; }
+.board-rows { display: grid; gap: 4px; font-size: 15px; }
+.board-level { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; padding: 2px 8px; }

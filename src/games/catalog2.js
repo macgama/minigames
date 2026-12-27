@@ -123,7 +123,7 @@ export const NEW_GAMES = [
     medals: { default: [1, 3, 5, 7], normal: [1, 3, 5, 7], expert: [1, 3, 5, 7] }, fmt: (v) => `+${v}`, fmtGap: (v) => `${v} but${v > 1 ? 's' : ''} d’écart`,
     feats: { blanchi: F('🧱', 'Le mur', 'Gagne 7 à 0'), expert: F('🏆', 'Champion de bar', 'Bats l’ordi expert'), canon: F('💥', 'Boulet de canon', 'Un tir ultra rapide qui marque') },
     load: () => import('./air-hockey.js') },
-  { id: 'calcul-rush', num: 38, title: 'Calcul Mental Rush', emoji: '➗', c1: '#ffd23f', c2: '#ff4f4f', cat: ['solo', 'enligne'], players: '1', duration: '60 s',
+  { id: 'calcul-rush', num: 38, title: 'Calcul Mental Rush', emoji: '➗', c1: '#ffd23f', c2: '#ff4f4f', cat: ['solo', 'enligne'], players: '1+', duration: '60 s',
     tagline: '60 secondes, des calculs de plus en plus corsés. Ton cerveau tient le rythme ?',
     rules: ['Tape le résultat avec le pavé (ou le clavier). Pas besoin de valider.', 'Les opérations se corsent par paliers : +, −, ×, ÷, puis les grands nombres.', 'Série de bonnes réponses = combo ×2. Passer coûte 2 s.'],
     modes: [{ id: 'classic', label: 'Rush 60 s', desc: 'Toutes les opérations.' }, { id: 'online', label: '🛰️ En ligne', desc: 'La même partie que les autres joueurs connectés, classement en direct.' }, { id: 'tables', label: 'Tables', desc: 'Les tables de multiplication, en mode rapide.' }, { id: 'survie', label: 'Survie', desc: 'Sans chrono, 3 erreurs max.' }, { id: 'jour', label: 'Rush du jour', desc: 'Les mêmes calculs pour tout le monde aujourd’hui.' }],
@@ -141,6 +141,5 @@ export const NEW_GAMES = [
     tagline: 'Les loups chassent la nuit, le village vote le jour. Une partie en 5 minutes.',
     rules: ['Chacun découvre son rôle en secret : loup, voyante, sorcière, chasseur ou villageois.', 'La nuit, on se passe le téléphone : chacun fait son action (même les villageois, pour ne rien trahir).', 'Le jour : 90 secondes de débat, puis vote. Le village gagne si les loups sont éliminés.'],
     modes: [{ id: 'classic', label: 'Classique', desc: 'Loups, voyante et villageois.' }, { id: 'complet', label: 'Complet', desc: 'Avec sorcière et chasseur.' }],
-    online: 'Prototype : un téléphone qu’on se passe. Version « un téléphone par joueur » : relais en ligne à ajouter (comme le Mode Fête).',
     load: () => import('./loup-garou.js') },
 ];

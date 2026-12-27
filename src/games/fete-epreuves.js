@@ -51,7 +51,7 @@ const GOBELETS = CASES.map((c, i) => ({ ...c, t: `Gobelet ${i + 1}`, s: String(i
 const COINS = CASES.map((c, i) => ({ ...c, t: ['Haut gauche', 'Haut droite', 'Bas gauche', 'Bas droite'][i] }));
 const POISSONS = ['🐟', '🐠', '🐡', '🦑', '🦐', '🦀', '🐙', '🥾'];
 const CONSIGNES = ['✋ Change de main !', '👋 Fais coucou avec l’autre main !', '🎶 Fredonne une chanson !', '👃 Touche ton nez !', '🙈 Ferme les yeux 3 secondes !', '🤝 Serre la main de quelqu’un !', '😛 Tire la langue à ton voisin !'];
-const CONSIGNES_DEBOUT = ['🧍 Lève-toi !', '🔄 Fais un tour sur toi-même !', '🦩 Tiens-toi sur un pied !', '👣 Fais trois pas !'];
+const CONSIGNES_DEBOUT = ['🧍 Lève-toi !', '🔄 Fais un tour sur toi-même !', '🦩 Tiens-toi sur un pied !', '👣 Fais trois pas !', '🙆 Lève le téléphone au-dessus de ta tête !', '👇 Touche le sol avec l’autre main !', '🦵 Accroupis-toi, puis relève-toi !', '💃 Danse sur place !'];
 
 /** Poupée de « 1, 2, 3 soleil » : de dos, puis de face. */
 export const POUPEE = (front) => `<svg viewBox="0 0 120 190" aria-hidden="true"><path d="M38 96 L82 96 L104 170 L16 170Z" fill="#ff8a00"/><path d="M40 92h40l6 26H34z" fill="#ffe600"/><path d="M44 168v18M76 168v18" stroke="#ffd9b8" stroke-width="11" stroke-linecap="round"/><path d="M36 102 L18 134M84 102 L102 134" stroke="#ffe600" stroke-width="11" stroke-linecap="round"/><circle cx="18" cy="52" r="15" fill="#2a1a14"/><circle cx="102" cy="52" r="15" fill="#2a1a14"/><circle cx="60" cy="52" r="40" fill="${front ? '#ffd9b8' : '#2a1a14'}"/>${front
@@ -408,7 +408,9 @@ export function epreuves(k) {
 
   // 🥚 L'œuf sur la cuillère
   async function oeuf() {
-    const MAX = 45000, orders = slow() ? CONSIGNES : [...CONSIGNES, ...CONSIGNES_DEBOUT];
+    const MAX = 45000;
+    // deux consignes faciles, puis surtout celles qui font bouger ; en Tranquille, on reste assis (la dernière de la liste sort en premier)
+    const draw = () => { const easy = shuffle(CONSIGNES); return slow() ? easy : [...shuffle([...CONSIGNES_DEBOUT, ...easy.slice(2, 4)]), ...easy.slice(0, 2)]; };
     scene.replaceChildren(banner('🥚 Téléphone à plat dans la main !'), h('p.muted', 'L’écran vers le plafond, comme une cuillère.'));
     padState({ phase: 'pause', text: '🥚 Pose ton téléphone à plat dans ta main' }); await ctx.wait(calm(2200)); if (!ctx.alive) return [];
     const list = await phones({ game: 'oeuf', max: MAX }); if (!ctx.alive || !list) return list ? [] : fin(() => null, () => '');
@@ -418,10 +420,10 @@ export function epreuves(k) {
     const smash = (p) => { if (out.has(p) || !list.includes(p)) return; out.set(p, now() - t0); p.st.outs++; eggs.smash(p); sfx.bad(); };
     k.live((p, m) => { if (!list.includes(p) || out.has(p)) return; if (m.out) { smash(p); return; } eggs.roll(p, Number(m.x) || 0, Number(m.y) || 0); });
     const over = () => { list.forEach((p) => { if (p.gone) smash(p); }); return list.length - out.size <= (list.length > 1 ? 1 : 0); };
-    let pool = shuffle(orders);
+    let pool = draw();
     for (let i = 0; !over() && now() - t0 < MAX; i++) {
-      if (i) { if (!pool.length) pool = shuffle(orders); order.textContent = pool.pop(); order.animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.1)' }, { transform: 'none' }], { duration: 400 }); sfx.pop(); }
-      const next = now() + (i ? 6000 : 4000);
+      if (i) { if (!pool.length) pool = draw(); order.textContent = pool.pop(); order.animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.1)' }, { transform: 'none' }], { duration: 400 }); sfx.pop(); }
+      const next = now() + (slow() ? (i ? 6000 : 4000) : i < 3 ? 4500 : 3800);
       while (ctx.alive && now() < next && !over() && now() - t0 < MAX) { clock.textContent = `${Math.floor((now() - t0) / 1000)} s`; await ctx.wait(200); }
       if (!ctx.alive) return [];
     }

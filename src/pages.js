@@ -199,7 +199,7 @@ function dashboard() {
   return h('div.dash',
     h('a.panel.profile-card', { href: '#/profil', style: { textDecoration: 'none' } },
       h('div.profile-top', h('span.avatar', p.avatar), h('div.who', h('b', p.name || 'Choisis ton pseudo'), h('span.muted', `Niveau ${p.lvl} · ${p.title}`))),
-      h('div', h('div.bar.xp-bar', h('i', { style: { width: (p.pct * 100) + '%' } })), h('small.faint', `${p.into} / ${p.need} XP avant le niveau ${p.lvl + 1}`)),
+      h('div', h('div.bar.xp-bar', h('i', { style: { width: (p.pct * 100) + '%' } })), h('small.faint', p.max ? `Niveau maximum atteint · ${p.xp} XP` : `${p.into} / ${p.need} XP avant le niveau ${p.lvl + 1}`)),
       h('div.stat-row', h('span.chip', s.n > 0 ? `🔥 ${s.n} jour${s.n > 1 ? 's' : ''} de suite` : '🔥 Lance ta série'), MEDALS.map((m, i) => h('span.chip', `${m.icon} ${mc[i]}`)))),
     h('div.panel.quests-card',
       h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '10px' } }, h('b', { style: { fontSize: '18px' } }, '📜 Quêtes du jour'), h('span.faint', `${doneN}/3`)),
