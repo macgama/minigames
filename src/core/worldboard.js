@@ -9,7 +9,7 @@
  *
  * Tout est facultatif : hors ligne ou serveur injoignable, les jeux marchent comme avant, sans classement mondial.
  */
-import { isEn } from './i18n.js';
+import { nth } from './i18n.js';
 import { h } from './dom.js';
 import { onlineName } from './who.js';
 import { boardsOf, gameOfBoard, hasWorld, worldBoardId } from './world-catalog.js';
@@ -67,14 +67,13 @@ export const fetchBoard = (board, me = account()?.id || playerId()) => call(`/bo
 export const fetchGhosts = (board) => call(`/ghosts/${board}?me=${encodeURIComponent(playerId())}`, null, 4000);
 export const submitGhost = (board, value, path) => send('/ghost', { board, value, path });
 
-const ord = (n) => (isEn ? n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th') : n === 1 ? '1er' : `${n}e`);
 
 /** Lignes d'un classement : les n premiers, et le joueur s'il est plus loin. */
 function boardRows(v, fmt, n = 5) {
   const rows = v.top.slice(0, n);
   if (v.me && !rows.some((r) => r.me)) rows.push({ rank: v.me.rank, name: onlineName(), value: v.me.value, me: true, gap: v.me.rank > n + 1 });
   return rows.map((r) => h('div', { style: { display: 'grid', gridTemplateColumns: '42px 1fr auto', gap: '8px', padding: '4px 8px', borderRadius: '10px', marginTop: r.gap ? '6px' : 0, background: r.me ? 'var(--brand-1)' : 'transparent', color: r.me ? '#fff' : 'inherit' } },
-    h('b', r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : ord(r.rank)), h('span', { translate: 'no', style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, r.name), h('span', fmt(r.value))));
+    h('b', r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : nth(r.rank)), h('span', { translate: 'no', style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, r.name), h('span', fmt(r.value))));
 }
 
 /**
@@ -99,7 +98,7 @@ export function worldBlock(board, { send = null, fmt = String, title = '🌍 Cla
     if (!v) { status.textContent = 'Classement mondial injoignable pour le moment.'; return; }
     list.replaceChildren(...boardRows(v, fmt));
     if (v.me || v.pending) {
-      status.textContent = v.me ? `Ton score inscrit : ${ord(v.me.rank)} sur ${v.total}. Sans le jeu complet, un seul score compte par classement.` : 'Ton score inscrit attend une vérification. Sans le jeu complet, un seul score compte par classement.';
+      status.textContent = v.me ? `Ton score inscrit : ${nth(v.me.rank)} sur ${v.total}. Sans le jeu complet, un seul score compte par classement.` : 'Ton score inscrit attend une vérification. Sans le jeu complet, un seul score compte par classement.';
       box.append(buy());
       return;
     }
@@ -114,7 +113,7 @@ export function worldBlock(board, { send = null, fmt = String, title = '🌍 Cla
     const v = await fetchBoard(board);
     if (!v) { status.textContent = 'Classement mondial injoignable pour le moment.'; return; }
     if (r?.guest) {
-      status.textContent = `Tu serais ${ord(r.rank)} sur ${r.total}. Il faut un compte gratuit pour entrer au classement.`;
+      status.textContent = `Tu serais ${nth(r.rank)} sur ${r.total}. Il faut un compte gratuit pour entrer au classement.`;
       if (accountReady()) {
         box.append(join);
         const off = onAccountChange(() => { if (!box.isConnected) return off(); if (!account()) return; off(); join.remove(); status.textContent = 'Envoi au classement mondial…'; run(); });
@@ -123,7 +122,7 @@ export function worldBlock(board, { send = null, fmt = String, title = '🌍 Cla
       status.textContent = 'Tu as déjà inscrit un score ici. Sans le jeu complet, un seul score compte par classement.';
       box.append(buy());
     } else if (r?.pending || v.pending) status.textContent = 'Score exceptionnel ! Il entrera au classement après une vérification.';
-    else status.textContent = v.me ? `Tu es ${ord(v.me.rank)} sur ${v.total} joueur${v.total > 1 ? 's' : ''}.` : `${v.total} joueur${v.total > 1 ? 's' : ''} classé${v.total > 1 ? 's' : ''}.`;
+    else status.textContent = v.me ? `Tu es ${nth(v.me.rank)} sur ${v.total} joueur${v.total > 1 ? 's' : ''}.` : `${v.total} joueur${v.total > 1 ? 's' : ''} classé${v.total > 1 ? 's' : ''}.`;
     list.replaceChildren(...boardRows(v, fmt));
     const got = v.me && achList(noteWorldRank(board, v.me.rank, v.total)); if (got) box.append(got);
   };

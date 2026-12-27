@@ -1,5 +1,6 @@
 /** Page « Défi du jour » (#/defi) : jeu du jour, classement, podium d'hier, récompenses. */
 import { h, clear } from './core/dom.js';
+import { LOCALE } from './core/i18n.js';
 import { icon } from './icons.js';
 import { topbar } from './pages.js';
 import { account, accountReady, openAccount } from './core/compte.js';
@@ -7,7 +8,7 @@ import { todayKey } from './core/rng.js';
 import { defiDuJour, defiGame, defiStandings, officialAt, trophies, REWARDS, REWARD_TEXT, DEFI_AVATARS, defiAvatarOpen } from './core/defi-jour.js';
 
 const fmtOf = (g) => (v) => (g.fmt ? g.fmt(v, 'jour') : String(v));
-const hour = (t) => new Date(t).toLocaleTimeString('fr-CH', { hour: '2-digit', minute: '2-digit' });
+const hour = (t) => new Date(t).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
 
 function rows(v, game, n) {
   const list = v.top.slice(0, n);

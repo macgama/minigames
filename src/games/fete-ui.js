@@ -3,7 +3,7 @@ import '../styles/fete.css';
 import { h } from '../core/dom.js';
 import { sfx } from '../core/sfx.js';
 import { confetti, toast } from '../core/fx.js';
-import { t, isEn } from '../core/i18n.js';
+import { t, LOCALE } from '../core/i18n.js';
 import { PERSOS } from '../data/personnages.js';
 import { partyCount } from './themes.js';
 
@@ -187,7 +187,7 @@ export async function souvenir({ groups, ranked, titles, headline }) {
     g.restore(); g.lineWidth = Math.max(4, r / 11); g.strokeStyle = p.color; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
   };
   text('Notre soirée Minigames', W / 2, 74, 58);
-  text(new Date().toLocaleDateString(isEn ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }), W / 2, 130, 30, { color: '#c9c4ee', weight: 600, raw: true });
+  text(new Date().toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' }), W / 2, 130, 30, { color: '#c9c4ee', weight: 600, raw: true });
   text(headline, W / 2, 198, 46, { color: '#ffd23f' });
   // podium
   const base = 830, colW = 310, spec = { 1: { x: W / 2, h: 230, c: ['#ffe27a', '#e0a800'] }, 2: { x: W / 2 - colW - 10, h: 160, c: ['#e8edf7', '#98a4bd'] }, 3: { x: W / 2 + colW + 10, h: 110, c: ['#f0b07a', '#b26a34'] } };

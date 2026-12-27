@@ -10,7 +10,7 @@ import { installPrompt } from './pwa.js';
 import { profile, saveProfile, streak, dailyQuests, questLabel, questGoal, bestMedal, MEDALS, medalCount, ACHIEVEMENTS, unlockedAchievements, AVATARS } from './core/progress.js';
 import { account, accountStatus, accountReady, openAccount } from './core/compte.js';
 import { isAdmin } from './core/admin.js';
-import { lang, setLang, t } from './core/i18n.js';
+import { lang, LANGS, LANG_NAMES, LOCALE, setLang, t } from './core/i18n.js';
 import { crown, defiDuJour, trophies, DEFI_AVATARS, defiAvatarOpen, REWARDS } from './core/defi-jour.js';
 
 export function topbar() {
@@ -29,11 +29,11 @@ export function topbar() {
 /** Couronne du Défi du jour sur l'avatar (24 h pour les 3 premiers). */
 const crownClass = () => { const r = crown(); return r ? `crowned r${r}` : ''; };
 
-/** Bascule de langue FR / EN (le texte du bouton n'est jamais traduit). */
+/** Choix de la langue (jamais traduit) : le code de la langue active, et la liste au toucher. */
 function langButton() {
-  const other = lang === 'en' ? 'fr' : 'en';
-  return h('button.btn.btn-sm.btn-ghost.tb-lang', { translate: 'no', onclick: () => setLang(other), title: other === 'en' ? 'English' : 'Français', 'aria-label': other === 'en' ? 'Switch to English' : 'Passer en français' },
-    other === 'en' ? 'EN' : 'FR');
+  return h('label.btn.btn-sm.btn-ghost.tb-lang', { translate: 'no' }, lang.toUpperCase(),
+    h('select', { 'aria-label': 'Langue / Language / Sprache / Lingua', onchange: (e) => setLang(e.target.value) },
+      LANGS.map((l) => h('option', { value: l, selected: l === lang }, LANG_NAMES[l]))));
 }
 
 /** Bouton du compte ManiGames (connexion partagée avec tous les jeux ManiGames). */
@@ -146,8 +146,8 @@ export function soloPage(root) {
     gameBrowser(SOLO, 'theme-solo')));
 }
 
-const fmtDate = (t) => new Date(t).toLocaleDateString('fr-CH', { day: 'numeric', month: 'long', year: 'numeric' });
-const fmtTime = (t) => new Date(t).toLocaleString('fr-CH', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
+const fmtDate = (t) => new Date(t).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
+const fmtTime = (t) => new Date(t).toLocaleString(LOCALE, { weekday: 'long', hour: '2-digit', minute: '2-digit' });
 let busy = '';
 
 function offers() {
@@ -262,7 +262,7 @@ export function profilePage(root) {
       h('h2', { style: { fontSize: '22px' } }, 'Pseudo et avatar'),
       h('div', { style: { display: 'flex', gap: '8px' } }, nameIn, h('button.btn.btn-primary', { onclick: () => { saveProfile({ name: nameIn.value.trim() }); toast('Pseudo enregistré'); route(); } }, 'Enregistrer')),
       h('p.faint', 'Les avatars se débloquent en montant de niveau.'),
-      h('div.avatar-grid', AVATARS.map((a) => h('button', { 'aria-pressed': String(a.e === p.avatar), disabled: p.lvl < a.lvl, 'data-lvl': 'Niv. ' + a.lvl, 'aria-label': p.lvl < a.lvl ? `Avatar verrouillé, niveau ${a.lvl}` : `Choisir ${a.e}`, onclick: () => { saveProfile({ avatar: a.e }); route(); } }, a.e))),
+      h('div.avatar-grid', AVATARS.map((a) => h('button', { 'aria-pressed': String(a.e === p.avatar), disabled: p.lvl < a.lvl, 'data-lvl': t('Niv. ') + a.lvl, 'aria-label': p.lvl < a.lvl ? `Avatar verrouillé, niveau ${a.lvl}` : `Choisir ${a.e}`, onclick: () => { saveProfile({ avatar: a.e }); route(); } }, a.e))),
       h('p.faint', 'Personnages exclusifs : finis dans les 3 premiers du ', h('a', { href: '#/defi' }, 'Défi du jour'), '.'),
       h('div.avatar-grid', DEFI_AVATARS.map((a) => { const open = defiAvatarOpen(a); return h('button', { 'aria-pressed': String(a.e === p.avatar), disabled: !open, 'data-lvl': a.how, 'aria-label': open ? `Choisir ${a.e}` : `Avatar verrouillé : ${a.how}`, onclick: () => { saveProfile({ avatar: a.e }); route(); } }, a.e); })),
       trophies().podiums > 0 && h('div.stat-row', REWARDS.map((r, i) => h('span.chip', `${r.icon} ${trophies().counts[i]}`)), h('span.muted', 'Trophées du Défi du jour'))),

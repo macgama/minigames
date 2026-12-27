@@ -2,7 +2,7 @@ import { CARTES_PLUS } from '../data/fete-plus.js';
 import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
 import { teamGame } from './tour-equipe.js';
-import { isEn } from '../core/i18n.js';
+import { isEn, local } from '../core/i18n.js';
 import { CARDS_EN, CARTES_PLUS_EN } from '../data/en/mots-interdits-en.js';
 
 // mot | 5 mots interdits (les 3 premiers en mode facile)
@@ -76,9 +76,9 @@ Parachute|sauter|avion|tomber|ciel|voile
 Moustache|poils|nez|lèvre|barbe|homme
 Pyjama|dormir|nuit|lit|vêtement|rayé
 Banane|jaune|fruit|singe|éplucher|peau`;
-export const CARDS = (isEn ? CARDS_EN : CARDS_FR).split('\n').map((l) => { const [w, ...f] = l.split('|'); return { w, f }; });
+export const CARDS = local('interdits', isEn ? CARDS_EN : CARDS_FR).split('\n').map((l) => { const [w, ...f] = l.split('|'); return { w, f }; });
 
-for (const l of (isEn ? CARTES_PLUS_EN : CARTES_PLUS).split('\n')) { const [w, ...f] = l.split('|'); if (!CARDS.some((c) => c.w === w)) CARDS.push({ w, f }); }
+for (const l of local('interditsPlus', isEn ? CARTES_PLUS_EN : CARTES_PLUS).split('\n')) { const [w, ...f] = l.split('|'); if (!CARDS.some((c) => c.w === w)) CARDS.push({ w, f }); }
 export default {
   start(ctx) {
     const easy = ctx.mode === 'facile';

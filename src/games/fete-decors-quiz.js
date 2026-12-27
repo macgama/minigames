@@ -5,7 +5,7 @@
  */
 import '../styles/fete-decors-quiz.css';
 import { h } from '../core/dom.js';
-import { isEn } from '../core/i18n.js';
+import { lang } from '../core/i18n.js';
 import { avatar } from './fete-ui.js';
 import { deco } from './fete-decors.js';
 
@@ -29,7 +29,7 @@ const SCALE = (tilt) => svg('300 190', `<path d="M150 30v128" stroke="#ffd23f" s
 
 /** Pas de retour à la ligne juste avant « ? », « ! » ou « : ». En français seulement : la traduction a besoin du texte d'origine. */
 function insecable(el) {
-  if (isEn) return el;
+  if (lang !== 'fr') return el;
   const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   while (walk.nextNode()) { const n = walk.currentNode, t = n.data.replace(/ ([?!:;»])/g, '\u00a0$1').replace(/« /g, '«\u00a0'); if (t !== n.data) n.data = t; }
   return el;

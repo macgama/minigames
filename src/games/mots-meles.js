@@ -2,7 +2,7 @@ import { h } from '../core/dom.js';
 import { sfx, vibrate, tone } from '../core/sfx.js';
 import { makeRng } from '../core/rng.js';
 import { daySeed } from './kit.js';
-import { L } from '../core/i18n.js';
+import { L, local } from '../core/i18n.js';
 
 const THEMES_FR = {
   'Fruits': ['POMME', 'POIRE', 'CERISE', 'FRAISE', 'BANANE', 'ORANGE', 'CITRON', 'MANGUE', 'KIWI', 'PRUNE', 'ABRICOT', 'MELON', 'RAISIN', 'PECHE', 'FIGUE', 'ANANAS', 'MYRTILLE', 'GOYAVE'],
@@ -26,9 +26,9 @@ const THEMES_EN = {
   'Space': ['MOON', 'MARS', 'STAR', 'COMET', 'ROCKET', 'GALAXY', 'ORBIT', 'SATURN', 'VENUS', 'JUPITER', 'PLANET', 'NEBULA', 'METEOR', 'COSMOS', 'NEPTUNE', 'URANUS', 'SUN', 'ECLIPSE'],
   'Music': ['PIANO', 'GUITAR', 'VIOLIN', 'FLUTE', 'DRUM', 'HARP', 'TRUMPET', 'NOTE', 'RHYTHM', 'CHOIR', 'OPERA', 'CHORD', 'BASS', 'CYMBAL', 'TUBA', 'ORGAN', 'XYLOPHONE', 'BANJO'],
 };
-const THEMES = L({ fr: THEMES_FR, en: THEMES_EN });
+const THEMES = local('meles', L({ fr: THEMES_FR, en: THEMES_EN }));
 const DIRS = [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]];
-const ALPHA = L({ fr: 'AAAEEEEIIILLNNOORRSSTTUUBCDFGHJMPQVXYZK', en: 'AAAEEEEIIILNNOORRSSTTUBCDFGHKLMPRWYV' });
+const ALPHA = L({ fr: 'AAAEEEEIIILLNNOORRSSTTUUBCDFGHJMPQVXYZK', en: 'AAAEEEEIIILNNOORRSSTTUBCDFGHKLMPRWYV', de: 'EEEEEENNNNIIIRRSSTTAADDHHUULLGGCCMMOOBWFKZPV', it: 'AAAAEEEEIIIIOOOONNNRRTTLLSSCCDDUPMVGHFBQZ' });
 
 function build(R, size, count, theme) {
   for (let attempt = 0; attempt < 40; attempt++) {
