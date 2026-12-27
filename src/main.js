@@ -9,7 +9,9 @@ import { onAccountChange } from './core/compte.js';
 import { toast, confetti } from './core/fx.js';
 import { setupAccount } from './core/compte.js';
 import { initI18n } from './core/i18n.js';
+import { ensureStyles } from './core/styles.js';
 
+ensureStyles();
 const root = document.getElementById('app');
 let unmount = null, turn = 0;
 
