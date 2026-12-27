@@ -69,6 +69,11 @@ function mergeKey(key, a, b) {
     return { ...lo, ...hi, name: hi.name || lo.name || '', created: Math.min(a.created || Infinity, b.created || Infinity) || Date.now() };
   }
   if (key.startsWith('best:')) return better(key, a, b);
+  if (key === 'defi') { // parties et trophées du Défi du jour
+    const played = { ...b.played, ...a.played };
+    for (const d in played) if (b.played?.[d]?.done) played[d] = { ...played[d], done: true };
+    return { played, won: { ...b.won, ...a.won } };
+  }
   if (key === 'totals') return { games: Math.max(a.games || 0, b.games || 0), multi: Math.max(a.multi || 0, b.multi || 0), played: union(a.played, b.played) };
   if (key === 'ach') { const o = { ...b, ...a }; for (const k in b) if (a[k]) o[k] = Math.min(a[k], b[k]); return o; }
   if (key === 'featdefs') return { ...b, ...a };

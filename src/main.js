@@ -2,14 +2,18 @@ import './styles/base.css';
 import './styles/app.css';
 import { byId } from './games/index.js';
 import { mountGame } from './shell.js';
-import { home, premiumPage, profilePage, setRerender } from './pages.js';
+import { home, soloPage, premiumPage, profilePage, setRerender } from './pages.js';
+import { defiPage } from './defi-page.js';
+import { claimDefi, REWARDS } from './core/defi-jour.js';
 import { setupPWA, installPrompt } from './pwa.js';
 import { isPremium, setupShop, refreshShop, onShopChange, handleReturn } from './core/premium.js';
 import { onAccountChange } from './core/compte.js';
 import { toast, confetti } from './core/fx.js';
 import { setupAccount } from './core/compte.js';
 import { initI18n } from './core/i18n.js';
+import { ensureStyles } from './core/styles.js';
 
+ensureStyles();
 const root = document.getElementById('app');
 let unmount = null, turn = 0;
 
@@ -22,8 +26,10 @@ function route() {
   if (page === 'jeu' && byId(arg)) { unmount = mountGame(root, byId(arg)); return; }
   if (page === 'manette') { import('./games/mode-fete.js').then((m) => { if (mine === turn) unmount = m.controller(root, new URLSearchParams(hash.split('?')[1] || '')); }); return; }
   if (page === 'distance') { import('./games/fete-distance.js').then((m) => { if (mine === turn) unmount = m.distance(root, new URLSearchParams(hash.split('?')[1] || '')); }); return; }
+  if (page === 'solo') return soloPage(root);
   if (page === 'premium') return premiumPage(root);
   if (page === 'stats' || page === 'profil') return profilePage(root);
+  if (page === 'defi') { unmount = defiPage(root); return; }
   home(root);
 }
 initI18n().catch(() => {}).then(start);
@@ -42,6 +48,17 @@ function start() {
   onShopChange(rerender);
   let lastAcc;
   onAccountChange(() => { const id = window.ManiGames?.account?.id || null; if (id !== lastAcc) { lastAcc = id; refreshShop(); } });
+  // récompenses du Défi du jour : au lancement puis à chaque retour sur l'accueil ou la page du défi
+  const claim = () => {
+    if (/^#\/?(jeu|manette|distance)\b/.test(location.hash)) return;
+    claimDefi().then((got) => {
+      if (!got.length) return;
+      const { rank, game } = got[got.length - 1], r = REWARDS[rank - 1];
+      rerender(); confetti();
+      toast(rank === 1 ? `🥇 Tu as gagné le Défi du jour, ${game.title} ! +${r.xp} XP` : `${r.icon} Tu finis ${rank}e du Défi du jour, ${game.title} ! +${r.xp} XP`, 6000);
+    }).catch(() => {});
+  };
+  claim(); addEventListener('hashchange', claim);
   // retour de la page de paiement Stripe
   if (new URLSearchParams(location.search).has('achat')) {
     const wait = setTimeout(() => toast('Paiement reçu, activation en cours…'), 600);

@@ -24,4 +24,3 @@ export function submitScore(id, score, display, lowerIsBetter = false, replay = 
   store.set('plays:' + id, plays);
   return { isRecord: better && !!prev, isFirst: !prev, prev, plays };
 }
-export const totalPlays = (ids) => ids.reduce((n, id) => n + store.get('plays:' + id, 0), 0);

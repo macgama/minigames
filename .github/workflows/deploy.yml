@@ -35,8 +35,7 @@ jobs:
           fi
           DEST="${DEST:-sites/minigames.manigames.online}"
           sudo apt-get update -qq && sudo apt-get install -y -qq lftp
-          # Pas de --delete : rien n'est effacé sur le serveur, les fichiers sont seulement ajoutés ou remplacés.
-          lftp -u "$USER","$PASS" "sftp://$HOST" -e "set sftp:auto-confirm yes; set net:timeout 20; set net:max-retries 3; set cmd:fail-exit yes; cd $DEST; mirror -R --verbose dist/ ./; bye"
+          lftp -u "$USER","$PASS" "sftp://$HOST" -e "set sftp:auto-confirm yes; set net:timeout 20; set net:max-retries 3; set cmd:fail-exit yes; cd $DEST; source scripts/deploy.lftp; bye"
       - name: Vérifier le site en ligne
         run: |
           sleep 5

@@ -68,10 +68,10 @@ export const EXTRAS = {
   },
   'daily-defi': {
     rules: ['Trouve le code secret en un minimum d’essais.', '✅ bonne couleur bien placée, 🟡 bonne couleur mal placée. Les couleurs absentes sont barrées ✕.', 'Un nouveau code chaque jour à minuit, le même pour tout le monde. Garde ta série 🔥 !'],
-    modes: [{ id: 'jour', label: 'Défi du jour', desc: '4 couleurs, 6 essais. Le même code pour tous.' }, { id: 'expert', label: 'Expert du jour', desc: '5 couleurs, 7 essais. Pour les cerveaux chauds.' }, { id: 'libre', label: 'Entraînement', desc: 'Codes au hasard, à volonté, avec 2 indices.' }],
+    modes: [{ id: 'jour', label: 'Code du jour', desc: '4 couleurs, 6 essais. Le même code pour tous.' }, { id: 'expert', label: 'Expert du jour', desc: '5 couleurs, 7 essais. Pour les cerveaux chauds.' }, { id: 'libre', label: 'Entraînement', desc: 'Codes au hasard, à volonté, avec 2 indices.' }],
     medals: { default: [1, 3, 4, 5], expert: [1, 3, 5, 6], libre: [1, 3, 4, 5] },
     fmt: (v, b) => (v <= 0 ? 'raté' : `en ${(b === 'expert' ? 8 : 7) - v}`), fmtGap: (v) => `${v} essai${v > 1 ? 's' : ''} de moins`,
-    feats: { devin: { icon: '🔮', name: 'Devin', desc: 'Trouve un code en 2 essais, sans indice' }, expert: { icon: '🧠', name: 'Expert', desc: 'Réussis un défi Expert' }, semaine: { icon: '📅', name: 'Une semaine pile', desc: 'Série de 7 défis du jour réussis' } },
+    feats: { devin: { icon: '🔮', name: 'Devin', desc: 'Trouve un code en 2 essais, sans indice' }, expert: { icon: '🧠', name: 'Expert', desc: 'Réussis un défi Expert' }, semaine: { icon: '📅', name: 'Une semaine pile', desc: 'Série de 7 codes du jour réussis' } },
   },
   'echo-rythmique': {
     rules: ['Écoute et regarde la séquence, puis rejoue-la.', 'Une note de plus à chaque tour. Le tempo accélère tous les 5 paliers.', 'Une 2e chance par partie en solo. En duel, chacun ajoute une note pour piéger l’autre.'],
