@@ -12,20 +12,24 @@ export const MEDALS = [
   { id: 3, name: 'Or', icon: '🥇', color: '#ffc94a', xp: 60 },
   { id: 4, name: 'Platine', icon: '💎', color: '#7fe7ff', xp: 120 },
 ];
-export const TITLES = ['Débutant·e', 'Curieux·se', 'Habitué·e', 'Joueur·se', 'Compétiteur·rice', 'Expert·e', 'Virtuose', 'Maître', 'Grand maître', 'Légende'];
+export const TITLES = ['Débutant·e', 'Curieux·se', 'Habitué·e', 'Joueur·se', 'Compétiteur·rice', 'Expert·e', 'Virtuose', 'Maître', 'Grand maître', 'Légende',
+  'Prodige', 'Champion·ne', 'Superstar', 'Phénomène', 'Titan', 'Icône', 'Génie', 'Mythe', 'Immortel·le', 'Légende ultime'];
+export const MAX_LEVEL = 60; // un titre tous les 3 niveaux
 export const AVATARS = [
   { e: '🦊', lvl: 1 }, { e: '🐼', lvl: 1 }, { e: '🐸', lvl: 1 }, { e: '🐙', lvl: 1 },
   { e: '🦁', lvl: 3 }, { e: '🐯', lvl: 4 }, { e: '🦄', lvl: 5 }, { e: '🐲', lvl: 7 },
   { e: '🤖', lvl: 9 }, { e: '👽', lvl: 11 }, { e: '🦖', lvl: 13 }, { e: '🧙', lvl: 15 },
   { e: '🥷', lvl: 18 }, { e: '👑', lvl: 20 }, { e: '🐉', lvl: 25 }, { e: '🌟', lvl: 30 },
+  { e: '🐺', lvl: 35 }, { e: '🧜', lvl: 40 }, { e: '🧞', lvl: 45 }, { e: '🧚', lvl: 50 }, { e: '🪐', lvl: 55 }, { e: '🏆', lvl: 60 },
 ];
 
 /* ---------- Profil, XP, niveau ---------- */
 export const xpForLevel = (lvl) => Math.round(80 * Math.pow(lvl - 1, 1.45)); // XP cumulée pour atteindre lvl
 export function levelInfo(xp) {
-  let lvl = 1; while (xp >= xpForLevel(lvl + 1)) lvl++;
+  let lvl = 1; while (lvl < MAX_LEVEL && xp >= xpForLevel(lvl + 1)) lvl++;
   const a = xpForLevel(lvl), b = xpForLevel(lvl + 1);
-  return { lvl, into: xp - a, need: b - a, pct: (xp - a) / (b - a), title: TITLES[Math.min(TITLES.length - 1, Math.floor((lvl - 1) / 3))] };
+  const max = lvl === MAX_LEVEL; // niveau maximum : barre pleine, l'XP continue de s'accumuler
+  return { lvl, max, into: xp - a, need: b - a, pct: max ? 1 : (xp - a) / (b - a), title: TITLES[Math.min(TITLES.length - 1, Math.floor((lvl - 1) / 3))] };
 }
 export function profile() {
   const p = store.get('profile', null) || { name: '', avatar: '🦊', xp: 0, created: Date.now() };
@@ -113,6 +117,20 @@ export const ACHIEVEMENTS = [
   { id: 'challenger', icon: '⚔️', name: 'Provocateur·rice', desc: 'Envoie un défi à un·e ami·e' },
   { id: 'duelist', icon: '🤺', name: 'Défi relevé', desc: 'Bats le score d’un défi reçu' },
   { id: 'party', icon: '🎉', name: 'Âme de la fête', desc: 'Termine 5 parties à plusieurs' },
+  { id: 'fete1', icon: '🎊', name: 'Premier Mode Fête', desc: 'Termine une soirée Mode Fête avec ton téléphone' },
+  { id: 'fete10', icon: '🪩', name: 'Pilier de soirée', desc: 'Termine 10 soirées Mode Fête' },
+  { id: 'fetewin', icon: '🏆', name: 'Star de la soirée', desc: 'Gagne une soirée Mode Fête (2 joueurs ou plus)' },
+  { id: 'fetepod', icon: '🥉', name: 'Sur le podium', desc: 'Finis dans les 3 premiers d’une soirée de 4 joueurs ou plus' },
+  { id: 'fetefar', icon: '📡', name: 'Fête sans frontières', desc: 'Termine une soirée Mode Fête à distance' },
+  { id: 'fete25', icon: '🎲', name: 'Touche-à-tout', desc: 'Joue à 25 jeux différents en Mode Fête' },
+  { id: 'fete75', icon: '🎪', name: 'Infatigable', desc: 'Joue à 75 jeux différents en Mode Fête' },
+  { id: 'fete135', icon: '🌠', name: 'Encyclopédie de la fête', desc: 'Joue à 135 jeux différents en Mode Fête' },
+  { id: 'net1', icon: '🛰️', name: 'Victoire en ligne', desc: 'Gagne en ligne contre un vrai joueur' },
+  { id: 'net10', icon: '🥊', name: 'Terreur du réseau', desc: 'Gagne 10 parties en ligne contre de vrais joueurs' },
+  { id: 'net3', icon: '⚡', name: 'Triplé en ligne', desc: 'Gagne 3 parties en ligne de suite' },
+  { id: 'world10', icon: '🌐', name: 'Top 10 mondial', desc: 'Entre dans les 10 premiers d’un classement mondial de plus de 10 joueurs' },
+  { id: 'world3', icon: '🗽', name: 'Podium mondial', desc: 'Entre dans les 3 premiers d’un classement mondial de plus de 3 joueurs' },
+  { id: 'world1', icon: '🌋', name: 'Record du monde', desc: 'Détiens un record du monde face à au moins un autre joueur' },
 ];
 export const unlockedAchievements = () => store.get('ach', {});
 function unlock(id, list) {
@@ -122,14 +140,61 @@ function unlock(id, list) {
   if (def) list.push(def);
 }
 
+/* ---------- Mode Fête : la soirée d'un joueur, comptée sur son téléphone ---------- */
+/**
+ * f : { uid, players, place (null : aucun point), won, far, games: [ids joués] }.
+ * Ajoute XP et succès à out. false si cette soirée est déjà comptée ici (page rechargée, écran et manette sur le même appareil).
+ */
+function noteFete(f, out) {
+  const s = { ids: [], n: 0, games: [], ...store.get('fete', null) };
+  if (s.ids.includes(f.uid)) return false;
+  s.ids = [...s.ids, f.uid].slice(-30); s.n++; s.games = [...new Set([...s.games, ...f.games])];
+  store.set('fete', s);
+  const add = (t, x) => { out.xp += x; out.lines.push([t, x]); };
+  if (f.games.length) add(`Jeux joués ×${f.games.length}`, Math.min(200, f.games.length * 5));
+  const won = f.won && f.players >= 2, podium = f.place >= 1 && f.place <= 3 && f.players >= 4;
+  if (won) add('Soirée gagnée 🏆', 40); else if (podium) add('Podium de la soirée', 20);
+  unlock('fete1', out.achievements);
+  if (s.n >= 10) unlock('fete10', out.achievements);
+  if (won) unlock('fetewin', out.achievements);
+  if (podium) unlock('fetepod', out.achievements);
+  if (f.far) unlock('fetefar', out.achievements);
+  for (const n of [25, 75, 135]) if (s.games.length >= n) unlock('fete' + n, out.achievements);
+  return true;
+}
+
+/* ---------- Parties en ligne contre de vrais joueurs ---------- */
+/** win : true, false, ou null (égalité : la série continue). */
+function noteOnline(win, list) {
+  const s = { wins: 0, run: 0, ...store.get('online', null) };
+  if (win) { s.wins++; s.run++; } else if (win === false) s.run = 0;
+  store.set('online', s);
+  if (s.wins >= 1) unlock('net1', list);
+  if (s.wins >= 10) unlock('net10', list);
+  if (s.run >= 3) unlock('net3', list);
+}
+
+/** Place au classement mondial, connue après l'écran de fin. Il faut devancer au moins un joueur. Rend les nouveaux succès. */
+export function noteWorldRank(board, rank, total) {
+  const got = [];
+  if (!(rank >= 1)) return got;
+  if (rank <= 10 && total > 10) unlock('world10', got);
+  if (rank <= 3 && total > 3) unlock('world3', got);
+  if (rank === 1 && total > 1 && /^(top\.|gravite-n)/.test(board)) unlock('world1', got); // records absolus seulement, pas ceux du jour
+  return got;
+}
+
 /* ---------- Enregistrement d'une partie ---------- */
 /**
  * À appeler à chaque fin de partie. Retourne tout ce qu'il faut pour l'écran de fin.
- * res : { score, lowerIsBetter, multi, feats: [ids], beatChallenge }
+ * res : { score, lowerIsBetter, multi, feats: [ids], beatChallenge, online: { win }, fete (voir noteFete), feteUid }
+ * feteUid : grand écran d'une soirée ; rien de plus si la manette de ce même appareil l'a déjà comptée.
  */
 export function recordGame(meta, res, games) {
   const out = { xp: 0, lines: [], achievements: [], quests: [], levelUp: null, medal: 0, newMedal: 0 };
   const before = profile();
+  if (res.fete ? !noteFete(res.fete, out) : res.feteUid && store.get('fete', null)?.ids?.includes(res.feteUid)) return { ...out, before, after: before };
+  if (res.online) noteOnline(res.online.win, out.achievements);
   const st = touchStreak();
   const totals = store.get('totals', { games: 0, multi: 0, played: [] });
   totals.games++; if (res.multi) totals.multi++;

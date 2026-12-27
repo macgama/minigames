@@ -8,6 +8,7 @@ import { sfx, vibrate } from '../core/sfx.js';
 import { onMotion, hasMotion, askMotion, mustAsk } from '../core/motion.js';
 import { moles, TAUPE, TAUPE_MS } from './fete-taupes.js';
 import { ROUGE, BLEU, VERT, JAUNE } from '../data/encres.js';
+import { oeufLevel, rollEgg } from './fete-oeuf.js';
 import { arrows, arrowsMs, ARROW } from './fete-fleches.js';
 import { capteursPad } from './fete-capteurs-manette.js';
 import { askMic, micReady, canMic } from '../core/mic.js';
@@ -62,24 +63,22 @@ export function miniPad(wrap, m, me, send) {
   async function oeuf() {
     const egg = h('span.egg', '🥚'), ring = h('div.fete-spoon', egg), title = h('div.big-msg', '🥚 Garde l’équilibre !'), hint = h('p.muted', 'Garde le téléphone à plat, écran vers le haut.');
     wrap.replaceChildren(title, ring, hint);
-    const t0 = performance.now(), age = () => (performance.now() - t0) / 1000, ease = (m.slow ? 1.5 : 1) * (me.help ? 1.4 : 1);
+    const t0 = performance.now(), age = () => (performance.now() - t0) / 1000, level = () => oeufLevel(age(), { slow: !!m.slow, help: !!me.help });
     const smash = () => { if (!on) return; push({ out: 1 }, true); stop(); vibrate([80, 40, 160]); sfx.bad(); wrap.replaceChildren(h('div', { style: { fontSize: '110px' } }, '🍳'), h('div.big-msg', 'Cassé !'), h('p.muted', 'Regarde le grand écran.')); };
     const show = (x, y) => { egg.style.transform = `translate(${x * 95}px, ${y * 95}px)`; ring.classList.toggle('danger', Math.hypot(x, y) > 0.65); push({ x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 }); };
     if (await hasMotion(600)) {
       if (!on) return;
-      let x = 0, y = 0, sx = null, still = 0;
+      let sx = null, still = 0, calm = 1; const roll = { x: 0, y: 0, vx: 0, vy: 0 };
       offs.push(onMotion((a) => {
         const s = a.z < 0 ? -1 : 1, g = Math.hypot(a.x, a.y, a.z) || 9.8; // iPhone et Android donnent des signes opposés
-        // l'inclinaison permise passe de 26° à 8° en 40 s, la secousse permise de 7 à 3 m/s²
-        const k = Math.min(1, age() / 40), lim = Math.sin(((26 - 18 * k) * Math.PI) / 180) * ease, q = Math.min(1, a.dt * 7);
-        x += ((-a.x * s) / g / lim - x) * q; y += ((a.y * s) / g / lim - y) * q;
+        const L = level(), far = rollEgg(roll, (-a.x * s) / g, (a.y * s) / g, a.dt, L);
         sx ||= { ...a }; for (const c of ['x', 'y', 'z']) sx[c] += (a[c] - sx[c]) * Math.min(1, a.dt * 4);
         const jolt = Math.hypot(a.x - sx.x, a.y - sx.y, a.z - sx.z);
-        // immobile comme sur une table : on prévient, puis l'œuf roule
-        still = jolt < 0.012 ? still + a.dt : 0;
-        hint.textContent = still > 2.5 ? '✋ Tiens-le dans ta main, pas sur la table !' : 'Garde le téléphone à plat, écran vers le haut.';
-        if (age() < 2.5) { show(Math.max(-0.9, Math.min(0.9, x)), Math.max(-0.9, Math.min(0.9, y))); return; } // le temps de se mettre à plat
-        if (Math.hypot(x, y) > 1 || jolt > (7 - 4 * k) * ease || still > 6) smash(); else show(x, y);
+        // posé sur une table, il ne tremble presque plus : on prévient, puis l'œuf roule (une main, même calme, bouge davantage)
+        calm += (jolt - calm) * Math.min(1, a.dt * 2); still = calm < 0.02 ? still + a.dt : 0;
+        hint.textContent = still > 1.5 ? '✋ Tiens-le dans ta main, pas sur la table !' : 'Garde le téléphone à plat, écran vers le haut.';
+        if (age() < 2.5) { if (far > 0.9) { roll.x *= 0.9 / far; roll.y *= 0.9 / far; roll.vx = roll.vy = 0; } show(roll.x, roll.y); return; } // le temps de se mettre à plat
+        if (far > 1 || jolt > L.jolt || still > 5) smash(); else show(roll.x, roll.y);
       }));
       return;
     }
@@ -91,11 +90,11 @@ export function miniPad(wrap, m, me, send) {
     const move = (e) => { const r = box.getBoundingClientRect(); fx = e.clientX - r.left - r.width / 2; fy = e.clientY - r.top - r.height / 2; };
     ring.replaceWith(box);
     loop((n, dt) => {
-      const w = box.clientWidth / 2 - 45, hh = box.clientHeight / 2 - 45; a += dt * (0.7 + age() * 0.055) / ease;
+      const L = level(), w = box.clientWidth / 2 - 45, hh = box.clientHeight / 2 - 45; a += dt * L.speed;
       const ex = Math.sin(a * 1.3) * w * 0.9, ey = Math.sin(a * 1.9 + 0.6) * hh * 0.9; egg.style.transform = `translate(${ex}px, ${ey}px)`;
-      const d = down ? Math.hypot(fx - ex, fy - ey) : 999; bad = d > 62 ? bad + dt : 0; box.classList.toggle('danger', bad > 0.1);
-      push({ x: Math.min(1, bad * 1.4), y: 0 });
-      if (age() > 3 && bad > 0.6 * ease) smash();
+      const d = down ? Math.hypot(fx - ex, fy - ey) : 999; bad = d > L.reach ? bad + dt : Math.max(0, bad - dt * L.mend); box.classList.toggle('danger', bad > 0.1);
+      push({ x: Math.round(Math.min(1, bad / L.lapse) * 100) / 100, y: 0 });
+      if (age() > 3 && bad > L.lapse) smash();
     });
   }
 

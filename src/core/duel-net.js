@@ -82,7 +82,7 @@ export function joinDuel(ctx) {
       h('h2', `${ctx.meta.title} en ligne`), h('p.muted', `Tu joues sous le nom « ${name} ».`),
       h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => connect('') }, '🎲 Adversaire au hasard'),
       h('button.btn.btn-lg.btn-block', { onclick: () => connect(newRoomCode()) }, '👥 Créer un salon pour un ami'),
-      last && h('button.btn.btn-block', { onclick: () => connect(last) }, `🔁 Revanche (salon ${last})`),
+      last ? h('button.btn.btn-block', { onclick: () => connect(last) }, `🔁 Revanche (salon ${last})`) : '',
       h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', justifyContent: 'center' } }, h('span.muted', 'J’ai un code :'), input, h('button.btn', { onclick: join }, 'Rejoindre')),
       vsBot);
   });
@@ -99,6 +99,6 @@ export const duelNames = (net, icons) => net.names.map((n, i) => `${icons[i]} ${
 
 /** Fin d'un duel en ligne (pas de record : le score dépend de l'adversaire). */
 export function duelEnd(ctx, net, { win, draw = false, emoji = '🏆', label = '', display }) {
-  ctx.end({ multi: true, record: false, win: !!win && !draw, emoji: draw ? '🤝' : win ? emoji : '😤', display: display ?? (draw ? 'Égalité' : win ? 'Gagné' : 'Perdu'),
+  ctx.end({ multi: true, record: false, online: { win: draw ? null : !!win }, win: !!win && !draw, emoji: draw ? '🤝' : win ? emoji : '😤', display: display ?? (draw ? 'Égalité' : win ? 'Gagné' : 'Perdu'),
     title: draw ? 'Égalité !' : win ? `Tu bats ${net.opp} !` : `${net.opp} gagne`, label: `En ligne contre ${net.opp}${label ? ' · ' + label : ''}` });
 }

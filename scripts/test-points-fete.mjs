@@ -18,6 +18,15 @@ function fastClock(k) {
   performance.now = () => pn() * k; Date.now = () => d0 + (dn() - d0) * k;
 }
 
+/** Dans la page : fait les réglages de la soirée, puis les valide. */
+async function settings({ ids, opt }) {
+  const press = (re) => { const b = [...document.querySelectorAll('.fete button')].find((x) => re.test(x.textContent.trim())); if (!b) throw new Error('bouton introuvable ' + re); b.click(); };
+  const { EPREUVES } = await import('/src/games/mode-fete.js');
+  press(opt.slow ? /Tranquille/ : /Normal/); press(opt.bonus ? /🎁 Avec/ : /^Sans$/);
+  for (const id of ids) { const n = EPREUVES.find((x) => x.id === id).name; [...document.querySelectorAll('.fete-pick')].find((x) => x.querySelector('span').textContent.endsWith(' ' + n)).click(); }
+  if (ids.length > 1) press(/Tout, dans l’ordre/);
+  press(/Valider et inscrire/);
+}
 /** Dans la page : joue une soirée et renvoie { checks, errors }. */
 function referee({ ids, opt }) {
   return new Promise((done) => {
@@ -33,7 +42,7 @@ function referee({ ids, opt }) {
     const every = (b, ms, n, f = () => tap(b)) => { for (let k = 0; k < n; k++) later(f, 60 + k * ms); };
     const slow = opt.slow, MS = { quiz: 14000, fake: 10000, calc: 9000, capital: 10000, film: 12000, compare: 10000, zoom: 12000, airs: 15000, bruit: 11000, missing: 10000 };
     const right = (good) => [...E.picks].filter(([, a]) => a.k === good).sort((x, y) => x[1].t - y[1].t);
-    const eco = () => scene().querySelector('.big-msg')?.textContent || '';
+    const eco = () => scene().querySelector('.big-msg, .p-rev .nom b, .p-stroop .rep')?.textContent || '';
 
     // réponse à une question, une fois révélée : recompte des points
     function reveal(m) {
@@ -69,7 +78,7 @@ function referee({ ids, opt }) {
     function numbers() {
       const t = text();
       if (E.id === 'unique') { const v = [...E.nums], u = v.filter(([, n]) => v.filter(([, m]) => m === n).length === 1).sort((a, b) => a[1] - b[1])[0]; if (u) add(u[0], 3); return; }
-      const m = E.id === 'guess' ? /Il y en avait (\d+)/.exec(t) : /Réponse : (\d+)/.exec(t);
+      const m = E.id === 'guess' ? /Il y en avait (\d+)/.exec(t) : /Réponse\s*:?\s*(\d+)/.exec(t);
       m ? estimate(+m[1]) : say('réponse introuvable');
     }
 
@@ -261,13 +270,7 @@ function referee({ ids, opt }) {
     bots.forEach((b, i) => setTimeout(() => send({ type: 'join', id: b.id, name: b.name, dev: b.id }), i * 100));
     if (opt.ghost) setTimeout(() => send({ type: 'join', id: ghost.id, name: ghost.name, dev: ghost.id }), 600);
     const press = (re) => { const b = [...document.querySelectorAll('.fete button')].find((x) => re.test(x.textContent.trim())); if (!b) { over = true; done({ checks, errors: ['bouton introuvable ' + re], log }); return; } b.click(); };
-    setTimeout(async () => {
-      const { EPREUVES } = await import('/src/games/mode-fete.js');
-      press(opt.slow ? /Tranquille/ : /Normal/); press(opt.bonus ? /🎁 Avec/ : /^Sans$/);
-      for (const id of ids) { const n = EPREUVES.find((x) => x.id === id).name; [...document.querySelectorAll('.fete-pick')].find((x) => x.querySelector('span').textContent.endsWith(' ' + n)).click(); }
-      if (ids.length > 1) press(/Tout, dans l’ordre/);
-      press(/Lancer/);
-    }, 1200);
+    setTimeout(() => press(/Lancer/), 1200);
     setTimeout(() => { if (!over) { errors.push(`bloqué pendant ${ids[ep]} (${S?.phase}) : ${scene()?.innerText.slice(0, 120)}`); done({ checks, errors, log }); } }, 1_500_000);
   });
 }
@@ -283,8 +286,8 @@ await Promise.all(Array.from({ length: Number(process.env.JOBS || 7) }, async ()
     const js = []; page.on('pageerror', (e) => js.push(e.stack || e.message));
     await page.addInitScript(fastClock, SPEED);
     await page.goto(BASE + '?relay=off&peer=off#/jeu/mode-fete');
-    await page.locator('.intro-card button.btn-primary').first().click(); await page.waitForSelector('.fete .mono');
-    const r = await page.evaluate(referee, job).catch((e) => ({ checks: 0, errors: [e.message], log: [] }));
+    await page.locator('.intro-card button.btn-primary').first().click(); await page.waitForSelector('.fete-valid');
+    const r = await page.evaluate(settings, job).then(() => page.evaluate(referee, job)).catch((e) => ({ checks: 0, errors: [e.message], log: [] }));
     r.errors.push(...js.map((x) => 'JavaScript : ' + x)); bad += r.errors.length; total += r.checks;
     console.log(`${r.errors.length ? '✗' : '✓'} ${JSON.stringify(job.opt)} ${r.log.join(', ')} : ${r.checks} vérifications`); r.errors.forEach((e) => console.log('   ✗ ' + e));
     await context.close();

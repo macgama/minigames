@@ -15,12 +15,12 @@ export const store = {
 
 /** Meilleurs scores : { score, display, at } par jeu. */
 export function getBest(id) { return store.get('best:' + id); }
-export function submitScore(id, score, display, lowerIsBetter = false) {
+/** replay : partie d'un défi (déjà vue par quelqu'un), le record reste personnel et ne part pas au classement mondial. */
+export function submitScore(id, score, display, lowerIsBetter = false, replay = false) {
   const prev = getBest(id);
   const better = !prev || (lowerIsBetter ? score < prev.score : score > prev.score);
-  if (better) store.set('best:' + id, { score, display, at: Date.now(), ...(lowerIsBetter ? { low: true } : {}) });
+  if (better) store.set('best:' + id, { score, display, at: Date.now(), ...(lowerIsBetter ? { low: true } : {}), ...(replay ? { replay: true } : {}) });
   const plays = store.get('plays:' + id, 0) + 1;
   store.set('plays:' + id, plays);
   return { isRecord: better && !!prev, isFirst: !prev, prev, plays };
 }
-export const totalPlays = (ids) => ids.reduce((n, id) => n + store.get('plays:' + id, 0), 0);

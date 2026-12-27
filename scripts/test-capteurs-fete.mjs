@@ -83,7 +83,9 @@ let bad = 0;
 async function run(id) {
   const context = await browser.newContext({ locale: LANG === 'en' ? 'en-GB' : 'fr-FR', permissions: ['microphone'] }), js = [], host = await context.newPage(); await host.setViewportSize({ width: 1366, height: 768 }); host.on('pageerror', (e) => js.push(e.stack));
   const q = `?relay=off&peer=off&lang=${LANG}`;
-  await host.goto(`${BASE}${q}#/jeu/mode-fete`); await host.locator('.intro-card button.btn-primary').first().click(); const room = (await host.locator('.fete .mono').first().textContent()).trim();
+  await host.goto(`${BASE}${q}#/jeu/mode-fete`); await host.locator('.intro-card button.btn-primary').first().click(); await host.waitForSelector('.fete-valid');
+  await host.evaluate(async (g) => { const { EPREUVES } = await import('/src/games/mode-fete.js'), { icon, name } = EPREUVES.find((e) => e.id === g), l = [...document.querySelectorAll('.fete-pick')].filter((x) => x.textContent.includes(icon)); (l.find((x) => x.textContent.endsWith(name)) || l[0]).click(); document.querySelector('.fete-valid button').click(); }, id);
+  const room = (await host.locator('.fete .mono').first().textContent()).trim();
   const pads = [];
   for (const [name, kind, skill] of [['Ana', 'android', 0.95], ['Ivo', 'ios', 0.6], ['Zoé', 'touch', 0.9], ['Max', 'none', 0]]) {
     const p = await context.newPage(); await p.setViewportSize({ width: 390, height: 780 }); p.on('pageerror', (e) => js.push(name + ' ' + e.stack));
@@ -92,8 +94,6 @@ async function run(id) {
     await p.goto(`${BASE}${q}#/manette?room=${room}`); await p.locator('input.input').fill(name); await p.locator('.fete-pad button.btn-primary, .fete-pad button').filter({ hasText: /^(Rejoindre|Join)/ }).first().click(); if (kind !== 'none') await p.evaluate((g) => window.__play(g), id); pads.push(p);
   }
   if (FULL) await host.evaluate(([room, n]) => { const bc = new BroadcastChannel('mg-party-' + room), N = ['Léonie', 'Tom', 'Maximilien', 'Lou', 'Noé', 'Jade', 'Hugo', 'Emma', 'Liam', 'Mia', 'Eva', 'Sam'].slice(0, n), say = (m) => bc.postMessage({ ...m, mid: Math.random().toString(36).slice(2) }); N.forEach((name, i) => { say({ type: 'join', id: 'c-f' + i, name, dev: 'c-f' + i }); setInterval(() => say({ type: 'alive', id: 'c-f' + i, dev: 'c-f' + i }), 4000); }); }, [room, FULL]);
-  const { name } = await host.evaluate(async (g) => { const { EPREUVES } = await import('/src/games/mode-fete.js'); return { name: EPREUVES.find((e) => e.id === g).name }; }, id);
-  await host.evaluate((n) => [...document.querySelectorAll('.fete-pick')].find((x) => x.querySelector('span').textContent.includes(n) || true && x.dataset.id === n)?.click(), LANG === 'en' ? null : name).catch(() => {});
   const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/${id}-${n}.png` }); };
   await host.getByRole('button', { name: /Lancer 1|Start 1/ }).click(); const go = pads[0].getByText(/▶ (Lancer l’épreuve|Start)/); await go.waitFor({ timeout: 9000 }); await host.waitForTimeout(1400); await shot(host, '0regles'); await shot(pads[2], '0regles-tel'); await go.click();
   await pads[0].waitForFunction(() => document.querySelector('.fete-pad')?.dataset.phase === 'mini', null, { timeout: 25000 });
