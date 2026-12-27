@@ -387,7 +387,7 @@ export function epreuves(k) {
     const list = here().filter((p) => !p.local);
     if (!list.length) { scene.replaceChildren(banner('📱'), h('p.muted', 'Cette épreuve se joue sur les téléphones : aucun téléphone n’est connecté, on passe.')); await ctx.wait(2500); return null; }
     padState({ phase: 'countdown' }); await ctx.countdown(); if (!ctx.alive) return null;
-    padState({ phase: 'mini', r: nameless(), slow: slow(), ...m }); return list;
+    padState({ phase: 'mini', r: nameless(), slow: slow(), at: Date.now(), ...m }); return list;
   }
 
   Object.assign(k, { here, left, info, loop, until, field, phones }); // repris par fete-capteurs.js

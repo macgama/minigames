@@ -2015,7 +2015,7 @@ export function controller(root, params) {
     if (m && !['end', 'lobby'].includes(m.phase)) end = null;
     if (!m) return home();
     if (m.phase === 'lobby') { if (end) { if (photo && !end.lobby) sendPhoto(); end.lobby = true; ending(); } else home(); }
-    if (m.phase === 'mini') mini = { r: m.r, stop: miniPad(wrap, m, me, (x) => net.send({ type: 'live', id, r: m.r, ...x })) };
+    if (m.phase === 'mini') mini = { r: m.r, stop: miniPad(wrap, { ...m, late: clock.since(m.at) }, me, (x) => net.send({ type: 'live', id, r: m.r, ...x })) };
     if (m.phase === 'play') { if (m.out?.[id]) hold(m.out[id]); else pad((m.per && m.per[id]) || m.label || 'GO !'); }
     if (m.phase === 'choose') { if (m.out?.[id]) hold(m.out[id]); else choose(m); }
     if (m.phase === 'number') numberPad(m);

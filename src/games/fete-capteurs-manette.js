@@ -16,7 +16,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
 
 export function capteursPad({ wrap, m, me, push, stop, loop, offs, alive }) {
-  const ease = (m.slow ? 1.4 : 1) * (me.help ? 1.3 : 1), t0 = performance.now(), age = () => performance.now() - t0;
+  const ease = (m.slow ? 1.4 : 1) * (me.help ? 1.3 : 1), t0 = performance.now() - (m.late || 0), age = () => performance.now() - t0; // late : retard du message de départ, pour jouer en même temps que le grand écran
   const big = (t) => h('div.big-msg', t), hint = (t) => h('p.muted', { style: { margin: 0, minHeight: '1.4em' } }, t);
   const art = (name, cls = '') => h('div.fc-art', { class: cls, html: DESSINS[name] });
   /** Fin sur ce téléphone : dernier message, puis on regarde le grand écran. */
