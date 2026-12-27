@@ -32,6 +32,7 @@
 "/minigames/shop/portal",
 "/minigames/shop/status",
 "/score",
+"/start",
 "0 0 0 10px var(--bg)",
 "0 0 0 1px rgba(255,255,255,.2)",
 "0 0 0 2px #ffd23f",

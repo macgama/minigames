@@ -72,11 +72,13 @@ export function noteDefi(game, board, day, res) {
 }
 
 /** Classement d'un jour ; renvoie d'abord le résultat du joueur s'il n'est pas arrivé (partie jouée hors ligne). */
-export async function defiStandings(game, day) {
+export async function defiStandings(game, day, later) {
   const id = defiBoard(game, day), p = state().played[day];
   const v = await fetchBoard(id, p?.pid);
-  if (!v || v.me || !p || p.id !== game.id || p.done || day !== todayKey() || !(game.lowerIsBetter || p.score > 0)) return v;
-  return (await submitScore(id, p.score)) ? fetchBoard(id) : v;
+  if (!v || v.me || v.pending || !account() || !p || p.id !== game.id || p.done || day !== todayKey() || !(game.lowerIsBetter || p.score > 0)) return v;
+  // l'envoi peut patienter (ticket) : le classement s'affiche déjà, later(v) le remplace
+  submitScore(id, p.score).then((r) => r && fetchBoard(id)).then((w) => w && later?.(w)).catch(() => {});
+  return v;
 }
 
 /** Donne les récompenses des jours terminés. Rend la liste des nouveaux trophées : [{ day, game, rank }]. */
@@ -87,7 +89,7 @@ async function claim(now) {
   for (const [day, p] of Object.entries(state().played)) {
     if (p.done || now < officialAt(day) || !byId(p.id)) continue;
     const v = await fetchBoard(defiBoard(byId(p.id), day), p.pid);
-    if (!v) continue; // hors ligne : on réessaiera
+    if (!v || v.pending) continue; // hors ligne, ou score en cours de vérification : on réessaiera
     const s = state(), rank = v.me?.rank;
     if (s.played[day]) s.played[day].done = true;
     if (rank >= 1 && rank <= 3 && !s.won[day]) {

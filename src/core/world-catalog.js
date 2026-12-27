@@ -23,6 +23,15 @@ export function worldOf(meta) {
   };
 }
 
+/** Le jeu a au moins un classement mondial. */
+export const hasWorld = (meta) => !!worldOf(meta) || OWN.has(meta?.id);
+/** Jeu d'un classement (même règle que gameOf sur le serveur). */
+export function gameOfBoard(id) {
+  if (/^defix?-/.test(id)) return 'daily-defi';
+  if (id.startsWith('royale-')) return 'tap-royale';
+  return id.startsWith('gravite-') ? 'gravite-folle' : id.split('.')[1];
+}
+
 /** Classement mondial d'un record du jeu (board : null, un mode, ou « jour »), ou null. */
 export function worldBoardId(meta, board, day) {
   const w = worldOf(meta); if (!w) return null;

@@ -27,6 +27,10 @@ Node 20+ recommandé.
 
 Le module partagé `https://manigames.online/compte/compte.js` est chargé par `src/core/compte.js` : connexion commune à tous les jeux ManiGames, progression (clés `mg:…` sauf réglages de l’appareil) sauvegardée en ligne et fusionnée sans perte entre appareils, résumé affiché sur https://manigames.online/compte/. Sans compte, tout reste dans le navigateur.
 
+## Classements mondiaux
+
+Seuls les comptes gratuits sont classés (un invité voit le rang qu’il aurait). Chaque partie demande un ticket au serveur, et un score très au-dessus des autres attend une vérification sur la page `#/moderation`, réservée au compte admin de ManiGames. Règles côté serveur : `server/src/minigamesBoards.ts` (dépôt mmosports). Test : `node scripts/test-classements.mjs`. Après l’ajout d’un jeu ou d’un mode : `node scripts/world-boards.mjs`.
+
 Le routage se fait par `#/…` : aucune règle de réécriture serveur n’est nécessaire.
 
 ## Vérifier les points du Mode Fête
