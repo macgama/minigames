@@ -96,7 +96,7 @@ export default {
       }
       for (const p of parts) { g.globalAlpha = Math.min(1, p.life * 2); g.fillStyle = p.col; g.fillRect(p.x - 2, p.y - 2, 4, 4); } g.globalAlpha = 1;
       g.fillStyle = 'rgba(255,255,255,.75)'; g.font = '800 16px Outfit, sans-serif'; g.fillText(`Vague ${wave}${streak >= 5 ? `  ·  série ${streak}` : ''}`, C, 22);
-      if (t < 3) { g.fillStyle = '#fff'; g.font = '700 15px Outfit, sans-serif'; g.fillText(duo ? 'Chacun son bouclier : glisse autour de la planète' : 'Glisse autour de la planète pour tourner le bouclier', C, L - 22); }
+      if (t < 3) { g.fillStyle = '#fff'; g.font = '700 15px Outfit, sans-serif'; g.fillText(duo ? 'Chacun son bouclier : glisse autour de la planète' : 'Glisse autour de la planète pour tourner le bouclier', C, L - 56); }
       F.end(g);
     };
     paint();

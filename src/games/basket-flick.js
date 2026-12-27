@@ -104,7 +104,7 @@ export default {
       };
       const front = ball && ball.tt > 0.95;
       if (front) { drawBall(); drawRim(true); } else { drawRim(true); drawBall(); }
-      if (phase === 'ready' && !ball && !charging) { g.fillStyle = 'rgba(255,255,255,.8)'; g.font = '800 16px Outfit, sans-serif'; g.textAlign = 'center'; g.fillText('Glisse vers le haut pour lancer', LW / 2, LH - 20); }
+      if (phase === 'ready' && !ball && !charging) { g.fillStyle = 'rgba(255,255,255,.8)'; g.font = '800 16px Outfit, sans-serif'; g.textAlign = 'center'; g.fillText('Glisse vers le haut pour lancer', LW / 2, LH - 54); }
       if (charging) { g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(LW / 2 - 80, LH - 30, 160, 10); g.fillStyle = '#ffd23f'; g.fillRect(LW / 2 - 80, LH - 30, 160 * charge, 10); g.fillStyle = '#3ddc97'; const ix = LW / 2 - 80 + 160 * ((ideal() - 0.3) / 1.4); g.fillRect(ix - 2, LH - 34, 4, 18); }
       if (fire) { g.fillStyle = '#ffd23f'; g.font = '800 15px Outfit, sans-serif'; g.textAlign = 'center'; g.fillText('🔥 ×2', LW / 2, 30); }
       if (msgT > 0) { g.fillStyle = '#fff'; g.font = '900 34px Outfit, sans-serif'; g.textAlign = 'center'; g.fillText(msg, LW / 2, LH / 2); }

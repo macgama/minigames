@@ -117,7 +117,7 @@ export default {
       g.restore();
       // Zone de danger en bas
       const grd = g.createLinearGradient(0, view.h - 40, 0, view.h); grd.addColorStop(0, 'rgba(255,61,90,0)'); grd.addColorStop(1, 'rgba(255,61,90,.35)'); g.fillStyle = grd; g.fillRect(0, view.h - 40, view.w, 40);
-      if (!started) { g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, view.h * 0.3 - 30, view.w, 60); g.fillStyle = '#fff'; g.font = '800 20px Outfit, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Touche pour sauter · 2× = double saut', view.w / 2, view.h * 0.3); }
+      if (!started) { g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, view.h * 0.3 - 30, view.w, 60); g.fillStyle = '#fff'; g.font = '800 20px Outfit, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Touche pour sauter · 2× = double saut', view.w / 2, view.h * 0.3, view.w - 20); }
     };
     ctx.hud({ m: '0 m', coins: '🪙 0' });
     const stop = loop((dt) => { if (!over) { const s = turbo ? 1.45 : 1; step(dt * s / 2); step(dt * s / 2); } draw(); });

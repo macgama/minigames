@@ -116,7 +116,7 @@ export default {
       g.fillStyle = '#fff'; g.fillText('⛽', 72, view.h - 58);
       if (M.wind) { g.fillStyle = '#fff'; g.fillText(`🌬️ ${windNow > 0 ? '→' : '←'}`, 90, view.h - 40); }
       if (msg) { g.font = '800 18px Outfit, sans-serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, view.h * 0.35 - 22, view.w, 44); g.fillStyle = msg.startsWith('✅') ? '#3ddc97' : '#ff5c7a'; g.textBaseline = 'middle'; g.fillText(msg, view.w / 2, view.h * 0.35); }
-      if (phase === 'fly' && t < 2.5 && mi === 0) { g.font = '700 15px Outfit, sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('Maintiens pour pousser · la fusée penche vers ton doigt', view.w / 2, view.h * 0.3); }
+      if (phase === 'fly' && t < 2.5 && mi === 0) { g.font = '700 15px Outfit, sans-serif'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.fillText('Maintiens pour pousser · la fusée penche vers ton doigt', view.w / 2, view.h * 0.3, view.w - 20); }
     };
     setup();
     const stop = loop((dt) => { for (let i = 0; i < 2; i++) step((dt / 2) * 1.5); draw(dt); });
