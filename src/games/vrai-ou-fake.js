@@ -2,6 +2,7 @@ import { FACTS_FRANCOPHONIE } from '../data/francophonie.js';
 import { FACTS_PLUS } from '../data/vrai-plus.js';
 import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
+import { adapt } from '../core/i18n.js';
 import { kbd, sideBySide } from '../core/keys.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { makeRng, todayKey } from '../core/rng.js';
@@ -58,6 +59,7 @@ export const FACTS = [
   ['Le dromadaire stocke de l’eau dans sa bosse.', false, 'Sa bosse est surtout une réserve de graisse.'],
 ];
 FACTS.push(...FACTS_PLUS, ...FACTS_FRANCOPHONIE);
+FACTS.splice(0, FACTS.length, ...adapt('faits', FACTS));
 const QN = 12, TIME = 8;
 
 export default {

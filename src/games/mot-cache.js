@@ -2,7 +2,7 @@ import { h } from '../core/dom.js';
 import { sfx, vibrate, tone } from '../core/sfx.js';
 import { makeRng } from '../core/rng.js';
 import { daySeed, passTo } from './kit.js';
-import { L, t } from '../core/i18n.js';
+import { L, local, t } from '../core/i18n.js';
 
 const WORDS_FR = {
   'Animal': ['ELEPHANT', 'CROCODILE', 'PAPILLON', 'KANGOUROU', 'PINGOUIN', 'ECUREUIL', 'HIPPOPOTAME', 'TORTUE', 'CHAMEAU', 'FLAMANT', 'DROMADAIRE', 'GRENOUILLE', 'MOUSTIQUE', 'RHINOCEROS'],
@@ -24,8 +24,8 @@ const WORDS_EN = {
   'Instrument': ['ACCORDION', 'SAXOPHONE', 'CELLO', 'CLARINET', 'HARMONICA', 'DRUMS', 'TROMBONE', 'UKULELE', 'XYLOPHONE', 'BAGPIPES', 'TAMBOURINE', 'MANDOLIN', 'DOUBLEBASS', 'GUITAR'],
   'Nature': ['VOLCANO', 'WATERFALL', 'GLACIER', 'MEADOW', 'WHIRLPOOL', 'AVALANCHE', 'MOUNTAIN', 'ARCHIPELAGO', 'DESERT', 'FOREST', 'SWAMP', 'CLIFF', 'HILL', 'RIVER'],
 };
-const WORDS = L({ fr: WORDS_FR, en: WORDS_EN });
-const ROWS = L({ fr: ['AZERTYUIOP', 'QSDFGHJKLM', 'WXCVBN'], en: ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'] });
+const WORDS = local('cache', L({ fr: WORDS_FR, en: WORDS_EN }));
+const ROWS = L({ fr: ['AZERTYUIOP', 'QSDFGHJKLM', 'WXCVBN'], en: ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'], de: ['QWERTZUIOP', 'ASDFGHJKL', 'YXCVBNM'], it: ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'] });
 const VOWELS = new Set('AEIOUY');
 const MAXERR = 6;
 const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z]/g, '');

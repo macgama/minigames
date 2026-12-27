@@ -1,6 +1,7 @@
 import { FILMS_PLUS, EXPRESSIONS_PLUS } from '../data/rebus-plus.js';
 import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
+import { local } from '../core/i18n.js';
 import { sfx, vibrate } from '../core/sfx.js';
 
 export const FILMS = [
@@ -24,6 +25,7 @@ export const EXPRESSIONS = [
 const QN = 10, TIME = 12;
 
 FILMS.push(...FILMS_PLUS); EXPRESSIONS.push(...EXPRESSIONS_PLUS);
+EXPRESSIONS.splice(0, EXPRESSIONS.length, ...local('expressions', EXPRESSIONS));
 export default {
   start(ctx) {
     const mode = ctx.mode || 'mix', R = ctx.rng;

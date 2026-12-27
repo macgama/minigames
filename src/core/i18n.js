@@ -1,21 +1,27 @@
 /**
- * Langue de l'interface (fr | en).
+ * Langue de l'interface (fr | en | de | it).
  *
- * Le code des jeux est écrit en français. En anglais, une couche de traduction
+ * Le code des jeux est écrit en français. Dans une autre langue, une couche de traduction
  * remplace les textes au moment où ils s'affichent : nœuds texte et attributs du DOM
  * (MutationObserver), textes dessinés sur canvas, partages et boîtes de dialogue.
- * Le dictionnaire (src/i18n/en.js) n'est chargé qu'en anglais.
+ * Seul le dictionnaire de la langue active (src/i18n/<langue>.js) est chargé, avec ses contenus
+ * propres (src/data/<langue>/) : mots, expressions et questions qui ne se traduisent pas.
  *
  * Dictionnaire : { 'texte français': 'English text' }. Les gabarits utilisent {0}, {1}…
  * pour les parties variables : 'Arrête à {0} s': 'Stop at {0} s'. Les parties variables
  * sont elles-mêmes traduites si elles sont dans le dictionnaire.
+ * Pluriels hors anglais : '{0} {0:Runde|Runden}' choisit selon le nombre {0} ; '{0} Punkt{1:|e}', quand {1} est
+ * la terminaison française, choisit selon le nombre qui précède.
  * `npm run i18n` liste les textes du code qui n'ont pas encore de traduction.
  *
  * Pour qu'un élément ne soit jamais traduit (lettres d'une grille, mot saisi…) :
  * attribut translate="no" sur lui ou un parent.
  */
 const KEY = 'manigames:lang';
-export const LANGS = ['fr', 'en'];
+export const LANGS = ['fr', 'en', 'de', 'it'];
+/** Nom de chaque langue, dans sa langue. */
+export const LANG_NAMES = { fr: 'Français', en: 'English', de: 'Deutsch', it: 'Italiano' };
+const LOCALES = { fr: 'fr-CH', en: 'en-GB', de: 'de-DE', it: 'it-IT' };
 
 function detect() {
   try {
@@ -27,16 +33,17 @@ function detect() {
   const prefs = navigator.languages?.length ? navigator.languages : [navigator.language || 'fr'];
   for (const p of prefs) {
     const l = String(p).slice(0, 2).toLowerCase();
-    if (l === 'fr') return 'fr';
-    if (l === 'en') return 'en';
+    if (LANGS.includes(l)) return l;
   }
-  // ni français ni anglais (allemand, italien, espagnol…) : l'anglais est le plus souvent compris
+  // aucune langue connue : l'anglais est le plus souvent compris
   return navigator.language ? 'en' : 'fr';
 }
 
 /** Langue active. */
 export const lang = detect();
 export const isEn = lang === 'en';
+/** Pour les dates et les heures. */
+export const LOCALE = LOCALES[lang];
 
 /** Change de langue (recharge la page). */
 export function setLang(l) {
@@ -50,8 +57,18 @@ export function setLang(l) {
 
 /** Choisit la valeur de la langue active : L({ fr: [...], en: [...] }). */
 export const L = (o) => (o[lang] !== undefined ? o[lang] : o.fr);
+/** Nombre ordinal court : 1er, 2nd, 3., 4º. */
+export const nth = (n) => n + (isEn ? ordinal(n) : lang === 'de' ? '.' : lang === 'it' ? 'º' : n === 1 ? 'er' : 'e');
+
+// Contenus propres à une langue, chargés avant les jeux (src/data/de/index.js…)
+let content = {};
+/** Contenu propre à la langue active (Mots Mêlés, rébus…), ou `other` si elle n'en a pas. */
+export const local = (key, other) => content[key] ?? other;
+/** Remplace, dans une liste de questions, celles qui ne parlent qu'aux francophones (même rang, même nombre). */
+export const adapt = (key, list) => (content[key] ? list.map((x) => content[key][x[0]] || x) : list);
 
 let exact = new Map();
+let english = isEn; // règles anglaises (s du pluriel, nombres à l'anglaise)
 let patterns = []; // { re, en, head }
 const byHead = new Map();
 let loose = [];
@@ -61,8 +78,9 @@ const MAX_CACHE = 20000;
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const EMO = /^\p{Extended_Pictographic}[\p{Extended_Pictographic}\ufe0f\u200d]*\s+(?=\p{L})/u;
-export function compile(dict) {
-  exact = new Map();
+export function compile(dict, to = 'en') {
+  exact = new Map(); patterns = []; loose = []; byHead.clear(); cache.clear();
+  english = to === 'en';
   const all = Object.entries(dict);
   // « · série {0} » : morceau ajouté au bout d'une phrase, à reconnaître aussi une fois la phrase découpée
   for (const [fr, en] of Object.entries(dict)) {
@@ -90,7 +108,7 @@ export function compile(dict) {
     const head = parts[0];
     const literal = parts.filter((_, i) => i % 2 === 0).join('').length;
     // « point{1} » côté anglais : {1} est une marque de pluriel (s, x, nt… en français)
-    const plural = new Set([...en.matchAll(/(\p{L})\{(\d+)\}/gu)].filter((x) => !/s/i.test(x[1])).map((x) => +x[2]).filter((n) => /\p{L}$/u.test(parts[parts.findIndex((p, i) => i % 2 && +p === n) - 1] ?? '')));
+    const plural = new Set(!english ? [] : [...en.matchAll(/(\p{L})\{(\d+)\}/gu)].filter((x) => !/s/i.test(x[1])).map((x) => +x[2]).filter((n) => /\p{L}$/u.test(parts[parts.findIndex((p, i) => i % 2 && +p === n) - 1] ?? '')));
     const pat = { re: new RegExp(src, 'u'), en, order, literal, glued, plural };
     if (head.length >= 2) {
       const k = head.slice(0, 2);
@@ -114,6 +132,12 @@ function tryAll(s) {
   return (at < 0 ? null : tryPatterns(loose, s, list[at].literal)) ?? tryPatterns(list, s) ?? tryPatterns(loose, s);
 }
 
+/** « {1:|e} » : pluriel si le nombre {1}, ou le premier nombre à sa gauche, n'est pas 1. Sans nombre : si le français met une marque. */
+function isMany(vals, n) {
+  for (let i = n; i >= 0; i--) { const m = /^\D{0,3}(\d[\d\s,.]*)/.exec(vals[i] ?? ''); if (m) return m[1].trim() !== '1'; }
+  return !!vals[n];
+}
+
 function tryPatterns(list, s, over = -1) {
   if (!list) return null;
   for (const p of list) {
@@ -133,12 +157,13 @@ function tryPatterns(list, s, over = -1) {
       const words = v.match(/\p{L}{2,}/gu) || [];
       if (tv === v && !known(v) && (words.length >= 3 || (words.length >= 2 && words.some((w) => w.length >= 3 && w === w.toLowerCase())) || (p.literal < 10 && /[\s(]\p{Ll}{4}/u.test(v)))) ok = false; // « Joueur {0} » n'attrape pas « Joueur 1 : 25 (écart 95 »
       // nombres à la française : 1,5 → 1.5 · 12 619 → 12,619
-      vals[n] = /\p{L}/u.test(tv) ? tv : tv.replace(/(\d)[\u00a0\u202f ](?=\d{3}\b)/g, '$1,').replace(/(\d),(\d{1,2})\b(?!\d)/g, '$1.$2');
+      vals[n] = !english || /\p{L}/u.test(tv) ? tv : tv.replace(/(\d)[\u00a0\u202f ](?=\d{3}\b)/g, '$1,').replace(/(\d),(\d{1,2})\b(?!\d)/g, '$1.$2');
     });
     if (!ok) continue;
     // « {0}th » : ordinal anglais correct (1st, 2nd, 3rd, 11th…)
     const num = vals.find((v) => /^\d+$/.test(v ?? ''));
-    return p.en.replace(/\{(\d+)\}(th)?/g, (_, n, th) => {
+    const text = english ? p.en : p.en.replace(/\{(\d+):([^{}|]*)\|([^{}]*)\}/g, (_, n, one, many) => isMany(vals, +n) ? many : one);
+    return text.replace(/\{(\d+)\}(th)?/g, (_, n, th) => {
       let v = vals[+n] ?? '';
       // pluriel anglais : 0 et 2+ prennent un s (le français met 0 au singulier, « niveaux » en x)
       if (p.plural.has(+n) && /^(s|x|es|nt|ent)?$/.test(v)) v = num !== undefined ? (num === '1' ? '' : 's') : v && 's';
@@ -222,16 +247,16 @@ function core(s) {
 }
 
 /** Nombres à la française → anglais : « 1,5 s » → « 1.5 s », « 12 619 » → « 12,619 ». */
-const numbers = (s) => (/\d[,\u00a0\u202f ]\d/.test(s)
+const numbers = (s) => (english && /\d[,\u00a0\u202f ]\d/.test(s)
   ? s.replace(/(\d)[\u00a0\u202f](?=\d{3}(?!\d))/g, '$1,').replace(/(^|[^\d,])(\d+),(\d{1,2})(?![\d,])/g, '$1$2.$3')
   : s);
 
-/** Traduction anglaise d'un texte, quelle que soit la langue active (dictionnaire déjà chargé par compile). */
+/** Traduction d'un texte, quelle que soit la langue active (dictionnaire déjà chargé par compile). */
 export const translate = (s) => numbers(core(s));
 
 /** Traduit un texte dans la langue active (inchangé en français ou s'il est inconnu). */
 export function t(s) {
-  if (!isEn || typeof s !== 'string' || !s) return s;
+  if (lang === 'fr' || typeof s !== 'string' || !s) return s;
   let r = cache.get(s);
   if (r !== undefined) return r;
   r = translate(s);
@@ -299,12 +324,18 @@ function patchGlobals() {
   }
 }
 
+const LOAD = {
+  en: () => Promise.all([import('../i18n/en.js')]),
+  de: () => Promise.all([import('../i18n/de.js'), import('../data/de/index.js')]),
+  it: () => Promise.all([import('../i18n/it.js'), import('../data/it/index.js')]),
+};
 /** À appeler avant le premier affichage. */
 export async function initI18n() {
   document.documentElement.lang = lang;
-  if (!isEn) return;
-  const { default: dict } = await import('../i18n/en.js');
-  compile(dict);
+  if (lang === 'fr') return;
+  const [{ default: dict }, own] = await LOAD[lang]();
+  content = own?.default || {};
+  compile(dict, lang);
   patchGlobals();
   walk(document.documentElement);
   new MutationObserver((list) => {

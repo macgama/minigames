@@ -2,6 +2,7 @@ import { QS_FRANCOPHONIE } from '../data/francophonie.js';
 import { QS_PLUS } from '../data/quiz-plus.js';
 import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
+import { adapt } from '../core/i18n.js';
 import { kbd, sideBySide } from '../core/keys.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { makeRng } from '../core/rng.js';
@@ -35,6 +36,7 @@ export const QS = [
   ['Quel tunnel ferroviaire suisse est le plus long du monde ?', 'Le Gothard (base)', 'Le Lötschberg', 'Le Simplon', 'Le Furka'], ['Quel oiseau ne peut pas voler ?', 'L’autruche', 'Le cygne', 'Le héron', 'La mouette'],
 ];
 QS.push(...QS_PLUS, ...QS_FRANCOPHONIE);
+QS.splice(0, QS.length, ...adapt('quiz', QS));
 
 export default {
   async start(ctx) {

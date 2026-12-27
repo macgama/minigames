@@ -15,6 +15,11 @@
 .logo-mark { width: 36px; height: 36px; border-radius: 11px; background: var(--brand-grad); display: grid; place-items: center; box-shadow: 0 6px 20px rgba(255, 79, 163, 0.35); }
 .logo-mark svg { width: 22px; height: 22px; }
 .topbar .spacer { flex: 1; }
+/* Langue : le code affiché, et la liste du téléphone par-dessus (invisible, elle reçoit le toucher). */
+.tb-lang { position: relative; }
+.tb-lang select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.tb-lang select option { color: #1b1450; background: #fff; }
+.tb-lang:focus-within { outline: 2px solid var(--brand-2, #9b8cff); outline-offset: 2px; }
 /* La barre ne doit jamais dépasser l'écran : sinon le navigateur mobile élargit toute la page (et la fenêtre du compte). */
 .topbar .container > * { flex-shrink: 0; }
 .topbar .logo { flex-shrink: 1; min-width: 0; }

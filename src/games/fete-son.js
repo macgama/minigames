@@ -8,7 +8,7 @@ import { audioCtx, sfx } from '../core/sfx.js';
 import { note, hiss, voice } from '../core/synth.js';
 import { store } from '../core/store.js';
 import { cast } from '../core/cast-bus.js';
-import { t, isEn } from '../core/i18n.js';
+import { t, lang } from '../core/i18n.js';
 
 let musicOn = store.get('fete:musique', true), voiceOn = store.get('fete:voix', true);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -113,10 +113,10 @@ export function drumRoll(secs = 0.8) {
 
 // ——— Voix ———
 const synth = window.speechSynthesis;
-const voices = () => (synth?.getVoices() || []).filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith(isEn ? 'en' : 'fr'));
+const voices = () => (synth?.getVoices() || []).filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith(lang));
 /** Meilleure voix : du pays d'abord ; local : elle doit rester sur l'appareil. */
 function bestVoice(local) {
-  const home = isEn ? 'en-gb' : 'fr-fr', rank = (v) => (v.localService ? 0 : 2) + (v.lang.toLowerCase().replace('_', '-') === home ? 0 : 1);
+  const home = { fr: 'fr-fr', en: 'en-gb', de: 'de-de', it: 'it-it' }[lang], rank = (v) => (v.localService ? 0 : 2) + (v.lang.toLowerCase().replace('_', '-') === home ? 0 : 1);
   return voices().filter((v) => !local || v.localService).sort((a, b) => rank(a) - rank(b))[0] || null;
 }
 /** L'appareil a-t-il une voix dans la langue du jeu ? */
