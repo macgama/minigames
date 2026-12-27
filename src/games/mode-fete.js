@@ -576,14 +576,15 @@ export default {
       const url = roomUrl(), [dot, stText] = STATUS[session.status] || STATUS.connecting;
       const list = [...players.values()], here = list.filter((p) => !p.gone).length;
       const picked = session.picked, mix = picked.length > 0 && isMix(), timed = !picked.length || mix;
-      // jeux choisis qui ne peuvent pas se jouer avec les joueurs inscrits pour l'instant
-      const wish = session.draw === ALL ? EPREUVES.filter((E) => !unfit(E.id)) : session.draw ? [] : picked.map(epreuve);
-      const waiting = here ? wish.filter((E) => !enough(E)).length : 0, ready = here ? picked.filter((id) => enough(epreuve(id))).length : picked.length;
+      // wanted : nombre de jeux demandé dans les réglages ; ready : ceux qui peuvent se jouer avec les joueurs inscrits pour l'instant
+      const wish = session.draw ? EPREUVES.filter((E) => !unfit(E.id)) : picked.map(epreuve), wanted = Math.min(session.draw || ALL, wish.length);
+      const ready = here ? picked.filter((id) => enough(epreuve(id))).length : wanted;
+      const why = !list.some((p) => !p.local && !p.gone) ? 'Les autres se jouent avec un téléphone ou à plusieurs : scanne le QR code pour les débloquer.' : wish.some((E) => !enough(E)) ? 'Les autres demandent plus de joueurs.' : 'Les autres ont besoin du son.';
       const stuck = picked.length > 0 && !ready;
       const teamOk = here >= 4, teamed = teamOk && session.teams;
       const launchTxt = timed || stuck ? '🎉 Lancer la soirée' : ready > 1 ? `🎉 Lancer ${ready} jeux` : '🎉 Lancer 1 jeu';
       const recap = [
-        !picked.length ? '🎲 Tous les jeux' : picked.length > 1 ? `🎲 ${picked.length} jeux` : '🎲 1 jeu',
+        !picked.length ? '🎲 Tous les jeux' : wanted > 1 ? `🎲 ${wanted} jeux` : '🎲 1 jeu',
         timed && `⏱️ ${session.mins} min`, timed && (session.vote ? '🗳️ Vote' : '🎲 Hasard'),
         session.mood === 'friends' ? '🥳 Entre amis' : '👨‍👩‍👧 En famille', session.pace === 'slow' ? '🐢 Tranquille' : '⚡ Normal',
         session.bonus ? '🎁 Avec bonus' : 'Sans bonus', session.teams && '🔴 🔵 2 équipes', session.far && '🌍 À distance'].filter(Boolean);
@@ -606,7 +607,7 @@ export default {
             farInvite(),
             h('div.fete-recap', recap.map((t) => h('span.chip', t)), h('button.btn.btn-sm', { onclick: () => goTo(false) }, '⚙️ Modifier les réglages')),
             free() ? h('span.faint.fete-tip', `🎁 Partie gratuite : ${FREE_PARTY_GAMES} jeux au hasard.`) : '',
-            stuck ? h('p.note', { style: { margin: 0 } }, '⚠️ Pas encore assez de joueurs ou de téléphones pour les jeux choisis.') : waiting ? h('span.faint.fete-tip', waiting > 1 ? `${waiting} jeux demandent plus de joueurs ou un téléphone : ils seront sautés.` : '1 jeu demande plus de joueurs ou un téléphone : il sera sauté.') : '')),
+            stuck ? h('p.note', { style: { margin: 0 } }, '⚠️ Pas encore assez de joueurs ou de téléphones pour les jeux choisis.') : ready < wanted ? h('p.note.fete-count', { style: { margin: 0 } }, h('b', `Jouables pour l’instant : ${ready} jeux sur ${wanted}.`), ' ', h('span', why)) : '')),
         free() && session.freeMsg ? freeBox(session.freeMsg) : '',
         h('div.fete-valid', h('button.btn.btn-primary.btn-lg', { disabled: !here || stuck, onclick: (e) => launch(e.currentTarget, [...picked], mix) }, launchTxt)));
     }
