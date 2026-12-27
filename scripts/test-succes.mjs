@@ -20,7 +20,15 @@ async function party() {
   await cx.addInitScript(fastClock, 4);
   const host = await cx.newPage(); host.on('pageerror', (e) => errs.push(e.message));
   await host.goto(BASE + '?relay=off&peer=off#/jeu/mode-fete');
-  await host.locator('.intro-card button.btn-primary').first().click(); await host.waitForSelector('.fete .mono');
+  await host.locator('.intro-card button.btn-primary').first().click(); await host.waitForSelector('.fete-valid');
+  await host.evaluate(async () => {
+    const { EPREUVES } = await import('/src/games/mode-fete.js');
+    const press = (re) => [...document.querySelectorAll('.fete button')].find((x) => re.test(x.textContent.trim())).click();
+    press(/^Sans$/);
+    for (const id of ['race', 'calc']) { const n = EPREUVES.find((x) => x.id === id).name; [...document.querySelectorAll('.fete-pick')].find((x) => x.querySelector('span').textContent.endsWith(' ' + n)).click(); }
+    press(/Tout, dans l’ordre/); press(/Valider et inscrire/);
+  });
+  await host.waitForSelector('.fete .mono');
   const room = (await host.locator('.fete .mono').first().textContent()).trim();
   const pad = await cx.newPage(); pad.on('pageerror', (e) => errs.push(e.message)); await pad.setViewportSize({ width: 390, height: 844 });
   await pad.goto(`${BASE}?relay=off&peer=off#/manette?room=${room}`);
@@ -31,13 +39,7 @@ async function party() {
     ['Ana', 'Bob', 'Cleo'].forEach((name, i) => { const id = 'c-robot' + i; send({ type: 'join', id, name, dev: id }); setInterval(() => send({ type: 'alive', id, dev: id }), 4000); });
   }, room);
   await host.waitForFunction(() => document.querySelector('.fete').innerText.includes('Cleo'));
-  await host.evaluate(async () => {
-    const { EPREUVES } = await import('/src/games/mode-fete.js');
-    const press = (re) => [...document.querySelectorAll('.fete button')].find((x) => re.test(x.textContent.trim())).click();
-    press(/^Sans$/);
-    for (const id of ['race', 'calc']) { const n = EPREUVES.find((x) => x.id === id).name; [...document.querySelectorAll('.fete-pick')].find((x) => x.querySelector('span').textContent.endsWith(' ' + n)).click(); }
-    press(/Tout, dans l’ordre/); press(/Lancer/);
-  });
+  await host.getByText(/Lancer 2 /).click();
   // la manette lance, tape et répond : seule à jouer, elle gagne
   const t0 = Date.now();
   while (Date.now() - t0 < 100_000 && !(await pad.locator('.xp-block').count())) {
