@@ -35,8 +35,12 @@ Ce qui n'est pas une simple traduction est écrit à part :
 
 1. Écrire le texte en français dans le jeu, comme d'habitude.
 2. `npm run i18n` liste les textes sans traduction, groupés par fichier.
+   Il essaie aussi toutes les phrases assemblées à partir de morceaux (`${n} coup${n > 1 ? 's' : ''} · sans faute`)
+   et montre celles où il reste du français. Les deux compteurs doivent être à 0.
 3. Ajouter la traduction dans `src/i18n/en.js` (ou, si le texte s'écrit pareil en anglais, l'ajouter à `scripts/i18n-same.json`).
 4. Tester avec `?lang=en`.
 
-Limite connue : un mot choisi par une condition au milieu d'une phrase
-(`` `${nom} ${ok ? 'gagne' : 'perd'}` ``) n'est pas reconnu. Écrire plutôt deux phrases complètes.
+Limites connues :
+
+- Un mot choisi par une condition au milieu d'une phrase (`` `${nom} ${ok ? 'gagne' : 'perd'}` ``) : écrire plutôt deux phrases complètes.
+- Un gabarit très court comme `{0} en {1}` attrape des phrases qui ne sont pas les siennes : lui donner un texte fixe plus précis.

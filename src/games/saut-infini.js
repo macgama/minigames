@@ -82,7 +82,7 @@ export default {
       ctx.timeout(() => ctx.end({
         score: best, display: `${best} m`, emoji: '🦘', board: mode === 'classic' ? null : mode,
         title: best >= 250 ? 'Au-dessus des nuages' : best >= 120 ? 'Grimpeur aguerri' : best >= 50 ? 'Belle ascension' : 'Ça monte doucement',
-        label: `${nCoins} pièce${nCoins > 1 ? 's' : ''} · ${mode === 'turbo' ? 'Turbo' : mode === 'jour' ? 'Tour du jour' : 'Ascension'}`,
+        label: `${nCoins} pièce${nCoins > 1 ? 's' : ''} d’or · ${mode === 'turbo' ? 'Turbo' : mode === 'jour' ? 'Tour du jour' : 'Ascension'}`,
         feats: [best >= 100 && 'cent', nCoins >= 30 && 'riche', best >= 250 && 'nuages'].filter(Boolean),
       }), 700);
     };

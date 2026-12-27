@@ -46,6 +46,7 @@ export default {
         ctx.timeout(next, 200);
       } else {
         el.style.background = 'rgba(255,92,122,.45)'; el.animate([{ transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'none' }], { duration: 160 }); combo = 0; misses++; sfx.bad(); vibrate([40, 30, 40]);
+        if (zen && lives <= 0) return; // partie déjà finie
         if (zen) { lives--; msg.textContent = lives ? `Raté ! Plus que ${lives} vie${lives > 1 ? 's' : ''}` : 'Plus de vies…'; ctx.hud({ lives: '❤️'.repeat(lives) + '🖤'.repeat(3 - lives) }); if (lives <= 0) return ctx.timeout(over, 500); }
         else { left -= 3; msg.textContent = 'Raté ! −3 s'; }
       }

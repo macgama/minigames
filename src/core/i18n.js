@@ -57,9 +57,21 @@ const MAX_CACHE = 20000;
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-function compile(dict) {
+const EMO = /^\p{Extended_Pictographic}[\p{Extended_Pictographic}\ufe0f\u200d]*\s+(?=\p{L})/u;
+export function compile(dict) {
   exact = new Map();
+  const all = Object.entries(dict);
+  // « · série {0} » : morceau ajouté au bout d'une phrase, à reconnaître aussi une fois la phrase découpée
   for (const [fr, en] of Object.entries(dict)) {
+    const f = fr.replace(/^\s+·\s+/, ''), e = en.replace(/^\s+·\s+/, '');
+    if (f !== fr && e !== en && !(f in dict)) all.push([f, e]);
+    // « 🥪 Un sandwich… » est parfois affiché sans son emoji
+    if (fr.length < 200 && !/\{\d/.test(fr)) {
+      const g = fr.replace(EMO, ''), k = en.replace(EMO, '');
+      if (g !== fr && k !== en && !(g in dict)) all.push([g, k]);
+    }
+  }
+  for (const [fr, en] of all) {
     if (!/\{\d+\}/.test(fr)) { exact.set(fr, en); continue; }
     if (en === fr) continue;
     const parts = fr.split(/\{(\d+)\}/);
@@ -68,14 +80,15 @@ function compile(dict) {
     let src = '^'; const order = [];
     const glued = [];
     parts.forEach((p, i) => {
-      if (i % 2) { src += '([\\s\\S]*?)'; order.push(+p); glued.push([/\p{L}$/u.test(parts[i - 1]), /^\p{L}/u.test(parts[i + 1])]); } else src += esc(p);
+      // « avalée{4}{5} » : {4} n'est que la terminaison, le reste va à {5}
+      if (i % 2) { src += !parts[i + 1] && i < parts.length - 2 && /\p{L}$/u.test(parts[i - 1]) ? '(\\p{Ll}{0,3})' : '([\\s\\S]*?)'; order.push(+p); glued.push([/\p{L}$/u.test(parts[i - 1]), /^\p{L}/u.test(parts[i + 1])]); } else src += esc(p);
     });
     src += '$';
     const head = parts[0];
     const literal = parts.filter((_, i) => i % 2 === 0).join('').length;
     // « point{1} » côté anglais : {1} est une marque de pluriel (s, x, nt… en français)
-    const plural = new Set([...en.matchAll(/(\p{L})\{(\d+)\}/gu)].filter((x) => !/s/i.test(x[1])).map((x) => +x[2]));
-    const pat = { re: new RegExp(src), en, order, literal, glued, plural };
+    const plural = new Set([...en.matchAll(/(\p{L})\{(\d+)\}/gu)].filter((x) => !/s/i.test(x[1])).map((x) => +x[2]).filter((n) => /\p{L}$/u.test(parts[parts.findIndex((p, i) => i % 2 && +p === n) - 1] ?? '')));
+    const pat = { re: new RegExp(src, 'u'), en, order, literal, glued, plural };
     if (head.length >= 2) {
       const k = head.slice(0, 2);
       if (!byHead.has(k)) byHead.set(k, []);
@@ -89,9 +102,19 @@ function compile(dict) {
 
 const ordinal = (n) => (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 
-function tryPatterns(list, s) {
+// « 🧩 Mini-golf » : s'écrit pareil en anglais, mais fait partie du dictionnaire
+const known = (s) => exact.has(s.replace(/^[^\p{L}\d]+/u, ''));
+
+/** Le gabarit au texte fixe le plus long gagne : « {0} est le plus rapide ! » passe avant « Joueur {0} ». */
+function tryAll(s) {
+  const list = byHead.get(s.slice(0, 2)), at = list ? list.findIndex((p) => p.re.test(s)) : -1;
+  return (at < 0 ? null : tryPatterns(loose, s, list[at].literal)) ?? tryPatterns(list, s) ?? tryPatterns(loose, s);
+}
+
+function tryPatterns(list, s, over = -1) {
   if (!list) return null;
   for (const p of list) {
+    if (p.literal <= over) return null;
     const m = p.re.exec(s);
     if (!m) continue;
     const vals = [];
@@ -105,7 +128,7 @@ function tryPatterns(list, s) {
       // une partie variable de 3 mots ou plus restée en français : le gabarit a attrapé
       // une phrase qui n'est pas la sienne (« {0} en {1} »), on cherche mieux
       const words = v.match(/\p{L}{2,}/gu) || [];
-      if (tv === v && (words.length >= 3 || (words.length >= 2 && words.some((w) => w.length >= 3 && w === w.toLowerCase())))) ok = false;
+      if (tv === v && !known(v) && (words.length >= 3 || (words.length >= 2 && words.some((w) => w.length >= 3 && w === w.toLowerCase())) || (p.literal < 10 && /[\s(]\p{Ll}{4}/u.test(v)))) ok = false; // « Joueur {0} » n'attrape pas « Joueur 1 : 25 (écart 95 »
       // nombres à la française : 1,5 → 1.5 · 12 619 → 12,619
       vals[n] = /\p{L}/u.test(tv) ? tv : tv.replace(/(\d)[\u00a0\u202f ](?=\d{3}\b)/g, '$1,').replace(/(\d),(\d{1,2})\b(?!\d)/g, '$1.$2');
     });
@@ -126,7 +149,7 @@ function tryPatterns(list, s) {
 const SPLIT = /(\s+·\s+|\s+\+\s+|\s+—\s+|\s+–\s+|\n+|\s+\|\s+|\s+→\s+)/;
 
 /** « Succès · Nom du jeu » : traduit morceau par morceau si chaque morceau est connu. */
-const SPLIT_ALL = /(\s+·\s+|\s+\+\s+|\s+—\s+|\s+–\s+|\n+|\s+\|\s+|\s+→\s+|,\s+)/;
+const SPLIT_ALL = /(\s+·\s+|\s+\+\s+|\s+—\s+|\s+–\s+|\n+|\s+\|\s+|\s+→\s+|,\s+(?![^()]*\)))/;
 function splitAll(s) {
   if (!SPLIT_ALL.test(s)) return null;
   const parts = s.split(SPLIT_ALL);
@@ -159,7 +182,7 @@ function core(s) {
   if (!/\p{L}/u.test(s)) return s;
   const split = splitAll(s);
   if (split) return split;
-  let r = tryPatterns(byHead.get(s.slice(0, 2)), s) ?? tryPatterns(loose, s);
+  const r = tryAll(s);
   if (r != null) return r;
   if (SPLIT.test(s)) {
     const parts = s.split(SPLIT);
@@ -168,14 +191,28 @@ function core(s) {
       if (out !== s) return out;
     }
   }
+  // « Argent : 10 notes », « Triangle : 82 % » : l'étiquette est connue, la valeur est traduite si possible
+  const lab = /^([^:]{2,40}?)[\s\u00a0\u202f]:[\s\u00a0\u202f]([\s\S]+)$/.exec(s);
+  if (lab && (known(lab[1]) || core(lab[1]) !== lab[1])) return `${core(lab[1])}: ${core(lab[2])}`;
+  // « 0 Joueur 2 », « L’ordi 3 », « Rouges 12 » : un score à côté d'un nom connu
+  const num = /^(\d+\s)?([\s\S]*?)(\s\d+(?:\/\d+)?)?$/.exec(s);
+  if (num && (num[1] || num[3])) {
+    for (const [a, mid, b] of [[num[1] || '', num[2], num[3] || ''], [num[1] || '', num[2] + (num[3] || ''), '']]) {
+      const hit = mid !== s && exact.get(mid);
+      if (hit) return a + hit + b;
+    }
+  }
+  // précision entre parenthèses au bout : « Léa (toi) », « Prénom 3 (toi) »
+  const par = /^([\s\S]*\S)(\s\([^()]*\))$/.exec(s), tail = par && (exact.get(par[2]) ?? (exact.has(par[2].slice(2, -1)) ? ` (${exact.get(par[2].slice(2, -1))})` : undefined));
+  if (tail !== undefined && tail !== null) return core(par[1]) + tail;
   // ponctuation finale ou emoji en tête : « Bravo ! » / « 🏆 Record »
-  const pm = /^((?:[^\p{L}\d«"“(]|\d+\.\s)*)([\s\S]*?)([\s!?.:…,;»”)→←↑↓]*)$/u.exec(s);
+  const pm = /^((?:[^\p{L}\d«"“(]|\d+\.\s)*)([\s\S]*?)([\s!?.:…,;»”)→←↑↓·]*)$/u.exec(s);
   if (pm && (pm[1] || pm[3]) && pm[2] && pm[2] !== s) {
     // « 🥕 Légume → » : on essaie le cœur seul, puis avec son emoji ou sa ponctuation
     for (const [a, mid, b] of [[pm[1], pm[2], pm[3]], ['', pm[1] + pm[2], pm[3]], [pm[1], pm[2] + pm[3], '']]) {
       if (mid === s) continue;
       const hit = exact.get(mid) ?? (mid === pm[2] ? core(mid) : undefined);
-      if (hit !== undefined && hit !== mid) return a + hit + b;
+      if (hit !== undefined && hit !== mid) return a + hit + b.replace(/^[\s\u00a0\u202f]+(?=[!?:;])/, ''); // pas d'espace avant ! et ? en anglais
     }
   }
   return s;
@@ -186,12 +223,15 @@ const numbers = (s) => (/\d[,\u00a0\u202f ]\d/.test(s)
   ? s.replace(/(\d)[\u00a0\u202f](?=\d{3}(?!\d))/g, '$1,').replace(/(^|[^\d,])(\d+),(\d{1,2})(?![\d,])/g, '$1$2.$3')
   : s);
 
+/** Traduction anglaise d'un texte, quelle que soit la langue active (dictionnaire déjà chargé par compile). */
+export const translate = (s) => numbers(core(s));
+
 /** Traduit un texte dans la langue active (inchangé en français ou s'il est inconnu). */
 export function t(s) {
   if (!isEn || typeof s !== 'string' || !s) return s;
   let r = cache.get(s);
   if (r !== undefined) return r;
-  r = numbers(core(s));
+  r = translate(s);
   if (cache.size > MAX_CACHE) cache.clear();
   cache.set(s, r);
   return r;

@@ -24,7 +24,7 @@ export default {
     const fd = freshDeck(ctx, R, 'bombe:' + mode, THEMES[mode] || THEMES.classic), themes = fd.deck;
     const scene = h('div.center-stage', { style: { gap: '14px' } }); ctx.stage.append(scene);
     const nextAlive = (i) => { let j = i; do j = (j + dir + players.length) % players.length; while (players[j].lives <= 0); return j; };
-    const newTheme = () => { const t = themes[ti++ % themes.length]; fd.mark(t); return mode === 'lettre' ? `${t} en ${R.pick(LETTERS)}` : t; };
+    const newTheme = () => { const t = themes[ti++ % themes.length]; fd.mark(t); return mode === 'lettre' ? `${t} en « ${R.pick(LETTERS)} »` : t; };
 
     const roundLoop = async () => {
       while (ctx.alive) {
