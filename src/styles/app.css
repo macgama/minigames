@@ -136,6 +136,8 @@ section { margin-bottom: 48px; }
 .score-big { font-size: clamp(56px, 14vw, 88px); font-weight: 800; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
 .score-label { color: var(--text-2); font-size: 17px; }
 .best-line { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.world-line { font-size: 14px; color: var(--text-2, inherit); }
+.world-line:empty { display: none; }
 .new-record { color: var(--brand-3); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; font-size: 13px; animation: pulse 1s infinite; }
 
 /* Centre d'une scène DOM */
