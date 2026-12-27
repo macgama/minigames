@@ -189,7 +189,7 @@ function offers() {
           ? [`Les ${CATALOGUE.length} jeux de l’accueil, en ligne, dont ${SOLO.length} à jouer seul`, 'Rejoindre une partie du Mode Fête avec ton téléphone', `Créer une partie courte du Mode Fête (${FREE_PARTY_GAMES} jeux au hasard) toutes les 24 heures`, 'Classement mondial : un score par jeu, celui que tu choisis']
           : [`Les ${CATALOGUE.length} jeux de l’accueil, en ligne, dont ${SOLO.length} à jouer seul`, `Le Mode Fête et ses ${partyCount()} jeux, sans limite`, 'Rejoindre une partie avec ton téléphone : rien à installer']).map((p) => h('li', p))),
         freeAction())),
-    open && h('p.muted.small-print', 'Paiement sécurisé par Stripe (carte, TWINT, Apple Pay, Google Pay). Achat rattaché à ton compte ManiGames, valable sur tous tes appareils. Pas d’abonnement : tu paies une fois.'));
+    open && h('p.muted.small-print', 'Paiement sécurisé par Stripe (carte bancaire ou Apple Pay). Achat rattaché à ton compte ManiGames, valable sur tous tes appareils. Pas d’abonnement : tu paies une fois.'));
 }
 
 async function buy(productId) {
