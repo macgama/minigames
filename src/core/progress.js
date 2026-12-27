@@ -12,20 +12,24 @@ export const MEDALS = [
   { id: 3, name: 'Or', icon: '🥇', color: '#ffc94a', xp: 60 },
   { id: 4, name: 'Platine', icon: '💎', color: '#7fe7ff', xp: 120 },
 ];
-export const TITLES = ['Débutant·e', 'Curieux·se', 'Habitué·e', 'Joueur·se', 'Compétiteur·rice', 'Expert·e', 'Virtuose', 'Maître', 'Grand maître', 'Légende'];
+export const TITLES = ['Débutant·e', 'Curieux·se', 'Habitué·e', 'Joueur·se', 'Compétiteur·rice', 'Expert·e', 'Virtuose', 'Maître', 'Grand maître', 'Légende',
+  'Prodige', 'Champion·ne', 'Superstar', 'Phénomène', 'Titan', 'Icône', 'Génie', 'Mythe', 'Immortel·le', 'Légende ultime'];
+export const MAX_LEVEL = 60; // un titre tous les 3 niveaux
 export const AVATARS = [
   { e: '🦊', lvl: 1 }, { e: '🐼', lvl: 1 }, { e: '🐸', lvl: 1 }, { e: '🐙', lvl: 1 },
   { e: '🦁', lvl: 3 }, { e: '🐯', lvl: 4 }, { e: '🦄', lvl: 5 }, { e: '🐲', lvl: 7 },
   { e: '🤖', lvl: 9 }, { e: '👽', lvl: 11 }, { e: '🦖', lvl: 13 }, { e: '🧙', lvl: 15 },
   { e: '🥷', lvl: 18 }, { e: '👑', lvl: 20 }, { e: '🐉', lvl: 25 }, { e: '🌟', lvl: 30 },
+  { e: '🦅', lvl: 35 }, { e: '🧜', lvl: 40 }, { e: '🧞', lvl: 45 }, { e: '🦸', lvl: 50 }, { e: '🪐', lvl: 55 }, { e: '🏆', lvl: 60 },
 ];
 
 /* ---------- Profil, XP, niveau ---------- */
 export const xpForLevel = (lvl) => Math.round(80 * Math.pow(lvl - 1, 1.45)); // XP cumulée pour atteindre lvl
 export function levelInfo(xp) {
-  let lvl = 1; while (xp >= xpForLevel(lvl + 1)) lvl++;
+  let lvl = 1; while (lvl < MAX_LEVEL && xp >= xpForLevel(lvl + 1)) lvl++;
   const a = xpForLevel(lvl), b = xpForLevel(lvl + 1);
-  return { lvl, into: xp - a, need: b - a, pct: (xp - a) / (b - a), title: TITLES[Math.min(TITLES.length - 1, Math.floor((lvl - 1) / 3))] };
+  const max = lvl === MAX_LEVEL; // niveau maximum : barre pleine, l'XP continue de s'accumuler
+  return { lvl, max, into: xp - a, need: b - a, pct: max ? 1 : (xp - a) / (b - a), title: TITLES[Math.min(TITLES.length - 1, Math.floor((lvl - 1) / 3))] };
 }
 export function profile() {
   const p = store.get('profile', null) || { name: '', avatar: '🦊', xp: 0, created: Date.now() };
