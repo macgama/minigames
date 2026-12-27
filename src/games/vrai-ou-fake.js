@@ -1,3 +1,4 @@
+import { FACTS_FRANCOPHONIE } from '../data/francophonie.js';
 import { FACTS_PLUS } from '../data/vrai-plus.js';
 import { pickFresh, freshDeck } from '../core/fresh.js';
 import { h } from '../core/dom.js';
@@ -46,7 +47,6 @@ export const FACTS = [
   ['La foudre ne tombe jamais deux fois au même endroit.', false, 'Les grands bâtiments sont frappés des dizaines de fois par an.'],
   ['La tomate est un légume au sens botanique.', false, 'C’est un fruit : elle contient les graines de la plante.'],
   ['Le caméléon change surtout de couleur pour se camoufler.', false, 'Il change surtout pour communiquer et gérer sa température.'],
-  ['La Constitution suisse désigne Berne comme capitale.', false, 'Elle ne nomme aucune capitale. Berne est la « ville fédérale ».'],
   ['L’éléphant est le seul animal qui ne peut pas sauter.', false, 'Il ne saute pas, mais d’autres non plus, comme l’hippopotame ou le paresseux.'],
   ['Les pingouins vivent en Antarctique.', false, 'Ce sont les manchots ! Les pingouins vivent dans l’hémisphère Nord.'],
   ['L’Everest est le sommet le plus éloigné du centre de la Terre.', false, 'C’est le Chimborazo en Équateur, grâce au renflement de la Terre à l’équateur.'],
@@ -57,7 +57,7 @@ export const FACTS = [
   ['Les vaches dorment debout.', false, 'Elles peuvent somnoler debout, mais pour dormir profondément, elles se couchent.'],
   ['Le dromadaire stocke de l’eau dans sa bosse.', false, 'Sa bosse est surtout une réserve de graisse.'],
 ];
-FACTS.push(...FACTS_PLUS);
+FACTS.push(...FACTS_PLUS, ...FACTS_FRANCOPHONIE);
 const QN = 12, TIME = 8;
 
 export default {

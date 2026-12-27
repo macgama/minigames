@@ -72,7 +72,7 @@ export default {
     };
     const onlineEnd = () => {
       const best = Math.max(...totals), w = totals.indexOf(best), won = totals[mine] === best;
-      ctx.end({ multi: true, record: false, win: won, emoji: won ? '🏆' : '🏍️', display: `${totals[mine]} pts`, title: won ? 'Champion·ne de l’arène en ligne !' : `${bname(w)} gagne`, label: `En ligne · ${totals.map((t, i) => `${bname(i).replace(' (toi)', '')} ${t}`).join(' · ')}` });
+      ctx.end({ multi: true, record: false, online: nH > 1 ? { win: won } : undefined, win: won, emoji: won ? '🏆' : '🏍️', display: `${totals[mine]} pts`, title: won ? 'Champion·ne de l’arène en ligne !' : `${bname(w)} gagne`, label: `En ligne · ${totals.map((t, i) => `${bname(i).replace(' (toi)', '')} ${t}`).join(' · ')}` });
     };
     if (guest) return guestLoop();
     if (net) net.on(({ s, m, gone }) => { const b = state?.bikes[s]; if (gone) { pending[s] = 'gone'; if (b) b.human = false; return; } if (!b || !m) return; if (m.d != null) turn(b, m.d | 0); if (m.b) boost(b); });

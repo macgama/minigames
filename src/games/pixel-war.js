@@ -126,7 +126,7 @@ export default {
       const rank = order.findIndex((o) => o.k === me) + 1;
       const score = scores[me] * 10 + [300, 150, 50, 0][rank - 1];
       ctx.end({
-        score, display: `${score} pts`, emoji: rank === 1 ? '🏆' : '🟦', win: rank === 1, board: hard ? 'difficile' : null,
+        score, display: `${score} pts`, emoji: rank === 1 ? '🏆' : '🟦', win: rank === 1, online: net?.humans > 1 ? { win: rank === 1 } : undefined, board: hard ? 'difficile' : null,
         title: rank === 1 ? `Les ${TEAMS[me].name} dominent !` : `Les ${order[0].name} gagnent`,
         label: `${net ? 'En ligne · ' : ''}Zone finale ${scores[me]} cases × 10 · ${rank}e sur 4 (+${[300, 150, 50, 0][rank - 1]})${bombsUsed ? ` · ${bombsUsed} 💣` : ''}`,
         feats: [rank === 1 && 'victoire', scores[me] >= 140 && 'empire', bombsUsed >= 3 && 'artificier', hard && rank === 1 && 'general'].filter(Boolean),

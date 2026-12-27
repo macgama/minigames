@@ -16,7 +16,7 @@ const serverUrl = () => { const r = new URLSearchParams(location.search).get('re
 export { onlineName };
 
 /**
- * Rejoint une partie publique. Résout { room, start, name } (start = message « start » du serveur) ou null.
+ * Rejoint une partie publique. Résout { room, start, name, humans } (start = message « start » du serveur) ou null.
  * Les messages reçus avant que le jeu ne s'abonne sont gardés : room.take(type) les rend.
  */
 export function joinOnline(ctx, roomName, { msgs = [], title = 'Recherche de joueurs…', timeoutMs = 8000, join = {}, note = 'Les places libres sont prises par des robots : la partie démarre même si tu es seul.' } = {}) {
@@ -31,7 +31,7 @@ export function joinOnline(ctx, roomName, { msgs = [], title = 'Recherche de jou
   ctx.stage.append(box);
 
   return new Promise((resolve) => {
-    let room = null, settled = false;
+    let room = null, settled = false, humans = 1; // humans : vrais joueurs dans la salle au départ
     const done = (v) => { if (settled) return; settled = true; ctx.net = !!v; box.remove(); resolve(v); };
     ctx.onCleanup(() => { try { room?.leave(); } catch { /* déjà partie */ } done(null); });
     const giveUp = setTimeout(() => { if (!room) done(null); }, timeoutMs);
@@ -46,11 +46,12 @@ export function joinOnline(ctx, roomName, { msgs = [], title = 'Recherche de jou
       for (const t of msgs) r.onMessage(t, keep(t));
       r.take = (type) => { taken.add(type); return early.filter((e) => e[0] === type).map((e) => e[1]); };
       r.onMessage('lobby', (m) => {
+        humans = m.players;
         big.textContent = m.left > 0 ? `${m.left} s` : 'C’est parti !';
         status.textContent = `${m.players} joueur${m.players > 1 ? 's' : ''} connecté${m.players > 1 ? 's' : ''} (max ${m.max})`;
         list.replaceChildren(...m.names.map((n) => h('span.chip', n === name ? { style: { background: 'var(--brand-1)', color: '#fff', borderColor: 'transparent' } } : {}, n)));
       });
-      r.onMessage('start', (m) => done({ room: r, start: m, name }));
+      r.onMessage('start', (m) => done({ room: r, start: m, name, humans }));
       r.onLeave(() => { if (!settled) done(null); });
     }).catch(() => { clearTimeout(giveUp); done(null); });
   });
@@ -102,6 +103,7 @@ export async function joinRace(ctx, { title } = {}) {
     const rank = fin.findIndex((p) => p.id === me) + 1;
     origEnd({
       ...res,
+      online: fin.some((p) => p.id !== me && !p.ghost) ? { win: rank === 1 } : undefined, // les fantômes ne sont pas de vrais adversaires
       win: rank === 1 && fin.length > 1 ? true : res.win,
       title: fin.length > 1 ? (rank === 1 ? `🏆 1er sur ${fin.length} en ligne !` : `${rank}e sur ${fin.length} en ligne`) : res.title,
       extra: h('div', h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'center', marginBottom: '10px' } }, fin.map(chip)), res.extra || null),
