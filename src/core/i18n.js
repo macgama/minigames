@@ -42,7 +42,10 @@ export const isEn = lang === 'en';
 export function setLang(l) {
   try { localStorage.setItem(KEY, l); } catch { /* ignore */ }
   const u = new URL(location.href); u.searchParams.delete('lang');
-  location.replace(u.toString());
+  // Avec un « #/… » dans l'adresse, location.replace() vers la même page ne recharge rien :
+  // on nettoie l'adresse, puis on recharge vraiment.
+  history.replaceState(history.state, '', u);
+  location.reload();
 }
 
 /** Choisit la valeur de la langue active : L({ fr: [...], en: [...] }). */
