@@ -115,7 +115,7 @@ section { margin-bottom: 48px; }
    ========================================================== */
 .game-shell { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); overflow: hidden; }
 .game-shell::before { content: ''; position: absolute; inset: 0; background: radial-gradient(800px 500px at 20% -10%, var(--c1-a, rgba(124, 92, 255, 0.25)), transparent 60%), radial-gradient(700px 500px at 100% 110%, var(--c2-a, rgba(255, 79, 163, 0.18)), transparent 60%); pointer-events: none; }
-.game-header { position: relative; z-index: 5; display: flex; align-items: center; gap: 10px; padding: calc(10px + var(--safe-top)) 12px 10px; }
+.game-header { position: relative; z-index: 5; display: flex; align-items: center; gap: 10px; padding: calc(10px + var(--safe-top)) max(12px, calc((100% - var(--maxw)) / 2 + var(--gutter))) 10px; } /* grand écran : même colonne que l'accueil */
 .game-header .title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
 .game-header .title h1 { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .game-header .title .emoji { font-size: 24px; }
