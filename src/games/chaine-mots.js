@@ -7,7 +7,7 @@ import { L } from '../core/i18n.js';
 const PTS = { 3: 10, 4: 20, 5: 40, 6: 70, 7: 100, 8: 150 };
 const norm = (s) => s.replace(/ß/gi, 'ss').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '');
 let dictP = null;
-const loadDict = () => (dictP ||= fetch(L({ fr: 'data/mots.txt', en: 'data/words-en.txt', de: 'data/words-de.txt', it: 'data/words-it.txt' })).then((r) => r.text()).then((t) => { const words = t.split('\n').filter(Boolean); const by = {}; for (const w of words) (by[w[0]] ||= []).push(w); return { set: new Set(words), by }; }));
+const loadDict = () => (dictP ||= fetch(L({ fr: 'data/mots.txt', en: 'data/words-en.txt', de: 'data/words-de.txt', it: 'data/words-it.txt', es: 'data/words-es.txt' })).then((r) => r.text()).then((t) => { const words = t.split('\n').filter(Boolean); const by = {}; for (const w of words) (by[w[0]] ||= []).push(w); return { set: new Set(words), by }; }));
 
 export default {
   async start(ctx) {

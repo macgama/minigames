@@ -17725,7 +17725,7 @@ export default {
   "choisis ce jeu dans le Mode Fête": "wähle dieses Spiel im Partymodus",
   "Une partie est en cours": "Eine Partie läuft noch",
   "Il ne reste que le podium !": "Es fehlt nur noch das Podium!",
-  "{0} épreuve{1} déjà jouée{2}. Les points et les bonus sont gardés.": "{0} {0:Spiel|Spiele} schon gespielt{2}. Punkte und Boni bleiben erhalten.",
+  "{0} épreuve{1} déjà jouée{2}. Les points et les bonus sont gardés.": "{0} {0:Spiel|Spiele} schon gespielt. Punkte und Boni bleiben erhalten.",
   "La partie venait de commencer.": "Die Partie hatte gerade erst begonnen.",
   "▶ Reprendre la partie": "▶ Partie fortsetzen",
   "Essaie-le gratuitement pendant {0} minutes, avec tes invités. Ensuite, le Pass Soirée ({1}, 24 h) ou Premium le débloquent.": "Teste ihn {0} Minuten lang kostenlos mit deinen Gästen. Danach schalten ihn der Party-Pass ({1}, 24 h) oder Premium frei.",

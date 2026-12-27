@@ -116,7 +116,7 @@ const synth = window.speechSynthesis;
 const voices = () => (synth?.getVoices() || []).filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith(lang));
 /** Meilleure voix : du pays d'abord ; local : elle doit rester sur l'appareil. */
 function bestVoice(local) {
-  const home = { fr: 'fr-fr', en: 'en-gb', de: 'de-de', it: 'it-it' }[lang], rank = (v) => (v.localService ? 0 : 2) + (v.lang.toLowerCase().replace('_', '-') === home ? 0 : 1);
+  const home = { fr: 'fr-fr', en: 'en-gb', de: 'de-de', it: 'it-it', es: 'es-es' }[lang], rank = (v) => (v.localService ? 0 : 2) + (v.lang.toLowerCase().replace('_', '-') === home ? 0 : 1);
   return voices().filter((v) => !local || v.localService).sort((a, b) => rank(a) - rank(b))[0] || null;
 }
 /** L'appareil a-t-il une voix dans la langue du jeu ? */

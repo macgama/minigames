@@ -32,7 +32,7 @@ const crownClass = () => { const r = crown(); return r ? `crowned r${r}` : ''; }
 /** Choix de la langue (jamais traduit) : le code de la langue active, et la liste au toucher. */
 function langButton() {
   return h('label.btn.btn-sm.btn-ghost.tb-lang', { translate: 'no' }, lang.toUpperCase(),
-    h('select', { 'aria-label': 'Langue / Language / Sprache / Lingua', onchange: (e) => setLang(e.target.value) },
+    h('select', { 'aria-label': 'Langue / Language / Sprache / Lingua / Idioma', onchange: (e) => setLang(e.target.value) },
       LANGS.map((l) => h('option', { value: l, selected: l === lang }, LANG_NAMES[l]))));
 }
 
@@ -264,7 +264,7 @@ export function profilePage(root) {
       h('p.faint', 'Les avatars se débloquent en montant de niveau.'),
       h('div.avatar-grid', AVATARS.map((a) => h('button', { 'aria-pressed': String(a.e === p.avatar), disabled: p.lvl < a.lvl, 'data-lvl': t('Niv. ') + a.lvl, 'aria-label': p.lvl < a.lvl ? `Avatar verrouillé, niveau ${a.lvl}` : `Choisir ${a.e}`, onclick: () => { saveProfile({ avatar: a.e }); route(); } }, a.e))),
       h('p.faint', 'Personnages exclusifs : finis dans les 3 premiers du ', h('a', { href: '#/defi' }, 'Défi du jour'), '.'),
-      h('div.avatar-grid', DEFI_AVATARS.map((a) => { const open = defiAvatarOpen(a); return h('button', { 'aria-pressed': String(a.e === p.avatar), disabled: !open, 'data-lvl': a.how, 'aria-label': open ? `Choisir ${a.e}` : `Avatar verrouillé : ${a.how}`, onclick: () => { saveProfile({ avatar: a.e }); route(); } }, a.e); })),
+      h('div.avatar-grid', DEFI_AVATARS.map((a) => { const open = defiAvatarOpen(a); return h('button', { 'aria-pressed': String(a.e === p.avatar), disabled: !open, 'data-lvl': t(a.how), 'aria-label': open ? `Choisir ${a.e}` : `Avatar verrouillé : ${a.how}`, onclick: () => { saveProfile({ avatar: a.e }); route(); } }, a.e); })),
       trophies().podiums > 0 && h('div.stat-row', REWARDS.map((r, i) => h('span.chip', `${r.icon} ${trophies().counts[i]}`)), h('span.muted', 'Trophées du Défi du jour'))),
     h('section', h('div.section-head', h('h2', 'Médailles'), h('p.muted', 'Bronze, argent, or, platine : vise le sommet dans chaque jeu.')),
       h('div.games-grid', { style: { gridTemplateColumns: 'repeat(auto-fill,minmax(min(100%,230px),1fr))' } },

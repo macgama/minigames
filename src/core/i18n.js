@@ -1,5 +1,5 @@
 /**
- * Langue de l'interface (fr | en | de | it).
+ * Langue de l'interface (fr | en | de | it | es).
  *
  * Le code des jeux est écrit en français. Dans une autre langue, une couche de traduction
  * remplace les textes au moment où ils s'affichent : nœuds texte et attributs du DOM
@@ -18,10 +18,10 @@
  * attribut translate="no" sur lui ou un parent.
  */
 const KEY = 'manigames:lang';
-export const LANGS = ['fr', 'en', 'de', 'it'];
+export const LANGS = ['fr', 'en', 'de', 'it', 'es'];
 /** Nom de chaque langue, dans sa langue. */
-export const LANG_NAMES = { fr: 'Français', en: 'English', de: 'Deutsch', it: 'Italiano' };
-const LOCALES = { fr: 'fr-CH', en: 'en-GB', de: 'de-DE', it: 'it-IT' };
+export const LANG_NAMES = { fr: 'Français', en: 'English', de: 'Deutsch', it: 'Italiano', es: 'Español' };
+const LOCALES = { fr: 'fr-CH', en: 'en-GB', de: 'de-DE', it: 'it-IT', es: 'es-ES' };
 
 function detect() {
   try {
@@ -58,7 +58,7 @@ export function setLang(l) {
 /** Choisit la valeur de la langue active : L({ fr: [...], en: [...] }). */
 export const L = (o) => (o[lang] !== undefined ? o[lang] : o.fr);
 /** Nombre ordinal court : 1er, 2nd, 3., 4º. */
-export const nth = (n) => n + (isEn ? ordinal(n) : lang === 'de' ? '.' : lang === 'it' ? 'º' : n === 1 ? 'er' : 'e');
+export const nth = (n) => n + (isEn ? ordinal(n) : lang === 'de' ? '.' : lang === 'it' ? 'º' : lang === 'es' ? '.º' : n === 1 ? 'er' : 'e');
 
 // Contenus propres à une langue, chargés avant les jeux (src/data/de/index.js…)
 let content = {};
@@ -162,7 +162,7 @@ function tryPatterns(list, s, over = -1) {
     if (!ok) continue;
     // « {0}th » : ordinal anglais correct (1st, 2nd, 3rd, 11th…)
     const num = vals.find((v) => /^\d+$/.test(v ?? ''));
-    const text = english ? p.en : p.en.replace(/\{(\d+):([^{}|]*)\|([^{}]*)\}/g, (_, n, one, many) => isMany(vals, +n) ? many : one);
+    const text = p.en.replace(/\{(\d+):([^{}|]*)\|([^{}]*)\}/g, (_, n, one, many) => isMany(vals, +n) ? many : one);
     return text.replace(/\{(\d+)\}(th)?/g, (_, n, th) => {
       let v = vals[+n] ?? '';
       // pluriel anglais : 0 et 2+ prennent un s (le français met 0 au singulier, « niveaux » en x)
@@ -328,6 +328,7 @@ const LOAD = {
   en: () => Promise.all([import('../i18n/en.js')]),
   de: () => Promise.all([import('../i18n/de.js'), import('../data/de/index.js')]),
   it: () => Promise.all([import('../i18n/it.js'), import('../data/it/index.js')]),
+  es: () => Promise.all([import('../i18n/es.js'), import('../data/es/index.js')]),
 };
 /** À appeler avant le premier affichage. */
 export async function initI18n() {
