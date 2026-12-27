@@ -130,7 +130,7 @@ export async function handleReturn() {
   const r = q.get('achat');
   if (!r) return null;
   q.delete('achat');
-  history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  history.replaceState(history.state, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
   if (r !== 'ok') return 'cancel';
   const before = { p: premiumUntil(), s: passUntil() };
   for (let i = 0; i < 15; i++) {

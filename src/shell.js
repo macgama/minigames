@@ -1,5 +1,6 @@
 /** Coquille commune d'un jeu : en-tête, intro, compte à rebours, résultats, progression, défis. */
 import { savedParty, stopParty } from './core/party-save.js';
+import { setGame, leaveGame, askLeave, closeAsk } from './core/leave.js';
 import { decorOf } from './core/decor.js';
 import { h, clear, sleep } from './core/dom.js';
 import { sfx, vibrate } from './core/sfx.js';
@@ -73,17 +74,17 @@ export function mountGame(root, meta, party = null) {
   }
   const shell = h('div.game-shell', { style: { '--c1': meta.c1, '--c2': meta.c2, '--c1-a': meta.c1 + '40', '--c2-a': meta.c2 + '30' } },
     h('header.game-header',
-      party ? h('button.btn.btn-icon.btn-ghost', { 'aria-label': 'Abandonner', html: icon('back'), onclick: () => party.onQuit?.() }) : h('a.btn.btn-icon.btn-ghost', { href: '#/', 'aria-label': 'Retour à l’accueil', html: icon('back') }),
+      party ? h('button.btn.btn-icon.btn-ghost', { 'aria-label': 'Abandonner', html: icon('back'), onclick: () => askLeave({ title: 'Êtes-vous sûr de vouloir abandonner ?', text: 'La course continue pour les autres joueurs.', leave: 'Abandonner' }, () => party.onQuit?.()) }) : h('a.btn.btn-icon.btn-ghost', { href: '#/', 'aria-label': 'Retour à l’accueil', html: icon('back') }),
       h('div.title', h('span.emoji', meta.emoji), h('h1', meta.title)),
       trialChip, hudEl, muteBtn,
-      !party && h('button.btn.btn-icon.btn-ghost', { 'aria-label': 'Règles', html: icon('help'), onclick: () => { stop(); intro(); } })),
+      !party && h('button.btn.btn-icon.btn-ghost', { 'aria-label': 'Règles', html: icon('help'), onclick: () => leaveGame(() => { stop(); intro(); }) })),
     stage);
   const decor = decorOf(meta.id);
   if (decor) { shell.classList.add('with-decor'); shell.style.setProperty('--key', decor.key); shell.prepend(decor.el); }
   clear(root).append(shell);
   document.title = `${meta.title} · Minigames`;
 
-  function stop() { cleanups.forEach((f) => { try { f(); } catch (e) { console.error(e); } }); cleanups = []; hudEl.replaceChildren(); clear(stage); }
+  function stop() { cleanups.forEach((f) => { try { f(); } catch (e) { console.error(e); } }); cleanups = []; hudEl.replaceChildren(); clear(stage); if (party) closeAsk(); else setGame(null); }
 
   function intro() {
     if (isParty && !canParty()) {
@@ -174,6 +175,7 @@ export function mountGame(root, meta, party = null) {
     ctx.resume = resume; // Mode Fête : partie à reprendre
     ctx.fresh = fixed == null; // tirage libre : l'anti-répétition peut jouer
     ctx.deal = party?.deal || null; // Mode Fête : mêmes questions pour tous, sans redite d'une partie à l'autre
+    if (!party) setGame({ net: () => isParty || !!ctx.net, text: isParty ? 'La partie est gardée sur cet appareil : vous pourrez la reprendre.' : '' });
     meta.load().then((mod) => { if (!destroyed && ctx.alive) mod.default.start(ctx); }).catch((e) => { console.error(e); toast('Impossible de charger le jeu'); });
   }
 

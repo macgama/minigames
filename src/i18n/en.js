@@ -17842,5 +17842,13 @@ export default {
   "Aujourd’hui : {0}. {1}": "Today: {0}. {1}",
   "Ton résultat : {0}": "Your result: {0}",
   "Un jeu différent chaque jour": "A different game every day",
+  "Êtes-vous sûr de vouloir quitter ?": "Are you sure you want to leave?",
+  "Êtes-vous sûr de vouloir quitter Minigames ?": "Are you sure you want to leave Minigames?",
+  "Êtes-vous sûr de vouloir abandonner ?": "Are you sure you want to give up?",
+  "La partie en cours sera perdue.": "The current game will be lost.",
+  "La course continue pour les autres joueurs.": "The race goes on for the other players.",
+  "La partie est gardée sur cet appareil : vous pourrez la reprendre.": "The game is saved on this device: you can pick it up again later.",
+  "La soirée continue sans vous. Vous pourrez revenir avec le même lien.": "The party goes on without you. You can come back with the same link.",
+  "Rester": "Stay",
   "CIBLE": "TARGET",
 };
