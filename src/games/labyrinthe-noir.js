@@ -84,7 +84,7 @@ export default {
       g.fillStyle = 'rgba(255,210,63,.08)'; g.beginPath(); g.arc(px, py, rad * 0.6, 0, 7); g.fill();
       g.font = `${cs * 0.75}px sans-serif`; g.fillText(candle ? '🕯️' : '🔦', px, py);
       if (!candle && battery < 25) { g.fillStyle = `rgba(255,61,90,${0.15 + Math.sin(t * 8) * 0.1})`; g.fillRect(0, 0, view.w, view.h); }
-      if (t < 3 && exits === 0) { g.fillStyle = '#fff'; g.font = '700 15px Outfit, sans-serif'; g.fillText('Glisse pour filer · la sortie 🚪 est en bas à droite', view.w / 2, top + 10); }
+      if (t < 3 && exits === 0) { g.fillStyle = '#fff'; g.font = '700 15px Outfit, sans-serif'; g.fillText('Glisse pour filer · la sortie 🚪 est en bas à droite', view.w / 2, top + 10, view.w - 20); }
     };
     make();
     const stop = loop((dt) => { if (!over) step(dt); draw(); }); ctx.onCleanup(stop);

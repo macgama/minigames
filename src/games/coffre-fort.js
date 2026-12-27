@@ -93,7 +93,7 @@ export default {
       }
       g.fillStyle = '#596482'; g.beginPath(); g.arc(0, 0, r * 0.32, 0, 7); g.fill();
       g.fillStyle = '#c8cfe0'; g.beginPath(); g.arc(0, 0, r * 0.12, 0, 7); g.fill();
-      g.restore();
+      g.restore(); g.textAlign = 'center'; g.textBaseline = 'middle';
       // repère
       g.fillStyle = '#ff3d5a'; g.beginPath(); g.moveTo(c.x, c.y - r - 4); g.lineTo(c.x - 10, c.y - r - 22); g.lineTo(c.x + 10, c.y - r - 22); g.fill();
       // stéthoscope : aiguille qui tremble près du bon chiffre

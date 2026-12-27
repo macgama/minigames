@@ -9,7 +9,7 @@
  *
  * Tout est facultatif : hors ligne ou serveur injoignable, les jeux marchent comme avant, sans classement mondial.
  */
-import { nth } from './i18n.js';
+import { nth, t } from './i18n.js';
 import { h } from './dom.js';
 import { onlineName } from './who.js';
 import { boardsOf, gameOfBoard, hasWorld, worldBoardId } from './world-catalog.js';
@@ -174,7 +174,7 @@ export async function worldLine(el, meta, board, fmt) {
   if (el.dataset.board !== id) return; // le mode a changé entre-temps
   const top = v.top[0];
   el.replaceChildren(h('span', board === 'jour' ? '🌍 Meilleur du jour :' : '🌍 Record du monde :'), ' ',
-    top ? h('b', { translate: 'no' }, `${fmt(top.value)} · ${top.name}`) : h('b', 'à toi de l’établir !'));
+    top ? h('b', { translate: 'no' }, `${t(fmt(top.value))} · ${top.name}`) : h('b', 'à toi de l’établir !'));
 }
 
 /** Fiche d'un jeu : les classements du mode choisi (record du monde, classement du jour), dans el. fmt(v, mode). */
