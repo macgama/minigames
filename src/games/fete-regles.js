@@ -8,6 +8,7 @@ import { h } from '../core/dom.js';
 import { avatar } from './fete-ui.js';
 import { ART, CHAIR } from './fete-decors.js';
 import { POUPEE, GOBELET, BOUCHON } from './fete-epreuves.js';
+import { DESSINS, balle } from './fete-capteurs-dessins.js';
 import { beamMeter } from './fete-mine.js';
 import { t } from '../core/i18n.js';
 import { INKS, ROUGE, BLEU, VERT, JAUNE, SUR_JAUNE } from '../data/encres.js';
@@ -97,6 +98,22 @@ const RULES = {
   foule: (c) => ['3 manches', [tv(h('span.trio', c.face(0, 0.85), c.face(0, 0.85), c.face(0, 0.85))), 'Des clones te ressemblent'], [h('span.crowned', e('👑', 0.8), c.face(0, 1.5)), 'Le vrai toi porte la couronne', 'ok'], [tiles(1), 'Touche vite la couleur de son coin']],
   deforme: (c) => ['', [tv(h('span.warp', c.face(1, 1.2))), 'Un joueur apparaît tout déformé'], [phone(h('span.faces4', [0, 1, 2, 3].map((i) => c.face(i, 0.62)), finger())), 'Reconnais-le le premier', 'ok'], [both(big('1'), tapper()), 'Une seule réponse par manche']],
   peche: () => ['5 manches', [both(h('span.water', art(BOUCHON, 0.6, 'shake')), quiet()), 'Le bouchon tremble : c’est un piège', 'ko'], [both(h('span.water.deep', art(BOUCHON, 0.6)), tapper()), 'Il plonge sous l’eau : tape !', 'ok'], [both(e('🐟', 1.2), e('💨', 0.9)), 'Trop tôt : le poisson s’enfuit']],
+  // ——— Jeux de capteurs (fete-capteurs.js) ———
+  bougies: () => ['3 gâteaux', [both(phone(art(DESSINS.gateau, 0.8)), e('🌬️', 1.1)), 'Souffle vraiment sur le bas de ton téléphone'], [both(e('🕯️', 1.2), then(), e('💨', 1)), 'Éteins toutes les bougies', 'ok'], [both(e('😮‍💨', 1.1), then(), e('🕯️', 1.1)), 'Tu t’arrêtes trop longtemps : elles se rallument', 'ko']],
+  bille: () => ['', [both(h('i.then.back', '→'), phone(e('🎱', 0.7), { cls: 'flat' }), then()), 'Incline ton téléphone pour faire rouler la bille'], [both(e('⭐', 1.4), big('+1')), 'Va chercher les étoiles', 'ok'], [both(e('🕳️', 1.4)), 'Évite les trous, il y en a de plus en plus', 'ko']],
+  crepe: () => ['', [both(e('⬆️', 0.8), art(DESSINS.poele, 1.6)), 'Un petit coup vers le haut : la crêpe s’envole'], [both(phone(art(DESSINS.crepe, 0.6), { cls: 'flat' }), e('🤚', 0.9)), 'Téléphone bien à plat pour la rattraper', 'ok'], [both(e('🔥', 1.1), big('+2')), '3 d’affilée : chaque crêpe vaut 2 points', 'ok']],
+  verre: () => ['5 verres', [both(phone(e('🥤', 0.7), { cls: 'fc-lean' }), then()), 'Penche le téléphone sur le côté pour verser'], [both(e('🥤', 1.2), e('🎯', 1)), 'Redresse-le pile sur le trait', 'ok'], [both(e('💦', 1.4), big('0', 'bad')), 'Ça déborde : zéro point', 'ko']],
+  maracas: () => ['', [phone(e('🪇', 0.8), { cls: 'shaken' }), 'Secoue pile quand 🪇 arrive dans le rond', 'ok'], [both(e('🤫', 1.3), h('i.no', '✕')), 'Ne secoue pas sur les silences', 'ko'], [both(e('💨', 1.3)), 'De plus en plus vite !']],
+  degaine: () => ['5 manches', [both(phone(e('⬇️', 0.7), { cls: 'fc-down' })), 'Le haut du téléphone vers le sol'], [both(tv(big('FEU !')), phone(e('🔫', 0.7))), 'FEU ! Relève-le le plus vite possible', 'ok'], [both(tv(big('FLEUR !', 'thin')), h('i.no', '✕')), 'Un autre mot : ne bouge pas', 'ko']],
+  statue: () => ['6 manches', [both(e('🎶', 1), e('💃', 1.3)), 'Musique : danse, téléphone en main', 'ok'], [both(e('🔇', 0.9), e('🗿', 1.3)), 'Silence : plus un geste !', 'ok'], [both(e('😱', 1.4)), 'Tu bouges encore : tu perds les 2 points', 'ko']],
+  tournevis: () => ['', [both(e('↩️', 0.8), art(DESSINS.vis, 1.1), e('↪️', 0.8)), 'Tourne le poignet à gauche et à droite'], [h('span.gauge', h('i.good'), h('i.cur')), 'Arrête-toi dans le vert', 'ok'], [both(art(DESSINS.visCote, 0.7), e('💥', 1)), 'Trop serrée : la vis casse', 'ko']],
+  grattage: () => ['5 tickets', [phone(e('🎟️', 0.8), { tap: true }), 'Gratte un petit bout du ticket'], [stack([['🐶', '#fff'], ['🐺', '#fff']], 1), 'Devine l’image cachée', 'ok'], [both(e('🤏', 1.2), then(), big('+100')), 'Moins tu grattes, plus tu gagnes', 'ok']],
+  doigts: () => ['', [phone(both(e('🟡', 0.38), e('🟡', 0.38))), 'Des ronds s’allument'], [both(art(DESSINS.main, 1.5)), 'Pose un doigt sur chacun, tous en même temps', 'ok'], [both(e('🔀', 1.3)), 'Ils changent : garde les autres doigts en place']],
+  pincer: () => ['5 manches', [tv(art(balle(0), 0.9)), 'Retiens la taille de la balle'], [phone(e('🤏', 0.7)), 'Refais-la de mémoire en écartant deux doigts'], nearest],
+  fantome: () => ['', [both(phone(e('🔦', 0.7)), then(), tv(h('i.lamp.fc-light'), 'night')), 'Ton téléphone est une lampe : vise le grand écran'], [tv(art(DESSINS.fantome, 0.7), 'night'), 'Garde un fantôme dans ta lumière : attrapé !', 'ok'], [both(e('👑', 1), art(DESSINS.fantome, 0.9), big('+3')), 'Le fantôme en or vaut 3 points', 'ok']],
+  ordres: () => ['22 ordres', [both(e('🫨', 0.9), e('🙃', 0.9), e('🙈', 0.9)), 'Secoue, penche, retourne : obéis à l’ordre', 'ok'], [both(e('🗿', 1.4)), 'Parfois, il faut surtout ne plus bouger', 'ok'], [both(e('⏱️', 1.2), e('💨', 0.9)), 'De plus en plus vite !']],
+  bebe: () => ['', [both(h('i.then.back', '→'), art(DESSINS.berceau, 1.5), then()), 'Berce le téléphone de gauche à droite'], [both(e('🐢', 1.1), e('😴', 1.1)), 'Lentement et régulièrement : il s’endort', 'ok'], [both(e('😭', 1.4)), 'Trop vite ou trop fort : il se réveille', 'ko']],
+  escargot: (c) => ['', [phone(e('🐌', 0.7), { tap: true }), 'Fais avancer l’escargot avec ton doigt'], [both(e('🐌', 1), c.face(0, 1.1), e('👑', 0.8)), 'Le moins avancé à la fin gagne', 'ok'], [both(e('🐌', 1), e('💤', 1)), 'S’il s’arrête, il s’endort : tu sors', 'ko']],
   // ——— Jeux du catalogue sur le grand écran (fete-jeux.js, fete-plateau.js) ———
   'dernier-debout': (c) => ['', [both(c.face(0, 1.4), h('i.then', '→'), tapper()), 'Ton sumo tourne : tape pour foncer là où il regarde'], [both(c.face(0, 1.1), e('💥', 0.9), out(c.face(1, 1.1))), 'Pousse les autres hors du cercle', 'ok'], [both(e('⭕', 1.5), then(), e('⭕', 0.8)), 'Le cercle rétrécit : reste au milieu']],
   'ligne-rouge': (c) => ['2 manches', [stack([['↰', BLEU], ['↱', ROUGE]]), 'Tourne à gauche ou à droite'], [both(c.face(0, 1.2), h('i.then', '→'), e('🧱', 0.8)), 'Ta moto laisse un mur derrière elle'], [both(out(c.face(1, 1.3)), e('💥', 1)), 'Touche un mur : éliminé', 'ko']],
