@@ -11,7 +11,6 @@ import { startTicket, worldLine, worldPanels, worldRecord } from './core/worldbo
 import { boardOfMode, recordOfMode, GROUP_ONLY } from './core/world-catalog.js';
 import { defiDuJour, noteDefi } from './core/defi-jour.js';
 import { share } from './core/share.js';
-import { canParty, canPartyNow, trialState, trialLeft, startTrial, TRIAL_MS, OFFERS } from './core/premium.js';
 import { makeRng, todayKey } from './core/rng.js';
 import { MEDALS, medalFor, nextMedal, bestMedal, recordGame, profile, saveProfile, noteChallengeSent } from './core/progress.js';
 import { GAMES } from './games/index.js';
@@ -56,27 +55,12 @@ export function mountGame(root, meta, party = null) {
   window.addEventListener('minigames:son', paintMute);
   paintMute();
   const stage = h('main.stage');
-  // essai gratuit du Mode Fête : minuteur visible, la partie s'arrête à la fin des 10 minutes
   const isParty = meta.premium === 'pass';
-  const trialChip = h('span.chip.trial-chip', { title: 'Essai gratuit du Mode Fête', style: { display: 'none' } });
-  const showChip = (on) => { trialChip.style.display = on ? '' : 'none'; };
-  let trialTimer = 0;
-  function watchTrial() {
-    if (!isParty || trialTimer) return;
-    const tick = () => {
-      if (canParty() || destroyed) { showChip(false); clearInterval(trialTimer); trialTimer = 0; return; }
-      const left = trialLeft();
-      showChip(true);
-      trialChip.textContent = `Essai ${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
-      if (left <= 0) { clearInterval(trialTimer); trialTimer = 0; showChip(false); stop(); clear(stage); locked(true); sfx.click?.(); }
-    };
-    trialTimer = setInterval(tick, 1000); tick();
-  }
   const shell = h('div.game-shell', { style: { '--c1': meta.c1, '--c2': meta.c2, '--c1-a': meta.c1 + '40', '--c2-a': meta.c2 + '30' } },
     h('header.game-header',
       party ? h('button.btn.btn-icon.btn-ghost', { 'aria-label': 'Abandonner', html: icon('back'), onclick: () => askLeave({ title: 'Êtes-vous sûr de vouloir abandonner ?', text: 'La course continue pour les autres joueurs.', leave: 'Abandonner' }, () => party.onQuit?.()) }) : h('a.btn.btn-icon.btn-ghost', { href: '#/', 'aria-label': 'Retour à l’accueil', html: icon('back') }),
       h('div.title', h('span.emoji', meta.emoji), h('h1', meta.title)),
-      trialChip, hudEl, muteBtn,
+      hudEl, muteBtn,
       !party && h('button.btn.btn-icon.btn-ghost', { 'aria-label': 'Règles', html: icon('help'), onclick: () => leaveGame(() => { stop(); intro(); }) })),
     stage);
   const decor = decorOf(meta.id);
@@ -87,15 +71,9 @@ export function mountGame(root, meta, party = null) {
   function stop() { cleanups.forEach((f) => { try { f(); } catch (e) { console.error(e); } }); cleanups = []; hudEl.replaceChildren(); clear(stage); if (party) closeAsk(); else setGame(null); }
 
   function intro() {
-    if (isParty && !canParty()) {
-      const t = trialState();
-      if (t === 'unused') return trialOffer();
-      if (t === 'over') return locked(true);
-      watchTrial();
-    }
     const saved = isParty && savedParty();
     // écran dans un cadre (tout sur un téléphone) : il s'ouvre tout seul, le salon est déjà prêt
-    if (isParty && params.has('auto') && canPartyNow() && (!saved || saved.stage === 'lobby')) { start(null); return; }
+    if (isParty && params.has('auto') && (!saved || saved.stage === 'lobby')) { start(null); return; }
     if (saved && saved.stage !== 'lobby') return resumeOffer(saved);
     // lien d'invitation à un duel en ligne (#/jeu/<id>?duel=ABCD) : mode « En ligne » d'office
     const defi = !party && params.has('defi') && defiDuJour().game.id === meta.id;
@@ -126,7 +104,7 @@ export function mountGame(root, meta, party = null) {
       h('ol.rules', meta.rules.map((r, i) => h('li', h('span', i + 1), h('span', r)))),
       seg, meta.modes && modeDesc,
       mine,
-      h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => { if (isParty && !canPartyNow()) { stop(); clear(stage); return intro(); } sfx.unlock(); sfx.go(); start(mode); } }, challenge ? 'Relever le défi' : 'Jouer'),
+      h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => { sfx.unlock(); sfx.go(); start(mode); } }, challenge ? 'Relever le défi' : 'Jouer'),
       panels,
       meta.online && h('p.note', meta.online),
       GROUP_ONLY.has(meta.id) && !isParty && h('p.note', '🎉 Avec un téléphone par joueur : ', h('a', { href: '#/jeu/mode-fete' }, 'choisis ce jeu dans le Mode Fête')));
@@ -147,25 +125,6 @@ export function mountGame(root, meta, party = null) {
       h('button.btn.btn-primary.btn-lg.btn-block', { onclick: offer }, 'Annuler'),
       h('button.btn.btn-danger', { onclick: () => { stopParty(saved); sfx.unlock(); start(null); } }, 'Oui, arrêter la partie'));
     offer();
-  }
-
-  function trialOffer() {
-    stage.append(h('div.overlay', h('div.card.intro-card',
-      h('div.tile', meta.emoji), h('h2', meta.title), h('p.muted', meta.tagline),
-      h('ol.rules', meta.rules.map((r, i) => h('li', h('span', i + 1), h('span', r)))),
-      h('p', `Essaie-le gratuitement pendant ${TRIAL_MS / 60000} minutes, avec tes invités. Ensuite, le Pass Soirée (${OFFERS.pass.price}, 24 h) ou Premium le débloquent.`),
-      h('button.btn.btn-primary.btn-lg.btn-block', { onclick: () => { startTrial(); stop(); clear(stage); intro(); } }, `Essayer gratuitement ${TRIAL_MS / 60000} min`),
-      h('a.btn.btn-block', { href: '#/premium' }, `Pass Soirée · ${OFFERS.pass.price}`))));
-  }
-
-  function locked(trialOver = false) {
-    stage.append(h('div.overlay', h('div.card',
-      h('div.tile', trialOver ? '⏱️' : '🔒'), h('h2', trialOver ? 'Fin de l’essai gratuit' : 'Pass Soirée requis'),
-      h('p.muted', trialOver
-        ? `Ces ${TRIAL_MS / 60000} minutes vous ont plu ? Le Pass Soirée (${OFFERS.pass.price}) débloque le Mode Fête pendant 24 h, pour toi et tous tes invités. Premium l’inclut à vie.`
-        : 'Le Mode Fête transforme les téléphones de tes invités en manettes. Il se débloque avec le Pass Soirée (paiement unique, 24 h) ou Premium.'),
-      h('a.btn.btn-primary.btn-lg.btn-block', { href: '#/premium' }, 'Voir les offres'),
-      h('a.btn.btn-block', { href: '#/' }, 'Retour aux jeux'))));
   }
 
   function start(mode, seed, resume = null) {
@@ -301,5 +260,5 @@ export function mountGame(root, meta, party = null) {
   }
 
   if (party) { sfx.unlock(); start(party.mode, party.seed); } else intro();
-  return () => { destroyed = true; window.removeEventListener('minigames:son', paintMute); clearInterval(trialTimer); stop(); };
+  return () => { destroyed = true; window.removeEventListener('minigames:son', paintMute); stop(); };
 }

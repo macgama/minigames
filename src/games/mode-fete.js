@@ -79,7 +79,8 @@ import { savedParty, saveParty, stopParty } from '../core/party-save.js';
 import { tabSeat, knownSeats, saveSeat, dropSeat, phoneId } from '../core/seat.js';
 import { blobSender, blobReceiver, isImageData } from '../core/blobs.js';
 import { t as tr } from '../core/i18n.js';
-import { canParty, trialLeft } from '../core/premium.js';
+import { canParty, claimFreeParty, freePartyNext, FREE_PARTY_GAMES, OFFERS } from '../core/premium.js';
+import { openAccount } from '../core/compte.js';
 import { TEAMS, unitPlate, avatar, mix, faceOf, faces, persoGrid, thumb, chip, chips, names, withPlaces, endScene, newsOf, awards, podium, placeTxt, finalRanking, souvenir, shrink, souvenirCard, ptsTxt, say, bonusScene } from './fete-ui.js';
 import { EPREUVES_ACTION, epreuves } from './fete-epreuves.js';
 import { EPREUVES_JEUX, jeux } from './fete-jeux.js';
@@ -491,8 +492,36 @@ export default {
       if (phase !== 'lobby') return;
       music('lobby'); caster();
       if (players.size || session.ready) keepGame('lobby');
+      // sans le jeu complet : partie courte, jeux tirés au hasard
+      if (free() && session.draw !== FREE_PARTY_GAMES) { session.draw = FREE_PARTY_GAMES; session.drawn = null; }
+      else if (!free() && session.draw === FREE_PARTY_GAMES) { session.draw = null; session.picked = []; session.freeMsg = null; } // jeu acheté : retour au choix libre
       redraw();
       if (session.ready) joinPage(); else settingsPage();
+    }
+    /** Sans le jeu complet (vente ouverte) : une partie courte par 24 h, 10 jeux au hasard. */
+    const free = () => !canParty();
+    const whenTxt = (t) => new Date(t).toLocaleString('fr-CH', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
+    const buyBtn = () => h('a.btn.btn-primary', { href: '#/premium' }, `Acheter le jeu · ${OFFERS.premium.price}`);
+    /** Encadré de la partie gratuite : ce qu'elle contient, quand la suivante est possible, et le jeu complet. */
+    function freeBox(msg = null) {
+      const next = msg?.next || freePartyNext();
+      return h('div.panel.fete-box.fete-wide.fete-free',
+        h('div.fete-choose', h('h2', '🎁 Partie gratuite'), h('span.faint', `${FREE_PARTY_GAMES} jeux tirés au hasard`)),
+        msg?.error && !msg.next ? h('p.note', { style: { margin: 0 } }, '⚠️ ' + msg.error) : '',
+        next ? h('p', { style: { margin: 0 } }, `Ta partie gratuite du jour est utilisée. La prochaine : ${whenTxt(next)}.`) : h('p.muted', { style: { margin: 0 } }, 'Sans le jeu, tu peux créer une partie courte toutes les 24 heures. Tes invités, eux, n’ont jamais rien à payer.'),
+        h('p.muted', { style: { margin: 0 } }, `Avec le jeu complet (${OFFERS.premium.price}, une fois) : autant de parties que tu veux, aussi longues que tu veux, avec les ${EPREUVES.length} jeux au choix.`),
+        h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, msg?.login ? h('button.btn', { onclick: openAccount }, 'Me connecter') : '', buyBtn()));
+    }
+    /** Départ : sans le jeu, le serveur compte la partie gratuite (une par 24 h) avant de la lancer. */
+    async function launch(btn, order, mixed) {
+      if (free()) {
+        btn.disabled = true; btn.textContent = 'Vérification…';
+        const r = await claimFreeParty();
+        if (!ctx.alive || phase !== 'lobby') return;
+        session.freeMsg = r.error ? r : null;
+        if (r.error) { sfx.click(); lobby(); return; }
+      }
+      soiree(order, mixed);
     }
     /** Passe des réglages aux joueurs, ou revient en arrière : les joueurs déjà inscrits restent. */
     const goTo = (ready) => { session.ready = ready; sfx.ok(); lobby(); scene.scrollTop = 0; window.scrollTo(0, 0); };
@@ -528,13 +557,13 @@ export default {
             h('div.fete-set', h('b', 'Son'), h('div.seg.fete-toggles', { role: 'group', 'aria-label': 'Son' }, [['music', MUSIC, sound.music], hasVoice() && ['voice', VOICE, sound.voice]].filter(Boolean).map(([key, txt, on]) => { const b = soundBtn('button', key, txt); b.setAttribute('aria-pressed', String(on)); return b; })))),
           h('div.panel.fete-box',
             farChoice(),
-            h('div.fete-set.fete-draw', h('b', 'Jeux au hasard'), h('div.seg', { role: 'group', 'aria-label': 'Jeux au hasard' }, [...DRAWS, ALL].map((k) => h('button', { 'aria-pressed': String(draw === k), onclick: () => { session.draw = k; session.drawn = null; sfx.pop(); lobby(); } }, k === ALL ? 'Tous' : String(k))))),
-            draw ? hint(`${picked.length} jeux tirés au hasard, joués une fois chacun. Touche encore le bouton pour un autre tirage.`) : '',
+            free() ? '' : h('div.fete-set.fete-draw', h('b', 'Jeux au hasard'), h('div.seg', { role: 'group', 'aria-label': 'Jeux au hasard' }, [...DRAWS, ALL].map((k) => h('button', { 'aria-pressed': String(draw === k), onclick: () => { session.draw = k; session.drawn = null; sfx.pop(); lobby(); } }, k === ALL ? 'Tous' : String(k))))),
+            draw && !free() ? hint(`${picked.length} jeux tirés au hasard, joués une fois chacun. Touche encore le bouton pour un autre tirage.`) : '',
             picked.length > 1 && !draw ? h('div.fete-set', h('b', 'Déroulé'), h('div.seg', { role: 'group', 'aria-label': 'Déroulé' }, [[true, '🎲 Au hasard'], [false, everything ? '🔀 Tout jouer, ordre mélangé' : '➡️ Tout, dans l’ordre']].map(([v, txt]) => h('button', { 'aria-pressed': String(mix === v), onclick: () => { session.flow = v; sfx.click(); lobby(); } }, txt)))) : '',
             mix ? hint(`La soirée pioche parmi tes ${picked.length} jeux choisis, jusqu’à la fin du temps.`) : '',
             picked.length && !mix ? '' : seg('Durée', 'mins', DURATIONS.map((d) => [d, `${d} min`])),
             picked.length && !mix ? '' : seg('Épreuve suivante', 'vote', [[true, '🗳️ Vote'], [false, '🎲 Hasard']]))),
-        h('div.panel.fete-box.fete-wide',
+        free() ? freeBox(session.freeMsg) : h('div.panel.fete-box.fete-wide',
           h('div.fete-choose', h('h2', 'Choisis tes jeux'), h('span.faint', picked.length ? `${picked.length} choisi${picked.length > 1 ? 's' : ''}` : 'Sans choix, la soirée pioche parmi tous les jeux')),
           h('div.fete-all',
             h('button.btn', { 'aria-pressed': String(has(epIds)), onclick: () => pickAll(epIds.filter((id) => !unfit(id)), !has(epIds)) }, `✅ Tous les jeux (${epIds.length})`),
@@ -576,8 +605,10 @@ export default {
             h('button.btn', { onclick: () => addPlayer('local-' + Math.random().toString(36).slice(2, 8), null, true), disabled: players.size >= MAX_PLAYERS }, '+ Joueur sur cet écran'),
             farInvite(),
             h('div.fete-recap', recap.map((t) => h('span.chip', t)), h('button.btn.btn-sm', { onclick: () => goTo(false) }, '⚙️ Modifier les réglages')),
+            free() ? h('span.faint.fete-tip', `🎁 Partie gratuite : ${FREE_PARTY_GAMES} jeux au hasard.`) : '',
             stuck ? h('p.note', { style: { margin: 0 } }, '⚠️ Pas encore assez de joueurs ou de téléphones pour les jeux choisis.') : waiting ? h('span.faint.fete-tip', waiting > 1 ? `${waiting} jeux demandent plus de joueurs ou un téléphone : ils seront sautés.` : '1 jeu demande plus de joueurs ou un téléphone : il sera sauté.') : '')),
-        h('div.fete-valid', h('button.btn.btn-primary.btn-lg', { disabled: !here || stuck, onclick: () => soiree([...picked], mix) }, launchTxt)));
+        free() && session.freeMsg ? freeBox(session.freeMsg) : '',
+        h('div.fete-valid', h('button.btn.btn-primary.btn-lg', { disabled: !here || stuck, onclick: (e) => launch(e.currentTarget, [...picked], mix) }, launchTxt)));
     }
     /** Déroulé : au hasard dans la sélection (par défaut dès qu'elle est longue), ou toute la sélection dans l'ordre. */
     /** Toutes les épreuves sont choisies (celles qui demandent plus de joueurs peuvent manquer) : l'ordre de la liste n'est pas un choix. */
@@ -753,7 +784,7 @@ export default {
       let far = !!from?.far; // au moins un écran à distance pendant la soirée
       const state = (id = null) => { far ||= !!(session.far && session.caster?.count); return { order, pool, done, teams, next: id, spent: clock(), uid, far }; };
       if (back?.stage === 'over' && from) { await finale(teams, done, uid, far); return; }
-      const left = () => Math.min(manual ? Infinity : session.mins * 60_000 - (Date.now() - t0), canParty() ? Infinity : trialLeft() - 45_000);
+      const left = () => (manual ? Infinity : session.mins * 60_000 - (Date.now() - t0));
       let final = false;
       while (!final) {
         sweep(); letIn();

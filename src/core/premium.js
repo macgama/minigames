@@ -1,29 +1,26 @@
 /**
- * Offres payantes, vendues par le serveur des comptes ManiGames (Stripe Checkout) :
- * - Minigames Premium (CHF 9.99, achat unique, à vie) : jeux hors ligne (nouveaux jeux compris), salons privés, stats,
- *   défis exclusifs et archives, Mode Fête inclus.
- * - Pass Soirée (CHF 2.99, 24 h) : Mode Fête multi-écrans pour l'hôte (invités gratuits). Essai gratuit de 10 min par appareil.
+ * Le jeu complet Minigames (CHF 9.99, achat unique, à vie), vendu par le serveur des comptes ManiGames (Stripe Checkout).
+ * Modèle décidé par Gaël (27.12.2026) :
+ * - tous les jeux solo sont gratuits ; sans le jeu, un seul score par classement de records (le joueur choisit lequel) ;
+ * - Mode Fête : rejoindre une partie est toujours gratuit ; sans le jeu, on crée une partie courte (10 jeux au hasard)
+ *   une fois par 24 h (le serveur compte : POST /minigames/shop/party) ;
+ * - le jeu complet : parties illimitées et tous les jeux au choix, meilleur score toujours gardé, jeu hors ligne, archives.
+ * Le Pass Soirée (2.99, 24 h) n'est plus vendu ; un Pass déjà payé reste valable jusqu'à sa fin.
  *
  * Les droits sont rattachés au compte ManiGames et lus sur le serveur (GET /minigames/shop/status) ; une copie reste
  * sur l'appareil pour le jeu hors ligne. Tant que la boutique est fermée (pas de clé Stripe, ou clé de test et
- * visiteur qui n'est pas testeur), les offres sont « bientôt disponibles » et tout est offert à tous.
+ * visiteur qui n'est pas testeur), rien n'est limité : tout est offert à tous.
  */
 import { store } from './store.js';
 import { enableOffline, disableOffline } from '../pwa.js';
 
-/**
- * Mode Fête gratuit et sans limite de temps pour tous, provisoirement (demande de Gaël, 24.12.2026).
- * Le Pass Soirée n'est alors plus vendu. Remettre à false pour retrouver l'essai de 10 min et le Pass.
- */
-export const PARTY_FREE = true;
-
 export const OFFERS = {
-  premium: { name: 'Minigames Premium', price: 'CHF 9.99',
-    perks: ['Tous les jeux téléchargés pour jouer hors ligne, les nouveaux aussi', 'Archives du Code du Jour', 'Mode Fête inclus, sans limite', 'À venir : statistiques détaillées et défis exclusifs'] },
-  pass: { name: 'Pass Soirée', price: 'CHF 2.99', duration: '24 h',
-    perks: ['Essai gratuit de 10 minutes avant d’acheter', 'Mode Fête multi-écrans débloqué 24 h', 'Jusqu’à 16 manettes (les téléphones des invités)', 'Invités : rien à payer, rien à installer', 'Paiement unique, sans abonnement'] },
+  premium: { name: 'Minigames, le jeu complet', price: 'CHF 9.99',
+    perks: ['Mode Fête sans limite : autant de parties que tu veux, les 150 jeux au choix', 'Classement mondial : ton meilleur score compte toujours', 'Tous les jeux téléchargés pour jouer hors ligne, les nouveaux aussi', 'Archives du Code du Jour', 'Paiement unique, sans abonnement'] },
 };
-export const PRODUCT = { premium: 'mg_premium', pass: 'mg_pass_soiree' };
+export const PRODUCT = { premium: 'mg_premium' };
+/** Partie gratuite du Mode Fête : nombre de jeux tirés au hasard (comme FREE_PARTY_GAMES sur le serveur) */
+export const FREE_PARTY_GAMES = 10;
 
 const DEFAULT_API = 'https://pixelsports.manigames.online/api';
 const K = 'shop'; // copie locale : { mode, test, me, at, acc } (jamais envoyée avec la sauvegarde)
@@ -48,25 +45,35 @@ export const testMode = () => salesOpen() && (state.test || state.mode === 'demo
 export const me = () => state.me;
 export const premiumUntil = () => state.me?.premiumUntil || 0;
 export const passUntil = () => state.me?.passUntil || 0;
+/** Le jeu complet : acheté (ou offert), ou boutique fermée (tout est offert). */
 export const isPremium = () => !salesOpen() || premiumUntil() > Date.now();
-/** vrai Premium payé (pas l'accès offert pendant que la boutique est fermée) */
+/** vrai jeu acheté (pas l'accès offert pendant que la boutique est fermée) */
 export const hasPremium = () => premiumUntil() > Date.now();
-export const hasPass = () => passUntil() > Date.now();
-export const canParty = () => PARTY_FREE || isPremium() || hasPass();
+/** Mode Fête sans limite : jeu complet, ou ancien Pass Soirée encore valable */
+export const canParty = () => isPremium() || passUntil() > Date.now();
+/** Sans le jeu complet : un seul score par classement de records */
+export const limitedScores = () => !isPremium();
+/** Heure de la prochaine partie gratuite du Mode Fête (0 : disponible) */
+export const freePartyNext = () => (state.me?.freePartyNext > Date.now() ? state.me.freePartyNext : 0);
 
-/* ---------- Essai gratuit du Mode Fête : 10 minutes, une fois par appareil ---------- */
-export const TRIAL_MS = 10 * 60_000;
-const K_TRIAL = 'feteTrial';
-/** 'unused' (jamais lancé), 'running' (en cours) ou 'over' (terminé) */
-export function trialState(now = Date.now()) {
-  const t = store.get(K_TRIAL);
-  if (!t?.start) return 'unused';
-  return now - t.start < TRIAL_MS ? 'running' : 'over';
+/**
+ * Création d'une partie du Mode Fête sans le jeu : le serveur la compte (une par 24 h).
+ * Renvoie { full: true } (jeu complet), { games, next } (partie gratuite accordée) ou { error, login?, next? }.
+ */
+export async function claimFreeParty() {
+  if (canParty()) return { full: true };
+  if (!session()) return { login: true, error: 'Connecte-toi à ton compte ManiGames (gratuit) pour créer ta partie gratuite du jour.' };
+  try {
+    const r = await fetch(api() + '/minigames/shop/party', { method: 'POST', headers: headers(), body: '{}' });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok) { if (d.next) setState({ ...state, me: state.me && { ...state.me, freePartyNext: d.next } }); return d; }
+    if (r.status === 401) return { login: true, error: d.error || 'Reconnecte-toi à ton compte ManiGames.' };
+    if (r.status === 429 && d.next) setState({ ...state, me: state.me && { ...state.me, freePartyNext: d.next } });
+    return { error: d.error || 'Impossible de créer la partie pour le moment.', next: d.next || 0 };
+  } catch {
+    return { error: 'Pas de connexion internet : la partie gratuite se vérifie en ligne. Réessaie dans un instant.' };
+  }
 }
-export const trialLeft = (now = Date.now()) => Math.max(0, (store.get(K_TRIAL)?.start || 0) + TRIAL_MS - now);
-export function startTrial() { if (trialState() === 'unused') store.set(K_TRIAL, { start: Date.now() }); }
-/** Mode Fête jouable maintenant : payé (Pass ou Premium), boutique fermée, ou essai en cours */
-export const canPartyNow = () => canParty() || trialState() === 'running';
 
 function setState(next) {
   const before = JSON.stringify(state);
@@ -94,7 +101,6 @@ export async function refreshShop() {
 
 /** Ouvre la page de paiement Stripe. Renvoie un message d'erreur à afficher, ou null. */
 export async function checkout(productId) {
-  if (PARTY_FREE && productId === PRODUCT.pass) return { error: 'Le Mode Fête est gratuit en ce moment, pas besoin de Pass !' };
   const s = session();
   if (!s) return { login: true, error: 'Connecte-toi à ton compte ManiGames (gratuit, sans e-mail) : ton achat sera valable sur tous tes appareils.' };
   if (!s.account?.registered) return { login: true, error: 'Sécurise d’abord ton compte (pseudo et mot de passe, ou Google) : ton achat ne pourra jamais se perdre.' };
@@ -132,10 +138,10 @@ export async function handleReturn() {
   q.delete('achat');
   history.replaceState(history.state, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
   if (r !== 'ok') return 'cancel';
-  const before = { p: premiumUntil(), s: passUntil() };
+  const before = premiumUntil();
   for (let i = 0; i < 15; i++) {
     await refreshShop();
-    if (premiumUntil() > before.p || passUntil() > before.s) return 'ok';
+    if (premiumUntil() > before) return 'ok';
     await new Promise((ok) => setTimeout(ok, 2000));
   }
   return 'pending';
