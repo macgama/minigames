@@ -29,7 +29,7 @@ const looksText = (s) => {
 export function extract() {
   const out = new Map(); // text -> {kind, files}
   for (const f of files(join(ROOT, 'src'))) {
-    if (/[\\/](i18n|data[\\/](en|de|it))[\\/]/.test(f) || /i18n\.js$/.test(f)) continue;
+    if (/[\\/](i18n|data[\\/](en|de|it|es))[\\/]/.test(f) || /i18n\.js$/.test(f)) continue;
     const src = readFileSync(f, 'utf8');
     let ast;
     try { ast = parse(src, { ecmaVersion: 'latest', sourceType: 'module' }); } catch (e) { console.error('parse', f, e.message); continue; }
@@ -83,7 +83,7 @@ function phrases(n) {
 export function assembled() {
   const out = new Map();
   for (const f of files(join(ROOT, 'src'))) {
-    if (/[\\/](i18n|data[\\/](en|de|it))[\\/]/.test(f) || /i18n\.js$|mots-interdits/.test(f)) continue;
+    if (/[\\/](i18n|data[\\/](en|de|it|es))[\\/]/.test(f) || /i18n\.js$|mots-interdits/.test(f)) continue;
     const src = readFileSync(f, 'utf8'), ast = parse(src, { ecmaVersion: 'latest', sourceType: 'module' });
     simple(ast, { ConditionalExpression(n) { n.key = src.slice(n.test.start, n.test.end); } });
     const add = (n) => { for (const p of phrases(n)) for (const s of /<\/?[a-z]/i.test(p) ? p.split(/<[^>]*>/) : [p]) if (s.length < 400 && !out.has(s)) out.set(s, relative(ROOT, f)); };

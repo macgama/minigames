@@ -17725,7 +17725,7 @@ export default {
   "choisis ce jeu dans le Mode Fête": "scegli questo gioco nella Modalità Festa",
   "Une partie est en cours": "C’è una partita in corso",
   "Il ne reste que le podium !": "Manca solo il podio!",
-  "{0} épreuve{1} déjà jouée{2}. Les points et les bonus sont gardés.": "{0} {0:prova già giocata|prove già giocate}{2}. Punti e bonus sono conservati.",
+  "{0} épreuve{1} déjà jouée{2}. Les points et les bonus sont gardés.": "{0} {0:prova già giocata|prove già giocate}. Punti e bonus sono conservati.",
   "La partie venait de commencer.": "La partita era appena iniziata.",
   "▶ Reprendre la partie": "▶ Riprendi la partita",
   "Essaie-le gratuitement pendant {0} minutes, avec tes invités. Ensuite, le Pass Soirée ({1}, 24 h) ou Premium le débloquent.": "Provala gratis per {0} minuti con i tuoi invitati. Poi si sblocca con il Pass Serata ({1}, 24 h) o con Premium.",

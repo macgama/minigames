@@ -1,10 +1,10 @@
 # Langues (i18n)
 
-Minigames existe en français, en anglais (britannique), en allemand et en italien, sur le même site et la même adresse.
+Minigames existe en français, en anglais (britannique), en allemand, en italien et en espagnol, sur le même site et la même adresse.
 
 ## Choix de la langue
 
-- Paramètre `?lang=fr`, `en`, `de` ou `it` dans l'adresse (mémorisé).
+- Paramètre `?lang=fr`, `en`, `de`, `it` ou `es` dans l'adresse (mémorisé).
 - Sinon le choix précédent (`localStorage` `manigames:lang`, liste des langues dans la barre du haut).
 - Sinon la première langue du navigateur que le jeu connaît, et l'anglais s'il n'y en a aucune.
 
@@ -19,7 +19,7 @@ Le code des jeux reste écrit en français. `src/core/i18n.js` traduit au moment
 Un dictionnaire par langue, `src/i18n/<langue>.js` : `{ 'texte français': 'English text' }`. Seul celui de la langue active est chargé.
 
 - Gabarits : `'Arrête à {0} s': 'Stop at {0} s'`. Les parties variables sont elles-mêmes traduites.
-- Pluriels en allemand et en italien : `'{0} {0:Runde|Runden}'` choisit selon le nombre `{0}`.
+- Pluriels en allemand, en italien et en espagnol : `'{0} {0:Runde|Runden}'` choisit selon le nombre `{0}`.
 - `{0}th` dans l'anglais donne le bon ordinal (1st, 2nd, 3rd…).
 - Un `{n}` collé à une lettre (`'{0} point{1}'`) est traité comme une marque de pluriel : `s` sauf pour 1.
 - En anglais, les nombres à la française sont convertis (`1,5` → `1.5`, `12 619` → `12,619`).
@@ -30,10 +30,10 @@ Ce qui n'est pas une simple traduction est écrit à part :
 
 - jeux de mots : dictionnaire anglais `public/data/words-en.txt` et `tirages-en.json` (`npm run words`),
   thèmes anglais de Mots Mêlés et Mot Caché (clavier QWERTY), cartes anglaises de Mots Interdits (`src/data/en/`) ;
-- en allemand et en italien, tout est dans `src/data/<langue>/` : questions de quiz et faits du pays (à la place de
+- en allemand, en italien et en espagnol, tout est dans `src/data/<langue>/` : questions de quiz et faits du pays (à la place de
   `src/data/francophonie.js`, même nombre et même ordre), expressions des rébus, cartes de Mots Interdits,
   thèmes de Mots Mêlés et Mot Caché. Les jeux les lisent avec `local()` et `adapt()` ;
-- dictionnaires de mots `words-de.txt`, `words-it.txt` et leurs tirages (voir `scripts/build-words.mjs`) ;
+- dictionnaires de mots `words-de.txt`, `words-it.txt`, `words-es.txt` et leurs tirages (voir `scripts/build-words.mjs`) ;
 - le compte ManiGames (`compte.js` partagé) reçoit la langue par `data-lang`.
 
 ## Ajouter ou modifier un texte
@@ -42,10 +42,11 @@ Ce qui n'est pas une simple traduction est écrit à part :
 2. `npm run i18n` liste les textes sans traduction, groupés par fichier.
    Il essaie aussi toutes les phrases assemblées à partir de morceaux (`${n} coup${n > 1 ? 's' : ''} · sans faute`)
    et montre celles où il reste du français. Tous les compteurs doivent être à 0, dans chaque langue.
-3. Ajouter la traduction dans `src/i18n/en.js`, `de.js` et `it.js` (ou, si le texte s'écrit pareil partout, l'ajouter à `scripts/i18n-same.json`).
-4. Tester avec `?lang=en`, `?lang=de` et `?lang=it`.
+3. Ajouter la traduction dans `src/i18n/en.js`, `de.js`, `it.js` et `es.js` (ou, si le texte s'écrit pareil partout, l'ajouter à `scripts/i18n-same.json`).
+4. Tester avec `?lang=en`, `?lang=de`, `?lang=it` et `?lang=es`.
 
-Style : tutoiement partout ; guillemets „…“ en allemand et «…» en italien.
+Style : tutoiement partout ; guillemets „…“ en allemand et «…» en italien et en espagnol.
+Espagnol : compréhensible en Espagne et en Amérique latine, « vosotros » pour un groupe, ¡! et ¿? toujours par paires.
 
 ## Ajouter une langue
 

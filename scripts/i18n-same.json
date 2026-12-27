@@ -1717,7 +1717,9 @@
   "/minigames/shop/party",
   "data/words-de.txt",
   "data/words-it.txt",
+  "data/words-es.txt",
   "data/tirages-de.json",
   "data/tirages-it.json",
-  "Langue / Language / Sprache / Lingua"
+  "data/tirages-es.json",
+  "Langue / Language / Sprache / Lingua / Idioma"
 ]

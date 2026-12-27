@@ -25,7 +25,7 @@ const WORDS_EN = {
   'Nature': ['VOLCANO', 'WATERFALL', 'GLACIER', 'MEADOW', 'WHIRLPOOL', 'AVALANCHE', 'MOUNTAIN', 'ARCHIPELAGO', 'DESERT', 'FOREST', 'SWAMP', 'CLIFF', 'HILL', 'RIVER'],
 };
 const WORDS = local('cache', L({ fr: WORDS_FR, en: WORDS_EN }));
-const ROWS = L({ fr: ['AZERTYUIOP', 'QSDFGHJKLM', 'WXCVBN'], en: ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'], de: ['QWERTZUIOP', 'ASDFGHJKL', 'YXCVBNM'], it: ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'] });
+const ROWS = L({ fr: ['AZERTYUIOP', 'QSDFGHJKLM', 'WXCVBN'], en: ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'], de: ['QWERTZUIOP', 'ASDFGHJKL', 'YXCVBNM'], it: ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'], es: ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'] });
 const VOWELS = new Set('AEIOUY');
 const MAXERR = 6;
 const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z]/g, '');

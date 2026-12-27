@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Liste les textes français affichés qui n'ont pas encore de traduction dans src/i18n/en.js,
- * puis ceux qui ont une traduction anglaise mais pas encore allemande ou italienne.
+ * puis ceux qui ont une traduction anglaise mais pas encore allemande, italienne ou espagnole.
  * Après relecture, un texte identique en anglais peut être ajouté à scripts/i18n-same.json.
  * Usage : npm run i18n [-- --all]  (--all : affiche aussi les mots isolés, souvent des identifiants)
  */
@@ -32,7 +32,7 @@ for (const [f, list] of [...missing].sort()) {
 console.log(`\n${n} texte(s) sans traduction (${Object.keys(en).length} traduits).`);
 
 // Autres langues : elles doivent avoir les mêmes textes que l'anglais, sauf ceux remplacés par src/data/<langue>/.
-const AUTRES = ['de', 'it'];
+const AUTRES = ['de', 'it', 'es'];
 const dicts = { en };
 for (const lang of AUTRES) {
   const dict = dicts[lang] = (await import(`../src/i18n/${lang}.js`)).default;
@@ -53,6 +53,7 @@ const FR = {
   en: new RegExp(`[éèêàùçôîûœ]|${mots(`le|la|des|du|et|tu|ton|ta|tes|qui|partie|manches?|${COMMUNS}`)}`, 'iu'),
   de: new RegExp(`[èêàùçôîûœ]|${mots(`le|la|et|tu|ta|qui|manches?|${COMMUNS}`)}`, 'iu'),
   it: new RegExp(`[êçôîûœ]|${mots(`des|du|et|ton|tes|partie|${COMMUNS}`)}`, 'iu'),
+  es: new RegExp(`[êèàùçôîûœ]|${mots('des|du|et|ton|ta|qui|partie|manches?|est|pour|avec|dans|vous|joue|jeux?|joueurs?|parties|pas|aux?|cette|chaque|sans|tous|toute?s?|encore|gagnes?|perdu|toi|ordi|sont|ont|réponses?|coups?|niveaux?|mots?|essais?')}`, 'iu'),
 };
 for (const lang of ['en', ...AUTRES]) {
   compile(dicts[lang], lang);

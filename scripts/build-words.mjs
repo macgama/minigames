@@ -3,6 +3,7 @@
 //   public/data/mots.txt + tirages.json        (an-array-of-french-words, MIT)
 //   public/data/words-en.txt + tirages-en.json (an-array-of-english-words, MIT)
 //   public/data/words-de.txt + tirages-de.json (all-the-german-words, MIT)
+//   public/data/words-es.txt + tirages-es.json (an-array-of-spanish-words, MIT ; Ñ devient N)
 //   public/data/words-it.txt + tirages-it.json (an-array-of-italian-words, MIT, nettoyée : voir italien())
 // Usage : node scripts/build-words.mjs
 import { createRequire } from 'node:module';
@@ -41,9 +42,10 @@ const only = process.argv[2];
 if (!only || only === 'fr') build(require('an-array-of-french-words'), 'public/data/mots.txt', 'public/data/tirages.json');
 if (!only || only === 'en') build(require('an-array-of-english-words'), 'public/data/words-en.txt', 'public/data/tirages-en.json');
 // Jamais proposés ni tirés : insultes et grossièretés.
-const GROS = /^(hure|huren|neger|negers|fick|ficke|ficken|fickt|fotze|fotzen|nutte|nutten|wichser|arsch|scheiss|scheiße|puttan.|negr.|froci.?|troia|troie|cazz.|merd.|stronz.|fica|fighe|culo|culi|scopare|zoccol.)$/i;
+const GROS = /^(hure|huren|neger|negers|fick|ficke|ficken|fickt|fotze|fotzen|nutte|nutten|wichser|arsch|scheiss|scheiße|puttan.|negr.|froci.?|troia|troie|cazz.|merd.|stronz.|puta|putas|puto|putos|mierda|mierdas|joder|jodido|jodida|polla|pollas|follar|marica|maricas|maricon|zorra|zorras|cabron|cabrona|pendejo|pendeja|chingar|verga|vergas|sudaca|sudacas|culero|ojete|ojetes|cagar|cagada|pija|pijas|fica|fighe|culo|culi|scopare|zoccol.)$/i;
 // Allemand : la liste contient aussi des sigles et des mots composés avec espace, à écarter.
 if (!only || only === 'de') build(require('all-the-german-words').filter((w) => /^[A-ZÄÖÜ]?[a-zäöüß]+$/.test(w) && !GROS.test(w)), 'public/data/words-de.txt', 'public/data/tirages-de.json');
+if (!only || only === 'es') build(require('an-array-of-spanish-words').filter((w) => !GROS.test(norm(w))), 'public/data/words-es.txt', 'public/data/tirages-es.json');
 // Italien : la liste est abîmée (« ncontro » pour incontro, accents perdus). On la croise avec une liste de fréquences,
 // un mot par ligne suivi de son rang (« casa 312 », petit = courant), tirée de wordfreq (large_it) :
 //   node scripts/build-words.mjs it frequences-it.txt
