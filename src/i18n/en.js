@@ -17268,6 +17268,8 @@ export default {
   "📱 À vos téléphones !": "📱 Grab your phones!",
   "⏱️ Terminé ! Regarde l’écran": "⏱️ Time’s up! Look at the screen",
   "Regarde le grand écran, la course continue.": "Look at the big screen, the race goes on.",
+  "La Gazette": "The Gazette",
+  "Réponse": "Answer",
   "Dans quelle ville belge se trouve le Manneken-Pis ?": "In which Belgian city is the Manneken-Pis?",
   "Gand": "Ghent",
   "Quelle ville belge est célèbre pour ses canaux et son beffroi ?": "Which Belgian city is famous for its canals and its belfry?",
@@ -17840,4 +17842,5 @@ export default {
   "Aujourd’hui : {0}. {1}": "Today: {0}. {1}",
   "Ton résultat : {0}": "Your result: {0}",
   "Un jeu différent chaque jour": "A different game every day",
+  "CIBLE": "TARGET",
 };

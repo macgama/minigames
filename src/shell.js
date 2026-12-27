@@ -1,5 +1,6 @@
 /** Coquille commune d'un jeu : en-tête, intro, compte à rebours, résultats, progression, défis. */
 import { savedParty, stopParty } from './core/party-save.js';
+import { decorOf } from './core/decor.js';
 import { h, clear, sleep } from './core/dom.js';
 import { sfx, vibrate } from './core/sfx.js';
 import { confetti, toast } from './core/fx.js';
@@ -77,6 +78,8 @@ export function mountGame(root, meta, party = null) {
       trialChip, hudEl, muteBtn,
       !party && h('button.btn.btn-icon.btn-ghost', { 'aria-label': 'Règles', html: icon('help'), onclick: () => { stop(); intro(); } })),
     stage);
+  const decor = decorOf(meta.id);
+  if (decor) { shell.classList.add('with-decor'); shell.style.setProperty('--key', decor.key); shell.prepend(decor.el); }
   clear(root).append(shell);
   document.title = `${meta.title} · Minigames`;
 

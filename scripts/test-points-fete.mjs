@@ -42,7 +42,7 @@ function referee({ ids, opt }) {
     const every = (b, ms, n, f = () => tap(b)) => { for (let k = 0; k < n; k++) later(f, 60 + k * ms); };
     const slow = opt.slow, MS = { quiz: 14000, fake: 10000, calc: 9000, capital: 10000, film: 12000, compare: 10000, zoom: 12000, airs: 15000, bruit: 11000, missing: 10000 };
     const right = (good) => [...E.picks].filter(([, a]) => a.k === good).sort((x, y) => x[1].t - y[1].t);
-    const eco = () => scene().querySelector('.big-msg')?.textContent || '';
+    const eco = () => scene().querySelector('.big-msg, .p-rev .nom b, .p-stroop .rep')?.textContent || '';
 
     // réponse à une question, une fois révélée : recompte des points
     function reveal(m) {
@@ -78,7 +78,7 @@ function referee({ ids, opt }) {
     function numbers() {
       const t = text();
       if (E.id === 'unique') { const v = [...E.nums], u = v.filter(([, n]) => v.filter(([, m]) => m === n).length === 1).sort((a, b) => a[1] - b[1])[0]; if (u) add(u[0], 3); return; }
-      const m = E.id === 'guess' ? /Il y en avait (\d+)/.exec(t) : /Réponse : (\d+)/.exec(t);
+      const m = E.id === 'guess' ? /Il y en avait (\d+)/.exec(t) : /Réponse\s*:?\s*(\d+)/.exec(t);
       m ? estimate(+m[1]) : say('réponse introuvable');
     }
 
