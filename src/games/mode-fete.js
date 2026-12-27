@@ -92,7 +92,7 @@ import { mineScene, beamMeter, BEAMS } from './fete-mine.js';
 import { drawnRules } from './fete-regles.js';
 import { music, drumRoll, say as speak, hush, hasVoice, onVoices, openSound, sound } from './fete-son.js';
 import { standingsScene, finalScene } from './fete-parcours.js';
-import { padClock, tapAge } from '../core/tap-clock.js';
+import { padClock, tapAge, LATE } from '../core/tap-clock.js';
 import { pupitre, gazette, balance, chevalet, planche, depouillement, elus, revelation, etiquette } from './fete-decors-quiz.js';
 import { raceScene, balloonScene, bombScene, nervesScene, watchScene, boardScene, drumScene, gaugeScene, lightsScene, robotScene, meadow, cardTable, guessField, shelf, lotto, showcase, player } from './fete-decors.js';
 
@@ -1117,7 +1117,7 @@ export default {
       const tick = () => { const t = performance.now() - t0; watch.set(t < 3000 ? t / 1000 : null); raf = requestAnimationFrame(tick); };
       tick(); ctx.onCleanup(() => cancelAnimationFrame(raf));
       await new Promise((res) => {
-        onTap = (p) => { if (stops.has(p)) return; stops.set(p, performance.now() - t0); watch.done(p); sfx.tick(); info.textContent = `${stops.size}/${present()} ont tapé`; if (allIn(stops)) ctx.timeout(res, 500); };
+        onTap = (p, age) => { if (stops.has(p)) return; stops.set(p, performance.now() - age - t0); watch.done(p); sfx.tick(); info.textContent = `${stops.size}/${present()} ont tapé`; if (allIn(stops)) ctx.timeout(res, 500); };
         ctx.timeout(res, 18000);
       });
       cancelAnimationFrame(raf); onTap = null; if (!ctx.alive) return [];
@@ -1243,16 +1243,15 @@ export default {
         scene.replaceChildren(banner('⚡ Réflexe'), road.el, info, localPads());
         padState({ phase: 'play', label: '⚡ Attends le VERT…' });
         await new Promise((res) => {
-          onTap = (p) => {
-            if (winner || burnt.has(p)) return;
-            if (!green) { burnt.add(p); road.burn(p); info.replaceChildren(...mix('{0} {1} est grillé·e !', ...faceOf(p, 34))); sfx.bad(); if (allIn(burnt)) { winner = { none: true }; ctx.timeout(res, 1200); } return; }
-            const ms = performance.now() - greenAt, lead = tried.size === 0;
-            if (tried.has(p)) return;
+          onTap = (p, age) => {
+            if (winner || burnt.has(p) || tried.has(p)) return;
+            const ms = performance.now() - age - greenAt, lead = tried.size === 0;
+            if (!green || ms < 0) { burnt.add(p); road.burn(p); info.replaceChildren(...mix('{0} {1} est grillé·e !', ...faceOf(p, 34))); sfx.bad(); if (allIn(burnt)) { winner = { none: true }; ctx.timeout(res, 1200); } return; }
             tried.set(p, { ms, v: ms * (p.help ? 0.6 : 1) });
-            // un joueur avec coup de pouce peut encore passer devant : on lui laisse le temps de réagir
-            const waiting = [...players.values()].some((q) => q.help && !q.gone && !burnt.has(q) && !tried.has(q));
+            // un toucher plus rapide peut être en route, et un joueur avec coup de pouce peut encore passer devant : on leur laisse le temps
+            const waiting = [...players.values()].filter((q) => !q.gone && !burnt.has(q) && !tried.has(q));
             const close = () => { if (!winner) settle(); };
-            if (!waiting) close(); else if (lead) ctx.timeout(close, ms * 0.67);
+            if (!waiting.length) close(); else if (lead) ctx.timeout(close, LATE + (waiting.some((q) => q.help) ? ms * 0.67 : 0));
           };
           const settle = () => {
             const [p, { ms }] = [...tried].sort((a, b) => a[1].v - b[1].v)[0];
@@ -1354,17 +1353,17 @@ export default {
       await ctx.wait(1500);
       for (let r = 0; r < 14 && alive.length > 1; r++) {
         const go = r < 2 ? true : Math.random() < 0.55;
-        const win = calm(Math.max(650, 1300 - r * 45), 1.8), tapped = new Set();
+        const win = calm(Math.max(650, 1300 - r * 45), 1.8), tapped = new Set(), from = performance.now(); let till = Infinity;
         robot.show(go, go ? 'TAPE !' : (Math.random() < 0.5 ? 'NE TAPE PAS !' : 'TAPE PAS !')); sfx.go();
-        onTap = (p) => { if (!alive.includes(p) || tapped.has(p)) return; tapped.add(p); };
+        onTap = (p, age) => { const t = performance.now() - age; if (!alive.includes(p) || t < from || t > till) return; tapped.add(p); };
         await ctx.wait(win);
         // coup de pouce : un petit délai de plus pour taper, sans risque de faux départ
-        if (go && alive.some((p) => p.help && !p.gone && !tapped.has(p))) { const late = onTap; onTap = (p) => { if (p.help) late(p); }; await ctx.wait(500); }
+        if (go && alive.some((p) => p.help && !p.gone && !tapped.has(p))) { const late = onTap; onTap = (p, age) => { if (p.help || performance.now() - age <= from + win) late(p, age); }; await ctx.wait(500); }
+        till = performance.now(); robot.show(null); await ctx.wait(LATE); // touchers déjà partis
         onTap = null; if (!ctx.alive) return [];
         const bad = alive.filter((p) => (go ? !tapped.has(p) : tapped.has(p)));
         if (bad.length && bad.length < alive.length) { alive = alive.filter((p) => !bad.includes(p)); bad.forEach((p) => { p.st.outs++; out.set(p, r + 1); }); robot.out(bad); sfx.bad(); info.replaceChildren(...mix('Éliminé{0} : {1}', bad.length > 1 ? 's' : '', faces(bad, 34, true))); }
         else if (bad.length) info.textContent = 'Tout le monde s’est trompé… on continue !';
-        robot.show(null);
         await ctx.wait(calm(500 + Math.random() * 900)); if (!ctx.alive) return [];
       }
       return fin((p) => (start.includes(p) ? out.get(p) ?? 100 : null), (p) => (out.has(p) ? `❌ manche ${out.get(p)}` : '✅ sans faute'));
@@ -1378,7 +1377,7 @@ export default {
       padState({ phase: 'play', label: '🥁 Tape en rythme !' });
       await ctx.wait(800); if (!ctx.alive) return [];
       const t0 = performance.now();
-      onTap = (p) => { taps.get(p).push(performance.now() - t0); if (!blind) stage.hop(p); }; // dans le noir, personne ne voit le rythme des autres
+      onTap = (p, age) => { taps.get(p).push(performance.now() - age - t0); if (!blind) stage.hop(p); }; // dans le noir, personne ne voit le rythme des autres
       for (let b = 0; b < 16; b++) {
         if (b < 8) { sfx.count(); stage.beat(); }
         if (b === 8) { blind = true; stage.dark(); info.textContent = '🤫 Continuez sans le son ni la lumière !'; }
@@ -1410,9 +1409,10 @@ export default {
       padState({ phase: 'play', label: '😬 Tape juste avant l’explosion !' });
       const t0 = performance.now();
       const shake = ctx.interval(desert.tremble, 900);
-      onTap = (p) => { if (at.has(p)) return; at.set(p, performance.now() - t0); desert.hide(p); sfx.tick(); info.replaceChildren(...mix('{0} se sont mis à l’abri', faces([...at.keys()], 40))); };
-      await ctx.wait(end); clearInterval(shake); onTap = null; if (!ctx.alive) return [];
+      onTap = (p, age) => { const t = performance.now() - age - t0; if (at.has(p) || t > end) return; at.set(p, t); desert.hide(p); sfx.tick(); info.replaceChildren(...mix('{0} se sont mis à l’abri', faces([...at.keys()], 40))); };
+      await ctx.wait(end); clearInterval(shake); if (!ctx.alive) return [];
       desert.boom(); sfx.boom?.(); vibrate(200);
+      await ctx.wait(LATE); onTap = null; if (!ctx.alive) return []; // touchers partis juste avant l'explosion
       players.forEach((p) => { if (!at.has(p)) p.st.outs++; });
       pause('💥 BOUM ! Regarde l’écran');
       await ctx.wait(calm(1400));
