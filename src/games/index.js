@@ -101,11 +101,3 @@ import { GAMES_81_100 } from './catalog5.js';
 for (const g of GAMES) Object.assign(g, EXTRAS[g.id] || {});
 GAMES.push(...NEW_GAMES, ...GAMES_41_60, ...GAMES_61_80, ...GAMES_81_100);
 export const byId = (id) => GAMES.find((g) => g.id === id);
-export const CATS = [
-  { id: 'all', label: 'Tous' },
-  { id: 'new', label: '✨ Nouveaux' },
-  { id: 'solo', label: 'Solo' },
-  { id: 'duel', label: 'À deux' },
-  { id: 'fete', label: 'En soirée' },
-  { id: 'enligne', label: 'En ligne' },
-];

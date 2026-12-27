@@ -1,6 +1,6 @@
-# Minigames · 100 mini-jeux de 30 secondes (par Manigames)
+# Minigames · mini-jeux rapides (par Manigames)
 
-Plateforme web de mini-jeux rapides (30 s à 3 min), à jouer seul, à deux ou en soirée.
+Plateforme web de mini-jeux rapides (15 s à 5 min), à jouer seul, à deux ou en soirée.
 Responsive (mobile, tablette, ordinateur), installable comme une appli (PWA). Les 100 jeux sont gratuits en ligne, sans publicité. Le **jeu hors ligne est réservé à Premium** : le service worker n'est installé que pour les abonnés.
 
 Cible : **minigames.manigames.online** (hébergement Infomaniak, fichiers statiques).
@@ -41,13 +41,14 @@ Le site est aussi en anglais britannique (bouton FR / EN, `?lang=en`, ou langue 
 
 ```
 src/
-  main.js            routeur (#/, #/jeu/:id, #/premium, #/stats, #/manette)
+  main.js            routeur (#/, #/solo, #/jeu/:id, #/premium, #/stats, #/manette)
   shell.js           coquille commune d’un jeu : en-tête, règles, compte à rebours, résultats, partage, records
-  pages.js           accueil, offres (Premium / Pass Soirée), statistiques
+  pages.js           accueil (Mode Fête, Mode solo, Défi du jour), Mode solo, offres (Premium / Pass Soirée), statistiques
   styles/            design system (jetons, composants) + mise en page
   core/              utilitaires partagés : DOM, canvas, sons synthétisés, confettis, stockage, aléatoire avec graine, partage, joueurs locaux, offres
   core/progress.js   progression : XP et niveaux, médailles, succès, quêtes du jour, série, avatars
   games/index.js     catalogue des jeux 1 à 20 (titre, couleurs, règles, modes)
+  games/themes.js    thèmes des filtres (familles du Mode Fête) et jeux jouables seul
   games/extras.js    profondeur des jeux 1 à 20 : modes, seuils de médailles, format des scores, succès propres
   games/catalog2.js  jeux 21 à 40, avec leur profondeur (modes, médailles, succès)
   games/catalog3.js  jeux 41 à 60, idem
