@@ -17,6 +17,7 @@ import { account, accountReady, onAccountChange, openAccount } from './compte.js
 import { todayKey } from './rng.js';
 import { noteWorldRank } from './progress.js';
 import { achList } from './ach-list.js';
+import { limitedScores } from './premium.js';
 
 const DEFAULT_API = 'https://pixelsports.manigames.online/api';
 export const api = () => {
@@ -81,13 +82,32 @@ function boardRows(v, fmt, n = 5) {
  * puis affiche le rang et le top 5. Un invité voit le rang qu'il aurait ; s'il se connecte ici, le résultat part.
  * fmt(value) met en forme un résultat (« 3 essais », « 12,34 s »…).
  */
-export function worldBlock(board, { send = null, fmt = String, title = '🌍 Classement mondial du jour', onRecord = null, onKept = null } = {}) {
+export function worldBlock(board, { send = null, fmt = String, title = '🌍 Classement mondial du jour', onRecord = null, onKept = null, choose = null } = {}) {
   const status = h('div.muted', { style: { fontSize: '14px' } }, navigator.onLine ? 'Envoi au classement mondial…' : 'Hors ligne : classement mondial indisponible.');
   const list = h('div', { style: { display: 'grid', gap: '4px', width: '100%' } });
   const box = h('div', { style: { display: 'grid', gap: '8px', width: '100%', padding: '12px 14px', borderRadius: '16px', background: 'rgba(255,255,255,.05)', border: '1px solid var(--border)', textAlign: 'left' } },
     h('b', title), status, list);
   if (!navigator.onLine) return box;
   const join = h('button.btn', { style: { fontSize: '14px' }, onclick: openAccount }, 'Créer un compte gratuit');
+  const buy = () => h('a.btn.btn-primary', { href: '#/premium', style: { fontSize: '14px' } }, 'Acheter le jeu pour améliorer mon classement');
+  /**
+   * Sans le jeu complet : un seul score par classement de records, choisi par le joueur (choose = score de cette partie).
+   * Déjà un score inscrit : on montre son rang, et l'achat du jeu pour l'améliorer.
+   */
+  const pick = async () => {
+    const v = await fetchBoard(board);
+    if (!v) { status.textContent = 'Classement mondial injoignable pour le moment.'; return; }
+    list.replaceChildren(...boardRows(v, fmt));
+    if (v.me || v.pending) {
+      status.textContent = v.me ? `Ton score inscrit : ${ord(v.me.rank)} sur ${v.total}. Sans le jeu complet, un seul score compte par classement.` : 'Ton score inscrit attend une vérification. Sans le jeu complet, un seul score compte par classement.';
+      box.append(buy());
+      return;
+    }
+    status.textContent = `Tu peux inscrire un seul score dans ce classement. Celui-ci : ${fmt(choose)} ?`;
+    const go = h('button.btn.btn-primary', { style: { fontSize: '14px' }, onclick: () => { go.remove(); later.remove(); status.textContent = 'Envoi au classement mondial…'; run(); } }, `Inscrire ce score (${fmt(choose)})`);
+    const later = h('span.faint', { style: { fontSize: '13px' } }, 'Ou rejoue pour tenter mieux : tu choisiras à la fin de chaque partie.');
+    box.append(go, later);
+  };
   const run = async () => {
     const r = send == null ? null : typeof send === 'function' ? await send() : await submitScore(board, send);
     if (r?.record) onRecord?.(); if (r?.kept && !r.pending) onKept?.();
@@ -99,12 +119,15 @@ export function worldBlock(board, { send = null, fmt = String, title = '🌍 Cla
         box.append(join);
         const off = onAccountChange(() => { if (!box.isConnected) return off(); if (!account()) return; off(); join.remove(); status.textContent = 'Envoi au classement mondial…'; run(); });
       }
+    } else if (r?.locked) {
+      status.textContent = 'Tu as déjà inscrit un score ici. Sans le jeu complet, un seul score compte par classement.';
+      box.append(buy());
     } else if (r?.pending || v.pending) status.textContent = 'Score exceptionnel ! Il entrera au classement après une vérification.';
     else status.textContent = v.me ? `Tu es ${ord(v.me.rank)} sur ${v.total} joueur${v.total > 1 ? 's' : ''}.` : `${v.total} joueur${v.total > 1 ? 's' : ''} classé${v.total > 1 ? 's' : ''}.`;
     list.replaceChildren(...boardRows(v, fmt));
     const got = v.me && achList(noteWorldRank(board, v.me.rank, v.total)); if (got) box.append(got);
   };
-  run();
+  if (choose != null && send != null && headers().Authorization && limitedScores()) pick(); else run();
   return box;
 }
 
@@ -117,13 +140,15 @@ export function worldBlock(board, { send = null, fmt = String, title = '🌍 Cla
 export function worldRecord(meta, board, { score, best, lower, fmt, day = todayKey(), replay = false }) {
   const id = worldBoardId(meta, board, day); if (!id) return null;
   const daily = board === 'jour';
-  const value = !daily && best && !best.replay ? best.score : replay ? null : score;
+  // sans le jeu complet, le joueur choisit le score de quelle partie inscrire : c'est celui de cette partie
+  const limited = !daily && !replay && limitedScores();
+  const value = limited ? score : !daily && best && !best.replay ? best.score : replay ? null : score;
   const news = h('p.new-record', { style: { display: 'none' } });
   const fits = (x) => x != null && (lower || x > 0);
   const block = worldBlock(id, {
     // record personnel supprimé du classement par l'admin : c'est le score de cette partie qui compte
     send: fits(value) ? async () => { const r = await submitScore(id, value); return r?.refused && !replay && score !== value && fits(score) ? submitScore(id, score) : r; } : null, fmt,
-    title: daily ? '🌍 Classement mondial du jour' : '🌍 Records du monde',
+    title: daily ? '🌍 Classement mondial du jour' : '🌍 Records du monde', choose: limited && fits(value) ? value : null,
     onRecord: () => { news.textContent = daily ? '🌍 En tête du monde aujourd’hui !' : '🌍 Record du monde !'; news.style.display = ''; seen.clear(); },
     onKept: () => { note.textContent = 'Ta première partie du jour compte pour le classement.'; note.style.display = ''; },
   });

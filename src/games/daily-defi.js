@@ -136,7 +136,7 @@ export default {
       };
       const showStats = () => { const o = ctx.overlay(h('h3', `📊 ${C.label} : mes stats`), statsBlock(), h('button.btn.btn-primary', { onclick: () => o.remove() }, 'Fermer')); };
       const archivesUI = () => {
-        if (!isPremium()) return h('a.btn', { href: '#/premium' }, '🔒 Archives (Premium)');
+        if (!isPremium()) return h('a.btn', { href: '#/premium' }, '🔒 Archives (jeu complet)');
         return h('button.btn', { onclick: () => {
           const o = ctx.overlay(h('h3', '📚 Archives'), h('p.muted', 'Rejoue les codes des 7 derniers jours.'),
             h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: '8px', width: '100%' } }, [1, 2, 3, 4, 5, 6, 7].map((k) => {

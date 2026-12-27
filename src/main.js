@@ -32,7 +32,7 @@ function route() {
   if (page === 'premium') return premiumPage(root);
   if (page === 'stats' || page === 'profil') return profilePage(root);
   if (page === 'defi') { unmount = defiPage(root); return; }
-  if (page === 'moderation') { import('./moderation-page.js').then((m) => { if (mine === turn) m.moderationPage(root); }); return; }
+  if (page === 'admin' || page === 'moderation') { import('./admin-page.js').then((m) => { if (mine === turn) m.adminPage(root); }); return; }
   setHome(true); home(root);
 }
 initI18n().catch(() => {}).then(start);
@@ -63,8 +63,8 @@ function start() {
     }).catch(() => {});
   };
   claim(); addEventListener('hashchange', claim);
-  // appareil de l'admin : scores qui attendent une vérification (#/moderation)
-  if (localStorage.getItem('manigames.moderation.minigames')) setTimeout(() => { if (!/^#\/?(jeu|manette|distance|moderation)\b/.test(location.hash)) import('./moderation-page.js').then((m) => m.remindReview()).catch(() => {}); }, 4000);
+  // appareil de l'admin : scores qui attendent une vérification (#/admin)
+  if (localStorage.getItem('manigames.moderation.minigames')) setTimeout(() => { if (!/^#\/?(jeu|manette|distance|admin|moderation)\b/.test(location.hash)) import('./admin-page.js').then((m) => m.remindReview()).catch(() => {}); }, 4000);
   // retour de la page de paiement Stripe
   if (new URLSearchParams(location.search).has('achat')) {
     const wait = setTimeout(() => toast('Paiement reçu, activation en cours…'), 600);
