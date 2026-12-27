@@ -13,7 +13,10 @@ const KEEP = 8, FIRST = 5, MAX_AGE = 1000;
 export function padClock(ask) {
   let tries = [], timer = null, n = 0;
   const next = () => { ask(Date.now()); timer = setTimeout(next, ++n < FIRST ? 300 : 12000); };
+  const gap = () => tries.reduce((a, b) => (b.trip < a.trip ? b : a)).gap;
   return {
+    /** Millisecondes écoulées depuis l'heure `at` donnée par l'écran, 0 si rien n'est mesuré ou si ce n'est pas crédible. */
+    since(at) { const age = tries.length ? Date.now() + gap() - at : 0; return age > 0 && age < MAX_AGE ? age : 0; },
     start() { if (!timer) next(); },
     reply({ sent, host }) {
       const now = Date.now(), trip = now - sent;
@@ -24,7 +27,7 @@ export function padClock(ask) {
     at(e) {
       if (!tries.length) return undefined;
       const late = performance.now() - e.timeStamp; // téléphone occupé : le toucher date d'avant cet appel
-      return Math.round(Date.now() - (late > 0 && late < MAX_AGE ? late : 0) + tries.reduce((a, b) => (b.trip < a.trip ? b : a)).gap);
+      return Math.round(Date.now() - (late > 0 && late < MAX_AGE ? late : 0) + gap());
     },
     stop() { clearTimeout(timer); timer = null; },
   };
