@@ -6,6 +6,27 @@
  * Regroupé par fichier source (premier fichier où le texte apparaît).
  */
 export default {
+  // Accueil : trois entrées, thèmes, Mode solo
+  "Archives du Code du Jour": "Code of the Day archives",
+  "À venir : statistiques détaillées et défis exclusifs": "Coming later: detailed statistics and exclusive challenges",
+  "Filtrer les jeux par thème": "Filter games by theme",
+  "Le même défi pour tout le monde, avec un classement mondial.": "The same challenge for everyone, with a world leaderboard.",
+  "Défi #{0}": "Challenge #{0}",
+  "Minigames · Mini-jeux gratuits et sans pub · par Manigames": "Minigames · Free mini-games, no ads · by Manigames",
+  "{0} mini-jeux": "{0} mini-games",
+  " à lancer tout de suite.": " ready to play right now.",
+  "Seul, à deux ou à toute une bande. C’est gratuit, sans pub et sans compte obligatoire.": "On your own, in pairs or with a whole crowd. It’s free, with no ads and no account needed.",
+  "Choisir comment jouer": "Choose how to play",
+  "La partie sur un écran, vos téléphones comme manettes. Rien à installer.": "The game on one screen, your phones as controllers. Nothing to install.",
+  "{0} jeux · {1} joueurs": "{0} games · {1} players",
+  "Mode solo": "Solo Mode",
+  "Bats tes records, gagne des médailles et monte de niveau.": "Beat your records, win medals and level up.",
+  "{0} jeux à jouer seul": "{0} games to play solo",
+  "Mode solo · Minigames": "Solo Mode · Minigames",
+  " Accueil": " Home",
+  "{0} jeux à jouer seul, contre le chrono, l’ordi ou ton propre record.": "{0} games to play solo, against the clock, the computer or your own record.",
+  "Premium (achat unique) ajoute le jeu hors ligne et les archives du Code du Jour.": "Premium (one-time purchase) adds offline play and the Code of the Day archives.",
+  "Les {0} jeux restent gratuits en ligne. Deux options pour aller plus loin : Premium (achat unique : jeu hors ligne, archives…) pour les joueurs réguliers, et le Pass Soirée pour un soir de fête avec le Mode Fête multi-écrans. {1}": "All {0} games stay free online. Two options to go further: Premium (one-time purchase: offline play, archives…) for regular players, and the Party Pass for a party night with multi-screen Party Mode. {1}",
   // Mode Fête à distance
   "Où sont les joueurs ?": "Where are the players?",
   "🏠 Tous ici": "🏠 All here",
