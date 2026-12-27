@@ -6,6 +6,8 @@
  * Regroupé par fichier source (premier fichier où le texte apparaît).
  */
 export default {
+  "{0} jeux à lancer ici": "{0} games to play here",
+  "Et {0} autres dans le Mode Fête": "And {0} more in Party Mode",
   // Accueil : trois entrées, thèmes, Mode solo
   "Archives du Code du Jour": "Code of the Day archives",
   "À venir : statistiques détaillées et défis exclusifs": "Coming later: detailed statistics and exclusive challenges",

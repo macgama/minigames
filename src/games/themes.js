@@ -14,5 +14,5 @@ export const themeOf = (g) => FAMILIES.find(([, ids]) => ids.includes(g.id) || i
 /** Thèmes présents dans une liste de jeux, dans l'ordre d'affichage. */
 export const themesIn = (games) => { const has = new Set(games.map(themeOf)); return FAMILIES.map(([name]) => name).filter((n) => has.has(n)); };
 
-/** Nombre de jeux proposés dans le Mode Fête. */
+/** Nombre de jeux du Mode Fête. Il reprend tous ceux du catalogue : c'est aussi le total du site. */
 export const partyCount = () => new Set(FAMILIES.flatMap(([, ids]) => ids)).size;
