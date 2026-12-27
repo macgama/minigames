@@ -165,7 +165,7 @@ export const EPREUVES = [
   { id: 'airs', icon: '🎵', name: 'Blind test', how: 'Montez le son ! Un air connu se joue sur le grand écran : trouvez son titre le plus vite possible. 5 airs.', sound: true },
   { id: 'bruit', icon: '👂', name: 'Quel est ce bruit ?', how: 'Montez le son ! Animal, machine, objet… Écoutez bien et trouvez d’où vient le bruit. 6 bruits.', sound: true },
   { id: 'missing', icon: '👀', name: 'Qu’est-ce qui a disparu ?', how: 'Mémorisez les objets : l’un d’eux va disparaître. Lequel ?' },
-  { id: 'price', icon: '💰', name: 'Le juste prix', how: 'Un prix en francs suisses à deviner, avec celui d’un autre objet comme repère. À 15 % près, c’est gagné. 3 manches.' },
+  { id: 'price', icon: '💰', name: 'Le juste prix', how: 'Un prix en euros à deviner, avec celui d’un autre objet comme repère. À 15 % près, c’est gagné. 3 manches.' },
   { id: 'measure', icon: '📏', name: 'À vue de nez', how: 'Devinez une mesure : la taille d’une girafe, le poids d’un piano… L’unité (mètres, kilos, jours…) s’affiche en grand, tapez juste le nombre. Le plus proche gagne. 3 manches.' },
   { id: 'year', icon: '📅', name: 'En quelle année ?', how: 'Un événement historique : tapez l’année. Le plus proche gagne. 3 manches.' },
   { id: 'unique', icon: '🤫', name: 'Le nombre unique', how: 'Choisissez un nombre de 1 à 10. Le plus petit nombre choisi par une seule personne gagne !' },
@@ -1601,7 +1601,7 @@ export default {
       }
       return finScore(score);
     }
-    // 💰 Le juste prix (arrondi au franc) : un autre prix sert de repère, et la marge absorbe les écarts d'un magasin à l'autre
+    // 💰 Le juste prix (arrondi à l’euro) : un autre prix sert de repère, et la marge absorbe les écarts d'un magasin à l'autre
     async function priceGame() {
       const pool = ITEMS.filter((i) => i[2] >= 3 && i[2] <= 9999), picked = pickNew('fete:prix', pool, 3);
       const items = picked.map(([emoji, name, price]) => {
@@ -1612,7 +1612,7 @@ export default {
         const near = others.filter((o) => gap(o) >= Math.log(1.4) && gap(o) <= Math.log(4));
         const side = shuffle([true, false]).map((up) => near.filter((o) => o[2] > price === up)).find((l) => l.length);
         const ref = side ? pickN(side, 1)[0] : others.filter((o) => gap(o) >= Math.log(1.4)).sort((a, b) => gap(a) - gap(b))[0];
-        return { emoji, q: `${name} : combien de francs ?`, label: name, answer, unit: { icon: '💰', sym: 'CHF', word: 'francs suisses' }, lo, hi, hint: `${ref[1]} : environ ${Math.round(ref[2])} CHF`, note: `De ${lo} à ${hi} CHF, c’est gagné 🎯` };
+        return { emoji, q: `${name} : combien d’euros ?`, label: name, answer, unit: { icon: '💰', sym: '€', word: 'euros' }, lo, hi, hint: `${ref[1]} : environ ${Math.round(ref[2])} €`, note: `De ${lo} à ${hi} €, c’est gagné 🎯` };
       });
       return estimateRounds({ title: '💰 Le juste prix', kind: 'price', items });
     }
