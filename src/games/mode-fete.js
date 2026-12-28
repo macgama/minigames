@@ -81,7 +81,7 @@ import { tabSeat, knownSeats, saveSeat, dropSeat, phoneId } from '../core/seat.j
 import { blobSender, blobReceiver, isImageData } from '../core/blobs.js';
 import { t as tr } from '../core/i18n.js';
 import { canParty, claimFreeParty, freePartyNext, FREE_PARTY_GAMES, OFFERS } from '../core/premium.js';
-import { openAccount } from '../core/compte.js';
+import { openAccount, onAccountChange, account } from '../core/compte.js';
 import { TEAMS, unitPlate, avatar, mix, faceOf, faces, persoGrid, thumb, chip, chips, names, withPlaces, endScene, newsOf, awards, podium, placeTxt, finalRanking, souvenir, shrink, souvenirCard, ptsTxt, say, bonusScene } from './fete-ui.js';
 import { EPREUVES_ACTION, epreuves } from './fete-epreuves.js';
 import { EPREUVES_JEUX, jeux } from './fete-jeux.js';
@@ -505,15 +505,21 @@ export default {
     const free = () => !canParty();
     const whenTxt = (t) => new Date(t).toLocaleString('fr-CH', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
     const buyBtn = () => h('a.btn.btn-primary', { href: '#/premium' }, `Acheter le jeu · ${OFFERS.premium.price}`);
+    const usedTxt = (next) => `Ta partie gratuite du jour est utilisée. La prochaine : ${whenTxt(next)}.`;
+    const accountBtn = () => h('button.btn', { onclick: openAccount }, 'Me connecter');
+    /** Départ refusé : la raison et quoi faire, dans la barre collée en bas, juste au-dessus du bouton qu'on vient de toucher (toujours à l'écran). */
+    const refusal = (msg) => h('div.panel.fete-refus', { role: 'alert' }, h('p', msg.next ? usedTxt(msg.next) : '⚠️ ' + msg.error), h('div', msg.login ? accountBtn() : '', buyBtn()));
+    // connecté entre-temps : la demande de connexion n'a plus lieu d'être
+    ctx.onCleanup(onAccountChange(() => { if (session?.freeMsg?.login && account()) { session.freeMsg = null; lobby(); } }));
     /** Encadré de la partie gratuite : ce qu'elle contient, quand la suivante est possible, et le jeu complet. */
     function freeBox(msg = null) {
       const next = msg?.next || freePartyNext();
       return h('div.panel.fete-box.fete-wide.fete-free',
         h('div.fete-choose', h('h2', '🎁 Partie gratuite'), h('span.faint', `${FREE_PARTY_GAMES} jeux tirés au hasard`)),
         msg?.error && !msg.next ? h('p.note', { style: { margin: 0 } }, '⚠️ ' + msg.error) : '',
-        next ? h('p', { style: { margin: 0 } }, `Ta partie gratuite du jour est utilisée. La prochaine : ${whenTxt(next)}.`) : h('p.muted', { style: { margin: 0 } }, 'Sans le jeu, tu peux créer une partie courte toutes les 24 heures. Tes invités, eux, n’ont jamais rien à payer.'),
+        next ? h('p', { style: { margin: 0 } }, usedTxt(next)) : h('p.muted', { style: { margin: 0 } }, 'Sans le jeu, tu peux créer une partie courte toutes les 24 heures. Tes invités, eux, n’ont jamais rien à payer.'),
         h('p.muted', { style: { margin: 0 } }, `Avec le jeu complet (${OFFERS.premium.price}, une fois) : autant de parties que tu veux, aussi longues que tu veux, avec les ${EPREUVES.length} jeux au choix.`),
-        h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, msg?.login ? h('button.btn', { onclick: openAccount }, 'Me connecter') : '', buyBtn()));
+        h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, msg?.login ? accountBtn() : '', buyBtn()));
     }
     /** Départ : sans le jeu, le serveur compte la partie gratuite (une par 24 h) avant de la lancer. */
     async function launch(btn, order, mixed) {
@@ -611,8 +617,7 @@ export default {
             h('div.fete-recap', recap.map((t) => h('span.chip', t)), h('button.btn.btn-sm', { onclick: () => goTo(false) }, '⚙️ Modifier les réglages')),
             free() ? h('span.faint.fete-tip', `🎁 Partie gratuite : ${FREE_PARTY_GAMES} jeux au hasard.`) : '',
             stuck ? h('p.note', { style: { margin: 0 } }, '⚠️ Pas encore assez de joueurs ou de téléphones pour les jeux choisis.') : ready < wanted ? h('p.note.fete-count', { style: { margin: 0 } }, h('b', `Jouables pour l’instant : ${ready} jeux sur ${wanted}.`), ' ', h('span', why)) : '')),
-        free() && session.freeMsg ? freeBox(session.freeMsg) : '',
-        h('div.fete-valid', h('button.btn.btn-primary.btn-lg', { disabled: !here || stuck, onclick: (e) => launch(e.currentTarget, [...picked], mix) }, launchTxt)));
+        h('div.fete-valid', free() && session.freeMsg ? refusal(session.freeMsg) : '', h('button.btn.btn-primary.btn-lg', { disabled: !here || stuck, onclick: (e) => launch(e.currentTarget, [...picked], mix) }, launchTxt)));
     }
     /** Déroulé : au hasard dans la sélection (par défaut dès qu'elle est longue), ou toute la sélection dans l'ordre. */
     /** Toutes les épreuves sont choisies (celles qui demandent plus de joueurs peuvent manquer) : l'ordre de la liste n'est pas un choix. */
