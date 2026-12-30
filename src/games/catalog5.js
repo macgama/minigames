@@ -112,7 +112,7 @@ export const GAMES_81_100 = [
     load: () => import('./tape-paire.js') },
   { id: 'grand-prix', num: 96, title: 'Grand Prix Hippique', emoji: '🏇', c1: '#3ddc97', c2: '#a0662a', cat: ['solo', 'duel', 'fete'], players: '1–4', duration: '45 s',
     tagline: 'Tape en rythme pour galoper, saute les haies au bon moment. Trop vite, ton cheval s’essouffle.',
-    rules: ['Tape ton couloir (ou ta touche : S, L, V, P) en rythme pour avancer. Taper trop vite épuise ton cheval.', 'Devant une haie, appuie longuement pour sauter. Une haie ratée fait trébucher.', 'Premier à la ligne d’arrivée !'],
+    rules: ['Tape vite sur Galoper pour avancer (à plusieurs : tape ton couloir). Au clavier : S, L, V, P. Taper comme un fou épuise ton cheval.', 'Devant une haie, appuie sur Sauter (au clavier : D, K, B, O). Une haie ratée fait trébucher.', 'Premier à la ligne d’arrivée !'],
     modes: [{ id: 'solo', label: 'Contre 3 chevaux', desc: 'Bats les chevaux de l’écurie.' }, { id: '2', label: '2 joueurs', desc: 'Un couloir chacun.' }, { id: '4', label: '3–4 joueurs', desc: 'Un couloir chacun.' }],
     lowerIsBetter: true, medals: [380, 330, 295, 270], fmt: (v) => `${(v / 10).toFixed(1).replace('.', ',')} s`,
     feats: { sans: F('🏇', 'Sans faute', 'Saute toutes les haies'), endurance: F('🫁', 'Bon souffle', 'Finis sans jamais t’essouffler'), victoire: F('🏆', 'Champion du Grand Prix', 'Gagne la course en solo') },

@@ -1,22 +1,28 @@
 import { h } from '../core/dom.js';
-import { createCanvas, loop, clamp } from '../core/canvas.js';
+import { createCanvas, loop } from '../core/canvas.js';
 import { sfx, vibrate } from '../core/sfx.js';
+import { tiltButton } from '../core/tilt.js';
+
+const CALM = 5; // secondes sans vent au départ, pour prendre le balancier en main
 
 export default {
   async start(ctx) {
     const rng = ctx.rng, storm = ctx.mode === 'tempete';
-    let dist = 0, nextMark = 50, bird = null, nextBird = 9, gustWarn = 0, pendingWind = null, birdsSurvived = 0;
+    let dist = 0, nextMark = 50, bird = null, nextBird = 16, gustWarn = 0, pendingWind = null, birdsSurvived = 0;
     const view = createCanvas(ctx.stage); ctx.onCleanup(view.destroy);
     const { g } = view;
-    let phi = 0.02, w = 0, t = 0, u = 0, tiltU = null, wind = 0, windT = 0, fallen = false, fallT = 0;
+    let phi = 0, w = 0, t = 0, u = 0, tiltU = null, wind = 0, windT = 0, fallen = false, fallT = 0;
     const keys = new Set();
     ctx.on(window, 'keydown', (e) => keys.add(e.code)); ctx.on(window, 'keyup', (e) => keys.delete(e.code));
     let hold = 0;
-    const btn = (d) => h('button.btn', { 'aria-label': d < 0 ? 'Pencher à gauche' : 'Pencher à droite', style: { width: '84px', height: '84px', fontSize: '30px', pointerEvents: 'auto', touchAction: 'none' }, onpointerdown: (e) => { e.preventDefault(); hold = d; }, onpointerup: () => (hold = 0), onpointerleave: () => (hold = 0), onpointercancel: () => (hold = 0) }, d < 0 ? '←' : '→');
-    const tiltBtn = h('button.btn.btn-sm', { style: { pointerEvents: 'auto' }, onclick: async () => {
-      try { if (typeof DeviceOrientationEvent?.requestPermission === 'function' && (await DeviceOrientationEvent.requestPermission()) !== 'granted') return; ctx.on(window, 'deviceorientation', (e) => { if (e.gamma != null) tiltU = clamp(e.gamma / 25, -1, 1); }); tiltBtn.textContent = '📱 Inclinaison active'; } catch { tiltBtn.textContent = 'Indisponible'; }
-    } }, '📱 Activer l’inclinaison');
-    ctx.stage.append(h('div', { style: { position: 'absolute', left: 0, right: 0, bottom: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 14px', zIndex: 3, pointerEvents: 'none' } }, btn(-1), 'DeviceOrientationEvent' in window ? tiltBtn : h('span'), btn(1)));
+    const btn = (d) => h('button.btn', { 'aria-label': d < 0 ? 'Pencher à gauche' : 'Pencher à droite', style: { width: '96px', height: '88px', fontSize: '34px', pointerEvents: 'auto', touchAction: 'none' }, onpointerdown: (e) => { e.preventDefault(); hold = d; }, onpointerup: () => (hold = 0), onpointerleave: () => (hold = 0), onpointercancel: () => (hold = 0) }, d < 0 ? '←' : '→');
+    const left = btn(-1), right = btn(1);
+    // Toucher la moitié gauche ou droite de l'image revient au même que les boutons
+    ctx.on(view.canvas, 'pointerdown', (e) => { e.preventDefault(); hold = view.pos(e).x < view.w / 2 ? -1 : 1; });
+    ctx.on(window, 'pointerup', () => (hold = 0)); ctx.on(window, 'pointercancel', () => (hold = 0));
+    // Le bouton qui redresse le funambule s'allume dès qu'il penche
+    const glow = (el, on) => { el.style.boxShadow = on ? '0 0 0 4px #ffd23f, 0 0 26px #ffd23f' : ''; };
+    ctx.stage.append(h('div', { style: { position: 'absolute', left: 0, right: 0, bottom: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 14px', zIndex: 3, pointerEvents: 'none' } }, left, tiltButton(ctx, (v) => (tiltU = v)), right));
     const clouds = Array.from({ length: 6 }, () => ({ x: rng.float(0, 1), y: rng.float(0.05, 0.45), s: rng.float(0.6, 1.4) }));
     draw();
     await ctx.countdown();
@@ -25,21 +31,24 @@ export default {
       if (!fallen) {
         t += dt;
         const k = (keys.has('ArrowRight') || keys.has('KeyD')) - (keys.has('ArrowLeft') || keys.has('KeyA'));
-        const target = tiltU ?? (k || hold);
-        u += (target - u) * Math.min(1, dt * 10);
+        const target = k || hold || tiltU || 0;
+        u += (target - u) * Math.min(1, dt * 8);
+        glow(left, phi > 0.22); glow(right, phi < -0.22);
         dist += dt * (2.4 + t * 0.03);
         if (dist >= nextMark) { ctx.pop(`${nextMark} m ✨`, view.w / 2, view.h * 0.2, '#ffd23f', 28); sfx.ok(); nextMark += 50; }
         // Rafales annoncées : flèche d'alerte 0,8 s avant les plus fortes
         windT -= dt;
-        if (windT <= 0.8 && pendingWind == null) { pendingWind = rng.float(-1, 1) * (0.6 + t * 0.06) * (storm ? 1.6 : 1); if (Math.abs(pendingWind - wind) > 1.2) gustWarn = 0.8; }
+        if (windT <= 0.8 && pendingWind == null) { pendingWind = t < CALM - 0.8 ? 0 : rng.float(-1, 1) * (0.2 + t * 0.012 + (t / 50) ** 2 * 0.5) * (storm ? 1.7 : 1); if (Math.abs(pendingWind - wind) > 0.9) gustWarn = 0.8; }
         if (windT <= 0) { windT = rng.float(1, 2.6); wind = pendingWind; pendingWind = null; }
         gustWarn = Math.max(0, gustWarn - dt);
         // Des oiseaux se posent sur le balancier et le déséquilibrent
         nextBird -= dt;
-        if (!bird && nextBird <= 0 && t > 8) bird = { side: rng.pick([-1, 1]), fly: 1, stay: rng.float(2.5, 4) };
+        if (!bird && nextBird <= 0 && t > 15) bird = { side: rng.pick([-1, 1]), fly: 1, stay: rng.float(2.5, 4) };
         if (bird) { if (bird.fly > 0) bird.fly -= dt * 1.4; else { bird.stay -= dt; if (bird.stay <= 0) { bird = null; birdsSurvived++; nextBird = rng.float(6, 11); } } }
-        const birdT = bird && bird.fly <= 0 ? bird.side * 1.3 : 0;
-        const acc = 3.2 * Math.sin(phi) + 5.2 * u * Math.cos(phi) + wind + birdT - 0.9 * w;
+        const birdT = bird && bird.fly <= 0 ? bird.side * 0.7 : 0;
+        // Presque droit, il tient tout seul ; au-delà, il bascule d'abord lentement, un peu plus vite avec la distance
+        const lean = Math.sign(phi) * Math.max(0, Math.abs(phi) - 0.08);
+        const acc = (1 + Math.min(2.4, t * 0.025)) * Math.sin(lean) + 3.4 * u * Math.cos(phi) + wind + birdT - 2.2 * w;
         w += acc * dt; phi += w * dt;
         if (Math.abs(phi) > 1.15) { fallen = true; sfx.lose(); vibrate([80, 40, 200]); ctx.shake(8); }
         ctx.hud({ time: `${Math.floor(dist)} m`, wind: `💨 ${wind > 0 ? '→' : '←'} ${Math.abs(wind).toFixed(1)}` });
@@ -72,6 +81,7 @@ export default {
       if (bird) { const bx = bird.side * L * 0.7, by = -L * 0.7 + bird.side * u * 12 - 14 - Math.max(0, bird.fly) * 160; g.font = '28px sans-serif'; g.textAlign = 'center'; g.save(); g.translate(bx + Math.max(0, bird.fly) * 120 * bird.side, by); if (bird.side < 0) g.scale(-1, 1); g.fillText('🐦', 0, 0); g.restore(); }
       g.restore();
       if (gustWarn > 0 && pendingWind != null) { g.globalAlpha = 0.5 + Math.sin(t * 30) * 0.3; g.fillStyle = '#4cc9f0'; g.font = '800 30px Outfit Variable, sans-serif'; g.textAlign = 'center'; g.fillText(pendingWind > 0 ? 'RAFALE → → →' : '← ← ← RAFALE', W / 2, H * 0.12); g.globalAlpha = 1; }
+      if (t < CALM) { g.fillStyle = 'rgba(8,12,24,.7)'; g.fillRect(0, H * 0.12 - 24, W, 48); g.fillStyle = '#fff'; g.font = '800 17px Outfit Variable, sans-serif'; g.textAlign = 'center'; g.fillText('Il penche ? Appuie du côté opposé', W / 2, H * 0.12 + 6, W - 20); }
       const danger = Math.min(1, Math.abs(phi) / 1.15);
       g.fillStyle = `rgba(255,60,90,${danger * danger * 0.35})`; g.fillRect(0, 0, W, H);
     }

@@ -29,7 +29,7 @@ export const NEW_GAMES = [
     load: () => import('./de-menteur.js') },
   { id: 'serpent-fusion', num: 24, title: 'Serpent Fusion', emoji: '🐍', c1: '#3ddc97', c2: '#b388ff', cat: ['solo'], players: '1', duration: '2 min',
     tagline: 'Un serpent qui mange des couleurs. Trois pareilles à la suite : FUSION.',
-    rules: ['Glisse ou utilise les flèches pour diriger le serpent.', 'Mange 3 billes de la même couleur à la suite : elles fusionnent, le serpent raccourcit et tu marques gros.', 'Le serpent accélère. Ne te mords pas la queue.'],
+    rules: ['Glisse ou utilise les flèches pour diriger le serpent.', 'Mange 3 billes de la même couleur à la suite : elles fusionnent, le serpent raccourcit et tu marques gros.', 'Devant un mur, le serpent s’arrête un court instant : tourne vite ! Il accélère peu à peu, ne te mords pas la queue.'],
     modes: [{ id: 'classic', label: 'Classique', desc: 'Les murs sont mortels.' }, { id: 'tore', label: 'Sans murs', desc: 'Sors d’un côté, reviens de l’autre.' }, { id: 'jour', label: 'Serpent du jour', desc: 'Mêmes billes pour tout le monde aujourd’hui.' }],
     medals: { default: [300, 700, 1200, 2000], tore: [400, 900, 1500, 2400], jour: [300, 700, 1200, 2000] }, fmt: pts,
     feats: { fusion: F('🌈', 'Fusionneur', '5 fusions dans une partie'), arcenciel: F('🎨', 'Arc-en-ciel', 'Fusionne les 4 couleurs dans une partie'), long: F('📏', 'Anaconda', 'Un serpent de 25 anneaux') },

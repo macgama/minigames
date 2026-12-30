@@ -1726,5 +1726,8 @@
   "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
   "ABCDEF",
   "AEIOUY",
-  "Langue / Language / Sprache / Lingua / Idioma"
+  "Langue / Language / Sprache / Lingua / Idioma",
+  "(pointer: coarse)",
+  "0 0 0 4px #ffd23f, 0 0 26px #ffd23f",
+  "0 0 0 5px #ffd23f, 0 0 30px #ffd23f"
 ]

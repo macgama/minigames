@@ -108,9 +108,9 @@ export const EXTRAS = {
     feats: { hibou: { icon: '🦉', name: 'Plus malin que le hibou', desc: 'Bats Prof Hibou' }, boss: { icon: '👑', name: 'Tombeur de boss', desc: 'Gravis toute l’échelle' }, propre: { icon: '🧹', name: 'Fanny', desc: 'Gagne un match 4 à 0' } },
   },
   equilibriste: {
-    rules: ['Le funambule avance seul sur le fil. Garde-le droit : incline le téléphone, ← → ou les boutons.', 'Les rafales sont annoncées juste avant d’arriver. Des oiseaux 🐦 se posent sur ton balancier.', 'Le décor change tous les 100 m. Va le plus loin possible.'],
+    rules: ['Le funambule avance seul sur le fil. S’il penche, appuie du côté opposé pour le redresser (boutons, ← → ou inclinaison) : le bon bouton s’allume.', 'Les rafales sont annoncées juste avant d’arriver. Des oiseaux 🐦 se posent sur ton balancier.', 'Le décor change tous les 100 m. Va le plus loin possible.'],
     modes: [{ id: 'classic', label: 'Traversée', desc: 'Le vent monte doucement.' }, { id: 'tempete', label: 'Tempête', desc: 'Vent violent dès le départ.' }],
-    medals: { default: [25, 60, 110, 180], tempete: [15, 40, 75, 120] }, fmt: (v) => `${v} m`,
+    medals: { default: [40, 100, 200, 320], tempete: [30, 70, 150, 220] }, fmt: (v) => `${v} m`,
     feats: { cent: { icon: '🎪', name: 'Cent mètres', desc: '100 m sur le fil' }, legende: { icon: '🌌', name: 'Funambule de légende', desc: '250 m sur le fil' }, tempete: { icon: '🌪️', name: 'Œil du cyclone', desc: '100 m en mode Tempête' }, oiseaux: { icon: '🐦', name: 'Perchoir', desc: 'Supporte 5 oiseaux dans une partie' } },
   },
   'chasse-intrus': {
