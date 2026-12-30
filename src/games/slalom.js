@@ -4,6 +4,7 @@ import { createCanvas, loop, clamp } from '../core/canvas.js';
 import { makeRng } from '../core/rng.js';
 import { fitField, daySeed } from './kit.js';
 import { keyHint, GAME_KEYS } from '../core/keys.js';
+import { tiltButton } from '../core/tilt.js';
 
 const LW = 400, LH = 700, SKY = 180; // le skieur est à SKY px du haut
 
@@ -22,15 +23,15 @@ export default {
     for (let y = 200; y < FIN + 400; y += 60) { trees.push({ x: R.float(8, 40), y: y + R.float(-20, 20) }); trees.push({ x: LW - R.float(8, 40), y: y + R.float(-20, 20) }); }
     for (let i = 0; i < N; i++) if (R.chance(special ? 0.45 : 0.3)) { const gt = gates[i]; const tx = gt.side === 'red' ? gt.x + R.float(50, 90) : gt.x - R.float(50, 90); if (tx > 50 && tx < LW - 50) trees.push({ x: tx, y: gt.y + GAP * R.float(0.35, 0.6), mid: true }); }
     const me = { x: LW / 2, y: 0, head: 0, speed: 60 };
-    let t = 0, pen = 0, missed = 0, treeHits = 0, started = false, over = false, target = null, stunT = 0, tilt = null, trail = [], parts = [];
+    let t = 0, pen = 0, missed = 0, treeHits = 0, started = false, over = false, target = null, stunT = 0, tilt = 0, trail = [], parts = [];
     const steer = (e) => { target = F.local(e).x; started = true; };
     ctx.on(view.canvas, 'pointerdown', (e) => { e.preventDefault(); steer(e); });
     ctx.on(view.canvas, 'pointermove', (e) => { if (e.buttons || e.pointerType !== 'mouse') steer(e); });
-    ctx.on(window, 'pointerup', () => { target = null; });
+    ctx.on(window, 'pointerup', () => { target = null; }); ctx.on(window, 'pointercancel', () => { target = null; });
     const keys = new Set();
     ctx.on(window, 'keydown', (e) => { if (GAME_KEYS.includes(e.code)) e.preventDefault(); keys.add(e.code); started = true; });
     ctx.on(window, 'keyup', (e) => keys.delete(e.code));
-    ctx.on(window, 'deviceorientation', (e) => { if (e.gamma != null && Math.abs(e.gamma) > 4) { tilt = clamp(e.gamma / 30, -1, 1); started = true; } else if (e.gamma != null) tilt = 0; });
+    ctx.stage.append(h('div', { style: { position: 'absolute', left: 0, right: 0, bottom: '14px', display: 'flex', justifyContent: 'center', zIndex: 3, pointerEvents: 'none' } }, tiltButton(ctx, (v) => { tilt = v; started = true; }, { range: 28 })));
     const paint = () => { const ok = gates.filter((q) => q.done).length; ctx.live(ok, `🚩 ${ok}/${N}`); ctx.hud({ t: `⏱️ ${((t + pen) ).toFixed(1).replace('.', ',')} s`, p: `🚩 ${gates.filter((q) => q.done).length}/${N}` }); };
     const step = (dt) => {
       if (!started) return;
@@ -38,7 +39,7 @@ export default {
       let want = 0;
       if (keys.has('ArrowLeft') || keys.has('KeyA')) want = -1; else if (keys.has('ArrowRight') || keys.has('KeyD')) want = 1;
       else if (target != null) want = clamp((target - me.x) / 60, -1, 1);
-      else if (tilt != null) want = tilt;
+      else want = tilt; // sans doigt, touche ni inclinaison choisie, le skieur file tout droit
       me.head += (want * 1.15 - me.head) * Math.min(1, dt * 7);
       const turnLoss = Math.abs(me.head) * 120;
       me.speed = stunT > 0 ? 40 : clamp(me.speed + (170 - turnLoss) * dt, 80, 330);

@@ -78,7 +78,7 @@ export const GAMES_61_80 = [
     load: () => import('./flechettes.js') },
   { id: 'slalom', num: 71, title: 'Slalom Géant', emoji: '⛷️', c1: '#e8f4ff', c2: '#3a8bff', cat: ['solo'], players: '1', duration: '60 s',
     tagline: 'Dévale la piste, passe les portes rouges et bleues. Chaque porte ratée coûte cher.',
-    rules: ['Glisse le doigt (ou ← →, ou incline le téléphone) pour tourner.', 'Passe à gauche des portes rouges ◀ et à droite des portes bleues ▶. Porte ratée : +3 s.', 'Évite les sapins. Le temps final est ton score : le plus bas gagne.'],
+    rules: ['Glisse le doigt (ou ← →) pour tourner. Tu préfères incliner le téléphone ? Active l’inclinaison avec le bouton.', 'Passe à gauche des portes rouges ◀ et à droite des portes bleues ▶. Porte ratée : +3 s.', 'Évite les sapins. Le temps final est ton score : le plus bas gagne.'],
     modes: [{ id: 'classic', label: 'Géant', desc: '25 portes, piste large.' }, { id: 'special', label: 'Spécial', desc: '35 portes serrées, ça tourne sec.' }, { id: 'jour', label: 'Piste du jour', desc: 'Le même tracé pour tout le monde aujourd’hui.' }],
     lowerIsBetter: true, medals: { default: [450, 380, 330, 295], special: [500, 420, 370, 335], jour: [450, 380, 330, 295] }, fmt: (v) => `${(v / 10).toFixed(1).replace('.', ',')} s`,
     feats: { parfait: F('🚩', 'Sans faute', 'Toutes les portes d’une descente'), sapins: F('🌲', 'Bûcheron', 'Touche 5 sapins dans une descente'), special: F('⛷️', 'Champion du spécial', 'Spécial sans faute') },

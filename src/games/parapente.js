@@ -3,6 +3,7 @@ import { sfx, vibrate } from '../core/sfx.js';
 import { makeRng, todayKey } from '../core/rng.js';
 
 const CEIL = 3300, VIEW_M = 1500;
+const SOFT = 450; // le courant chaud porte à pleine force jusqu'à 450 m sous le plafond
 
 export default {
   start(ctx) {
@@ -12,14 +13,14 @@ export default {
     const { g } = view;
     // Relief : somme de sinusoïdes tirées au sort
     const waves = Array.from({ length: 4 }, (_, i) => ({ a: [520, 300, 160, 70][i] * R.float(0.7, 1.2), f: [1 / 2600, 1 / 1100, 1 / 480, 1 / 170][i] * R.float(0.8, 1.2), p: R.float(0, 6.28) }));
-    const ground = (x) => { const k = Math.min(1, x / 4000); let y = 900 + k * 500; for (const w of waves) y += w.a * Math.sin(x * w.f + w.p); return Math.max(150, y); };
+    const ground = (x) => { const k = Math.min(1, x / 4000); let y = 900 + k * 500; const calm = Math.min(1, 0.45 + (x / 4000) * 0.55); /* départ dégagé */ for (const w of waves) y += calm * w.a * Math.sin(x * w.f + w.p); return Math.max(150, y); };
     const thermals = [], storms = [];
-    let genX = 600;
+    let genX = -300; // premier courant chaud vers 700 à 1300 m
     const gen = (upTo) => {
       while (genX < upTo) {
         const k = genX / 1000;
-        genX += (vent ? 1300 : 950) + R.float(0, vent ? 900 : 700) + k * 25;
-        thermals.push({ x: genX, w: R.float(140, 260) * Math.max(0.6, 1 - k * 0.02), lift: R.float(70, 105) * Math.max(0.65, 1 - k * 0.015), ph: R.float(0, 6) });
+        genX += (vent ? 1300 : 950) + R.float(0, vent ? 900 : 700) + Math.max(0, k) * 90;
+        thermals.push({ x: genX, w: R.float(180, 290) * Math.min(1, Math.max(0.45, 1 - k * 0.03)), lift: R.float(95, 130) * Math.min(1, Math.max(0.3, 1 - k * 0.055)), ph: R.float(0, 6) });
         if (k > 1.5 && R.float(0, 1) < Math.min(0.75, 0.25 + k * 0.04)) storms.push({ x: genX + R.float(300, 600), y: R.float(1500, 2900), w: R.float(160, 300), h: R.float(140, 260) });
       }
     };
@@ -39,9 +40,9 @@ export default {
       if (vent) { windT -= dt; if (windT <= 0) { wind = R.float(-60, 25); windT = R.float(1.5, 4); } }
       const th = thermals.find((q) => Math.abs(q.x - me.x) < q.w / 2);
       // Dans un thermique, relâcher = spiraler (on avance peu, on monte)
-      const vx = (me.dive ? 260 : th ? 45 : 165) + wind * (th && !me.dive ? 0.2 : 1);
+      const vx = (me.dive ? 260 : th ? 38 : 165) + wind * (th && !me.dive ? 0.2 : 1);
       let lift = -(me.dive ? 60 : 28);
-      if (th) { const center = 1 - Math.abs(q2(th.x - me.x)) / (th.w / 2); lift += th.lift * (0.5 + center * 0.5) * Math.max(0, 1 - me.alt / CEIL) * 1.5; if (me.inThermal !== th) { me.inThermal = th; me.gain = 0; sfx.ok(); } me.gain += Math.max(0, lift) * dt; me.bestGain = Math.max(me.bestGain, me.gain); }
+      if (th) { const center = 1 - Math.abs(q2(th.x - me.x)) / (th.w / 2); lift += th.lift * (0.5 + center * 0.5) * Math.max(0, Math.min(1, (CEIL - me.alt) / SOFT)); if (me.inThermal !== th) { me.inThermal = th; me.gain = 0; sfx.ok(); } me.gain += Math.max(0, lift) * dt; me.bestGain = Math.max(me.bestGain, me.gain); }
       else me.inThermal = null;
       const st = storms.find((s) => Math.abs(s.x - me.x) < s.w / 2 && Math.abs(s.y - me.alt) < s.h / 2);
       if (st) { lift -= 160; me.shake = 1; if (R.float(0, 1) < 0.08) { sfx.bad(); vibrate(30); ctx.shake(5); } }

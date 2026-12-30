@@ -5,6 +5,7 @@ import { makeRng, todayKey } from '../core/rng.js';
 import { VERT, JAUNE } from '../data/encres.js';
 
 const N = 18;
+const SLOW = 0.27, QUICK = 0.12, GRACE = 0.5; // secondes par case au départ, au plus vite, et temps de réaction accordé devant un obstacle
 const COLS = ['#ff4d67', VERT, '#38b6ff', JAUNE];
 const DIRS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] };
 
@@ -15,23 +16,24 @@ export default {
     const view = createCanvas(ctx.stage); ctx.onCleanup(view.destroy);
     const { g } = view;
     let snake = [{ x: 5, y: 9, c: '#fff' }, { x: 4, y: 9, c: '#fff' }, { x: 3, y: 9, c: '#fff' }];
-    let dir = [1, 0], queue = [], score = 0, fusions = 0, chain = [], tick = 0, step = 0.16, over = false, maxLen = 3, fx = [];
+    let dir = [1, 0], queue = [], score = 0, fusions = 0, chain = [], tick = 0, step = SLOW, grace = GRACE, started = false, over = false, maxLen = 3, fx = [];
     const fusedColors = new Set(), walls = [];
     const food = [];
     const free = (x, y) => !snake.some((s) => s.x === x && s.y === y) && !food.some((f) => f.x === x && f.y === y) && !walls.some((w) => w.x === x && w.y === y);
     const spawn = () => { let x, y, k = 0; do { x = R.int(0, N - 1); y = R.int(0, N - 1); } while (!free(x, y) && ++k < 500); food.push({ x, y, c: R.chance(0.08) ? 'joker' : R.int(0, 3) }); };
     for (let i = 0; i < 3; i++) spawn();
-    const turn = (d) => { const last = queue[queue.length - 1] || dir; if (d[0] === -last[0] && d[1] === -last[1]) return; if (queue.length < 3) queue.push(d); };
+    let running = false;
+    const turn = (d) => { if (!running) return; started = true; const last = queue[queue.length - 1] || dir; if (d[0] === -last[0] && d[1] === -last[1]) return; if (queue.length < 3) queue.push(d); };
     ctx.on(window, 'keydown', (e) => { if (DIRS[e.code]) { e.preventDefault(); turn(DIRS[e.code]); } });
     let sw = null;
     ctx.on(view.canvas, 'pointerdown', (e) => (sw = { x: e.clientX, y: e.clientY }));
     ctx.on(view.canvas, 'pointermove', (e) => { if (!sw) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y; if (Math.hypot(dx, dy) > 24) { turn(Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)]); sw = { x: e.clientX, y: e.clientY }; } });
     ctx.on(view.canvas, 'pointerup', () => (sw = null));
-    const pad = h('div', { style: { position: 'absolute', right: '12px', bottom: '12px', display: 'grid', gridTemplateColumns: 'repeat(3,48px)', gap: '4px', zIndex: 3, opacity: 0.85 } },
-      ...[[null], ['ArrowUp', '▲'], [null], ['ArrowLeft', '◀'], [null], ['ArrowRight', '▶'], [null], ['ArrowDown', '▼'], [null]].map(([k, l]) => (k ? h('button.btn', { style: { width: '48px', height: '48px', padding: 0 }, onpointerdown: (e) => { e.preventDefault(); turn(DIRS[k]); } }, l) : h('span'))));
+    const pad = h('div', { style: { position: 'absolute', right: '12px', bottom: '12px', display: 'grid', gridTemplateColumns: 'repeat(3,56px)', gap: '4px', zIndex: 3, opacity: 0.85 } },
+      ...[[null], ['ArrowUp', '▲'], [null], ['ArrowLeft', '◀'], [null], ['ArrowRight', '▶'], [null], ['ArrowDown', '▼'], [null]].map(([k, l]) => (k ? h('button.btn', { style: { width: '56px', height: '46px', padding: 0, touchAction: 'none' }, onpointerdown: (e) => { e.preventDefault(); turn(DIRS[k]); } }, l) : h('span'))));
     ctx.stage.append(pad);
 
-    const geo = () => { const s = Math.min(view.w - 20, view.h - 150); const c = Math.floor(s / N); return { c, ox: (view.w - c * N) / 2, oy: Math.max(8, (view.h - 130 - c * N) / 2) }; };
+    const geo = () => { const under = view.w > view.h * 1.3 ? 0 : 130; /* écran large : la croix est à côté du terrain, pas dessous */ const s = Math.min(view.w - 20, view.h - under - 20); const c = Math.floor(s / N); return { c, ox: (view.w - c * N) / 2, oy: Math.max(8, (view.h - under - c * N) / 2) }; };
     const fuse = (col) => {
       // Les 3 derniers anneaux de cette couleur disparaissent : le serpent raccourcit
       // On retire 3 anneaux de cette couleur (côté tête) puis on raccourcit la queue d'autant
@@ -50,7 +52,12 @@ export default {
       if (queue.length) dir = queue.shift();
       let x = snake[0].x + dir[0], y = snake[0].y + dir[1];
       if (wrap) { x = (x + N) % N; y = (y + N) % N; }
-      if (x < 0 || y < 0 || x >= N || y >= N || snake.slice(0, -1).some((s) => s.x === x && s.y === y) || walls.some((w) => w.x === x && w.y === y)) return die();
+      if (x < 0 || y < 0 || x >= N || y >= N || snake.slice(0, -1).some((s) => s.x === x && s.y === y) || walls.some((w) => w.x === x && w.y === y)) {
+        // Le serpent s'arrête un instant devant l'obstacle : il reste le temps de tourner
+        if (grace <= 0) return die();
+        grace -= step; return;
+      }
+      grace = GRACE;
       const fi = food.findIndex((f) => f.x === x && f.y === y);
       // Les couleurs suivent le corps : on décale les positions, pas les couleurs
       const cols = snake.map((s) => s.c);
@@ -62,7 +69,7 @@ export default {
         snake.forEach((sg, i) => (sg.c = cols[i]));
         chain.push(col); chain = chain.slice(-3); score += 10; sfx.tick();
         if (chain.length === 3 && chain.every((k) => k === col)) fuse(col);
-        spawn(); step = Math.max(0.065, step - 0.003);
+        spawn(); step = Math.max(QUICK, step - 0.003);
       } else { snake.pop(); snake.forEach((sg, i) => (sg.c = cols[i])); }
       maxLen = Math.max(maxLen, snake.length);
       ctx.hud({ pts: `${score} pts`, len: `📏 ${snake.length}`, chain: chain.length ? chain.map((k) => ['🔴', '🟢', '🔵', '🟡'][k]).join('') : null });
@@ -80,7 +87,7 @@ export default {
     const frame = (now) => {
       if (!ctx.alive) return;
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      if (!over) { tick += dt; while (tick >= step) { tick -= step; advance(); if (over) break; } }
+      if (!over && started) { tick += dt; while (tick >= step) { tick -= step; advance(); if (over) break; } }
       fx.forEach((p) => { p.x += p.vx * dt; p.y += p.vy * dt; p.t -= dt; }); fx = fx.filter((p) => p.t > 0);
       draw(); requestAnimationFrame(frame);
     };
@@ -102,9 +109,10 @@ export default {
         g.beginPath(); g.roundRect(ox + s.x * c + p, oy + s.y * c + p, c - p * 2, c - p * 2, c * 0.3); g.fill();
         if (i === 0) { g.fillStyle = '#1b1450'; const ex = dir[0] * c * 0.15, ey = dir[1] * c * 0.15; [[-1, 1], [1, -1]].forEach(([a, b]) => { g.beginPath(); g.arc(ox + s.x * c + c / 2 + ex + (dir[1] ? a * c * 0.18 : 0), oy + s.y * c + c / 2 + ey + (dir[0] ? b * c * 0.18 : 0), c * 0.08, 0, 7); g.fill(); }); }
       });
+      if (running && !started) { g.fillStyle = 'rgba(8,12,24,.75)'; g.fillRect(ox, oy + c * 4 - 24, c * N, 48); g.fillStyle = '#fff'; g.font = '800 17px Outfit, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Choisis une direction pour partir', ox + c * N / 2, oy + c * 4, c * N - 16); }
       for (const p of fx) { g.globalAlpha = p.t / 0.6; g.fillStyle = p.c; g.beginPath(); g.arc(ox + p.x * c, oy + p.y * c, c * 0.15, 0, 7); g.fill(); } g.globalAlpha = 1;
     }
-    ctx.countdown().then(() => { last = performance.now(); requestAnimationFrame(frame); });
+    ctx.countdown().then(() => { running = true; last = performance.now(); requestAnimationFrame(frame); });
     draw();
   },
 };
