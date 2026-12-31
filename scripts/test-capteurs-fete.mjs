@@ -53,7 +53,7 @@ function robot({ kind, skill }) {
       const s = txt(), aim = (d) => { if (touch) { if (d && !st.d) { st.d = true; point('pointerdown', 50, 50); } if (!d && st.d) { st.d = false; point('pointerup', 50, 50); } } else pose = d ? { x: 0, y: -0.95, z: 0.2 } : { x: 0, y: 0.5, z: 0.8 }; };
       if (/Vise le sol|En place|…/.test(s)) { aim(true); st.f = 0; } else if (/^(FEU !|FIRE!)$/.test(s) || (/!$/.test(s) && s === s.toUpperCase() && miss() && Math.random() < 0.02)) { st.f ||= t + 200 + (1 - skill) * 500; } if (st.f && t > st.f) aim(false);
     },
-    statue(t) { const d = /DANSE|DANCE/.test(txt()); if (!d) st.k ??= miss(); else st.k = undefined; const go = d || st.k; if (touch) go ? rub(t) : unrub(); else shake = go ? [Math.sin(t / 60) * 6, Math.cos(t / 80) * 6, 0] : [0, 0, 0]; },
+    statue(t) { const d = /DANSE|DANCE/.test(txt()); if (!d) st.k ??= miss(); else st.k = undefined; const go = d || st.k; if (touch) go ? rub(t) : unrub(); else { const a = ios && d && (st.r || 0) % 2 ? 0.9 : 6; shake = go ? [Math.sin(t / 60) * a, Math.cos(t / 80) * a, 0] : [0, 0, 0]; } if (d !== st.d) { st.d = d; if (!d) st.r = (st.r || 0) + 1; } }, // l'iPhone danse trop mollement une manche sur deux
     tournevis(t) {
       const c = parseFloat($('.cur')?.style.left) || 0, g = $('.good'); if (!g) return; const lim = parseFloat(g.style.left) + 1.5 + (st.err || 0); if (c < 5 && st.on === false) { st.on = true; st.err = miss() ? 30 : 0; } st.on ??= true; if (c > lim) st.on = false;
       if (touch) { if (!st.on) return; const [w, h] = size(); if (!st.d) { st.d = true; point('pointerdown', w / 2 + 80, h / 2); } st.a = (st.a || 0) + 0.2; point('pointermove', w / 2 + Math.cos(st.a) * 80, h / 2 + Math.sin(st.a) * 80); } else spin = st.on ? Math.sin(t / 90) * 520 : 0;
@@ -107,10 +107,24 @@ async function run(id) {
   await pads[0].waitForFunction(() => document.querySelector('.fete-pad')?.dataset.phase === 'mini', null, { timeout: 25000 });
   if (id === 'pincer') { const t = setInterval(async () => { try { const g = await host.evaluate(() => parseFloat(document.querySelector('.fc-frame.look .fc-ball')?.style.getPropertyValue('--s'))); await Promise.all(pads.map((p) => p.evaluate((v) => { window.__goal = v; }, g))); } catch { clearInterval(t); } }, 400); setTimeout(() => clearInterval(t), 60000); }
   if (id === 'fantome') { const t = setInterval(async () => { try { const g = await host.evaluate(() => [...document.querySelectorAll('.manoir .ghost')].map((e) => [parseFloat(e.style.left) / 50 - 1, parseFloat(e.style.top) / 50 - 1])); if (g.length) await Promise.all(pads.map((p, i) => p.evaluate((v) => { window.__ghost = v; }, g[i % g.length]))); } catch { clearInterval(t); } }, 120); setTimeout(() => clearInterval(t), 70000); }
+  const told = []; if (id === 'escargot' && LANG === 'fr') { // Ivo va trop vite puis s'arrête : son téléphone doit le lui dire à temps
+    await shot(pads[0], 'depart-tel');
+    for (const [n, txt] of [['vite', 'Trop vite, ralentis'], ['mou', 'Avance un peu'], ['dodo', 'Endormi : ton doigt']]) told.push(pads[1].waitForFunction((s) => document.querySelector('.fete-pad .big-msg')?.textContent.includes(s), txt, { timeout: 45000, polling: 30 }).then(() => shot(pads[1], n + '-tel'), () => txt));
+  }
   for (const [n, ms] of [['1', 7500], ['2', 9000]]) { await host.waitForTimeout(ms); await shot(host, n); for (const i of [0, 2]) await shot(pads[i], `${n}-tel${i}`); }
+  let seen = null; if (id === 'statue') { // qui danse trop peu doit être prévenu pendant la musique, sur son téléphone et sur le grand écran
+    const spy = () => { window.__seen = {}; setInterval(() => { const m = document.querySelector('.fete-pad .big-msg')?.textContent; if (/PLUS FORT|HARDER/.test(m)) window.__seen.warn = true; document.querySelectorAll('.disco:not(.stop) .lazy .who-name').forEach((e) => { window.__seen[e.textContent] = true; }); }, 30); };
+    for (const p of [host, ...pads]) await p.evaluate(spy);
+    const lazy = pads[3].waitForFunction(() => /PLUS FORT|HARDER/.test(document.querySelector('.fete-pad .big-msg')?.textContent), null, { timeout: 15000 }).then(() => Promise.all([shot(host, 'mou'), shot(pads[3], 'mou-tel')]), () => {}); await lazy;
+    await pads[3].waitForFunction(() => /Pas assez|Not enough/.test(document.querySelector('.fete-pad .big-msg')?.textContent), null, { timeout: 15000 }).then(() => shot(pads[3], 'zero-tel'), () => {}); await shot(host, 'zero');
+    await pads[0].waitForFunction(() => /Score/.test(document.querySelector('.fete-pad .big-msg')?.textContent), null, { timeout: 90000 }).catch(() => {});
+    seen = [await host.evaluate(() => window.__seen), ...await Promise.all(pads.map((p) => p.evaluate(() => window.__seen)))];
+  }
   const ok = await host.locator('.fete-end').waitFor({ timeout: 110000 }).then(() => true, () => false); await host.waitForTimeout(2500); await shot(host, '3fin');
   const rows = ok ? await host.locator('.fete-end .fete-row').evaluateAll((l) => l.map((r) => [r.querySelector('.nm').textContent, r.querySelector('.dt').textContent, r.querySelector('.gain').textContent])) : [], of = (n) => rows.find((r) => r[0] === n), errs = [...js.map((e) => 'JavaScript : ' + e)];
   if (!ok) errs.push('bloqué : ' + (await host.locator('.fete').innerText()).slice(0, 160)); else { for (const n of ['Ana', 'Ivo', 'Zoé']) if (!of(n)?.[2] && !(FULL || (n === 'Ivo' && id === 'escargot'))) errs.push(`${n} ne marque rien`); if (of('Max')?.[2] ) errs.push('Max marque sans jouer'); }
+  for (const x of (await Promise.all(told)).filter(Boolean)) errs.push(`Ivo : jamais vu « ${x} »`);
+  if (seen) { const [tv, ...tel] = seen; ['Ana', 'Ivo', 'Zoé', 'Max'].forEach((n, i) => { const want = n === 'Ivo' || n === 'Max'; if (!!tel[i].warn !== want) errs.push(`${n} : ${want ? 'pas averti' : 'averti à tort'} sur son téléphone`); if (!!tv[n] !== want) errs.push(`${n} : ${want ? 'pas averti' : 'averti à tort'} sur le grand écran`); }); }
   if (process.env.LAG && id === 'degaine') { const tv = await host.evaluate(() => window.__feu); for (const i of [0, 2]) { const l = await pads[i].evaluate(() => window.__feu), d = l.map((x) => Math.min(...tv.map((y) => Math.abs(x - y)))); console.log(`   FEU au téléphone ${i}, écart avec l’écran (ms) : ${d.join(' ')}`); if (!d.length || Math.max(...d) > 90) errs.push('téléphone décalé de l’écran'); } }
   bad += errs.length; console.log(`${errs.length ? '✗' : '✓'} ${id} : ${rows.map((r) => r.join(' ')).filter((r) => !FULL || /Ana|Ivo|Zoé|Max/.test(r)).join(' | ')}`); errs.forEach((e) => console.log('   ✗ ' + e)); await context.close();
 }

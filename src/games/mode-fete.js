@@ -149,7 +149,7 @@ const STATUS = {
 /** Liste des épreuves (aussi utilisée par la page du jeu). */
 export const EPREUVES = [
   { id: 'race', icon: '🚀', name: 'Course de fusées', how: `Tapez comme des fous. Premier à ${GOAL} !` },
-  { id: 'reflex', icon: '⚡', name: 'Réflexe', how: 'Tapez dès que l’écran devient VERT. Trop tôt = grillé ! 3 manches.' },
+  { id: 'reflex', icon: '⚡', name: 'Réflexe', how: 'Tapez dès que l’écran devient VERT. Trop tôt = grillé ! Le premier à gagner 3 manches l’emporte.' },
   { id: 'count', icon: '🐑', name: 'Compte les moutons', how: '3 manches : tapez une fois pour chaque 🐑, jamais pour les autres animaux. Troupeaux, demi-tours et brouillard compliquent tout !' },
   { id: 'quiz', icon: '🧠', name: 'Quiz express', how: '5 questions. Répondez sur votre téléphone : juste ET rapide = plus de points.' },
   { id: 'fake', icon: '🕵️', name: 'Vrai ou Fake', how: '6 affirmations étonnantes. Vrai ou faux ? Plus vous êtes rapide, plus ça rapporte.' },
@@ -1294,13 +1294,14 @@ export default {
       });
     }
 
-    // ⚡ Réflexe : 3 manches, le premier à taper après le vert gagne la manche
+    // ⚡ Réflexe : le premier à taper après le vert gagne la manche, le premier à 3 manches gagnées gagne le jeu
     async function reflexGame() {
-      const wins = new Map([...players.values()].map((p) => [p, 0])), bestMs = new Map(); let greenAt = 0;
-      for (let r = 0; r < 3; r++) {
+      const wins = new Map([...players.values()].map((p) => [p, 0])), bestMs = new Map(), GOAL_WINS = 3; let greenAt = 0, idle = 0;
+      // idle : manches de suite où personne n’a tapé au vert ; après 3, on n’attend plus
+      for (let r = 0; idle < 3 && Math.max(...wins.values()) < GOAL_WINS; r++) {
         const burnt = new Set(), tried = new Map(); let green = false, winner = null;
-        const road = lightsScene([...players.values()]);
-        const info = h('p.muted', `Manche ${r + 1} sur 3`);
+        const road = lightsScene([...players.values()], wins, GOAL_WINS);
+        const info = h('p.muted', `Manche ${r + 1} · premier à ${GOAL_WINS} victoires`);
         scene.replaceChildren(banner('⚡ Réflexe'), road.el, info, localPads());
         padState({ phase: 'play', label: '⚡ Attends le VERT…' });
         await new Promise((res) => {
@@ -1316,9 +1317,9 @@ export default {
           };
           const settle = () => {
             const [p, { ms }] = [...tried].sort((a, b) => a[1].v - b[1].v)[0];
-            winner = p; wins.set(p, wins.get(p) + 1); bestMs.set(p, Math.min(bestMs.get(p) ?? 1e9, Math.round(ms))); road.win(p, avatar(p, 120), h('span', { translate: 'no' }, `${p.name} !`)); sfx.ok(); ctx.timeout(res, 1500);
+            winner = p; idle = 0; wins.set(p, wins.get(p) + 1); const last = wins.get(p) >= GOAL_WINS; bestMs.set(p, Math.min(bestMs.get(p) ?? 1e9, Math.round(ms))); road.win(p, avatar(p, 120), h('span', { translate: 'no' }, `${p.name} !`), wins.get(p)); if (last) sfx.win(); else sfx.ok(); ctx.timeout(res, last ? 2600 : 1500);
           };
-          ctx.timeout(() => { if (winner) return; green = true; greenAt = performance.now(); road.go('MAINTENANT !'); sfx.go(); padState({ phase: 'play', label: '⚡ TAPE !' }); }, 1800 + Math.random() * 3200);
+          ctx.timeout(() => { if (winner) return; green = true; greenAt = performance.now(); road.go('MAINTENANT !'); sfx.go(); padState({ phase: 'play', label: '⚡ TAPE !' }); ctx.timeout(() => { if (winner || tried.size) return; winner = { none: true }; idle++; res(); }, calm(6000)); }, 1800 + Math.random() * 3200);
         });
         onTap = null; if (!ctx.alive) return [];
       }

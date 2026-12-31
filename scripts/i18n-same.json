@@ -762,6 +762,7 @@
   "grayscale(1) brightness(.5)",
   "grayscale(1) brightness(.6)",
   "hue-rotate({0}deg)",
+  "perspective(300px) rotateZ({0}deg) rotateX({1}deg)",
   "image/jpeg",
   "inset 0 -3px 0 rgba(0,0,0,.25)",
   "inset 0 -4px 0 rgba(0,0,0,.2), 0 4px 14px {0}55",

@@ -24,15 +24,15 @@ export const EPREUVES_CAPTEURS = [
   { id: 'verre', icon: '🥤', name: 'Au ras du verre', how: 'Penche ton téléphone sur le côté pour verser, redresse-le pile sur le trait. 5 verres, et zéro point si ça déborde !', phone: true, motion: true },
   { id: 'maracas', icon: '🪇', name: 'Les maracas', how: 'Secoue ton téléphone pile sur chaque temps, mais surtout pas sur les silences 🤫. De plus en plus vite !', phone: true, motion: true },
   { id: 'degaine', icon: '🔫', name: 'Dégaine !', how: 'Garde le haut du téléphone vers le sol. Relève-le dès que tu lis « FEU ! », mais méfie-toi des mots qui lui ressemblent. 5 manches.', phone: true, motion: true },
-  { id: 'statue', icon: '🗿', name: 'Danse ou statue', how: 'Danse avec ton téléphone en main tant que la musique joue. Quand elle s’arrête, plus un geste ! 6 manches.', phone: true, motion: true },
+  { id: 'statue', icon: '🗿', name: 'Danse ou statue', how: 'Danse avec ton téléphone en main pour remplir la barre avant la fin de la musique, sinon 0 point. Quand la musique s’arrête, plus un geste ! 6 manches.', phone: true, motion: true },
   { id: 'tournevis', icon: '🪛', name: 'Le tournevis', how: 'Tourne le poignet à gauche et à droite pour visser, puis arrête-toi dans le vert. Trop serrée, la vis casse !', phone: true, motion: true },
   { id: 'grattage', icon: '🎟️', name: 'Le ticket à gratter', how: 'Gratte le ticket avec ton doigt et devine l’image. Moins tu grattes, plus tu gagnes. 5 tickets.', phone: true },
   { id: 'doigts', icon: '🖐️', name: 'Doigts emmêlés', how: 'Pose un doigt sur chaque rond allumé et garde-les tous en même temps. Les ronds changent, tes doigts s’emmêlent !', phone: true },
   { id: 'pincer', icon: '🤏', name: 'Taille pile', how: 'Regarde bien la taille de la balle sur le grand écran, puis refais-la de mémoire en écartant deux doigts. 5 manches.', phone: true },
-  { id: 'fantome', icon: '👻', name: 'Chasse aux fantômes', how: 'Ton téléphone est une lampe de poche : vise le grand écran, trouve les fantômes et garde-les dans ta lumière pour les attraper.', phone: true, motion: true },
+  { id: 'fantome', icon: '👻', name: 'Chasse aux fantômes', how: 'Penche ton téléphone à gauche ou à droite, relève ou baisse le haut : ta lumière va du même côté sur le grand écran. Les fantômes sont invisibles : cherche partout, puis garde-les dans ta lumière pour les attraper.', phone: true, motion: true },
   { id: 'ordres', icon: '🫡', name: 'Les ordres du téléphone', how: 'Secoue, penche, retourne, tape : obéis à chaque ordre avant la fin du temps. Et quand il dit de ne plus bouger, ne bouge plus !', phone: true, motion: true },
   { id: 'bebe', icon: '👶', name: 'Endors le bébé', how: 'Berce ton téléphone de gauche à droite, lentement et régulièrement. Trop vite ou trop fort, le bébé se réveille. Le premier endormi gagne.', phone: true, motion: true },
-  { id: 'escargot', icon: '🐌', name: 'La course d’escargots', how: 'Fais avancer l’escargot avec ton doigt, le moins loin possible, sans jamais t’arrêter. S’il s’arrête, il s’endort et tu sors !', phone: true },
+  { id: 'escargot', icon: '🐌', name: 'La course d’escargots', how: 'Le plus lent gagne ! Garde le doigt sur l’escargot et glisse-le vers le haut sans jamais t’arrêter. Si ton doigt s’arrête ou se lève, l’escargot s’endort et tu es éliminé.', phone: true },
 ];
 
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
@@ -159,15 +159,16 @@ export function capteurs(k) {
     const airs = pickFresh(null, { shuffle: (a) => [...a].sort(() => Math.random() - 0.5) }, 'fete:chaises', AIRS, 6), song = (i) => tuneSound(airs[i % airs.length], 13).catch(() => null);
     ctx.onCleanup(stopSound); let next = song(0); await next; if (!ctx.alive) return [];
     const sd = seed(), seq = danses(sd, slow()), list = await start('💃 Tout le monde debout !', 'Téléphone bien en main : danse avec la musique, fige-toi au silence.', { game: 'statue', seed: sd }); if (!ctx.alive || !list) return list ? [] : none();
-    const score = new Map(), t0 = now(), C = columns(list, 'disco', () => { const s = h('span.star', '💃'); return { el: h('div.fc-star', s), s, l: 0 }; });
-    const title = h('div.big-msg', '💃 Prêts ?'), head = h('p.faint', ''); scene.replaceChildren(head, title, C.el); let freeze = false;
+    const score = new Map(), t0 = now(), C = columns(list, 'disco', () => { const s = h('span.star', '💃'); return { el: h('div.fc-star', s, h('b.warn', 'Plus fort !')), s, l: 0 }; });
+    const title = h('div.big-msg', '💃 Prêts ?'), head = h('p.faint', ''); scene.replaceChildren(head, title, C.el); let freeze = false, dancer = '💃';
+    const lazy = (c, on) => { c.weak = on; c.col.classList.toggle('lazy', on); c.s.textContent = on ? '😴' : freeze ? (c.bad ? '😱' : '🗿') : dancer; };
     const stop = loop((t) => C.all.forEach((c) => { const a = freeze ? 0 : Math.min(1, c.l / 5); c.s.style.transform = `translateY(${-Math.abs(Math.sin(t / 130)) * a * 34}%) rotate(${Math.sin(t / 170) * a * 22}deg)`; }));
-    k.live((p, m) => { const c = C.of(p), v = int(m.v, seq.length * 3); if (!c || v == null) return; score.set(p, v); setVal(c, v); c.l = int(m.l, 9) || 0; if (freeze && m.b && !c.bad) { c.bad = true; c.s.textContent = '😱'; c.col.classList.add('off'); sfx.bad(); } });
+    k.live((p, m) => { const c = C.of(p), v = int(m.v, seq.length * 3); if (!c || v == null) return; score.set(p, v); setVal(c, v); c.l = int(m.l, 9) || 0; if (!!m.w !== !!c.weak) lazy(c, !!m.w); if (freeze && m.b && !c.bad) { c.bad = true; c.s.textContent = '😱'; c.col.classList.add('off'); sfx.bad(); } });
     for (let i = 0; i < seq.length; i++) {
       const s = seq[i]; await ctx.wait(Math.max(0, t0 + s.at - now())); if (!ctx.alive) return [];
-      freeze = false; C.all.forEach((c) => { c.bad = false; c.col.classList.remove('off'); c.s.textContent = i % 2 ? '🕺' : '💃'; }); C.el.classList.remove('stop'); head.textContent = `🗿 Manche ${i + 1} sur ${seq.length}`; title.textContent = '🎶 DANSEZ !'; playSound(next); next = song(i + 1);
+      freeze = false; dancer = i % 2 ? '🕺' : '💃'; C.all.forEach((c) => { c.bad = false; c.col.classList.remove('off'); lazy(c, false); }); C.el.classList.remove('stop'); head.textContent = `🗿 Manche ${i + 1} sur ${seq.length}`; title.textContent = '🎶 DANSEZ !'; playSound(next); next = song(i + 1);
       await ctx.wait(Math.max(0, t0 + s.stop - now())); if (!ctx.alive) return [];
-      stopSound(); freeze = true; C.all.forEach((c) => { c.s.textContent = '🗿'; }); C.el.classList.add('stop'); title.textContent = '🗿 STATUES !'; sfx.go();
+      stopSound(); freeze = true; C.all.forEach((c) => lazy(c, !!c.weak)); C.el.classList.add('stop'); title.textContent = '🗿 STATUES !'; sfx.go();
       await ctx.wait(Math.max(0, t0 + s.end - now())); if (!ctx.alive) return [];
     }
     await ctx.wait(800); stop(); k.live(null); if (!ctx.alive) return []; pause('Regarde l’écran');
@@ -227,14 +228,14 @@ export function capteurs(k) {
 
   // 👻 Chasse aux fantômes : tout se passe sur le grand écran, les téléphones n'envoient que la direction de leur lampe
   async function fantome() {
-    const MS = calm(45000, 1.2), list = await start('🔦 Éteignez la lumière !', 'Vise le grand écran avec ton téléphone, comme avec une lampe de poche.', { game: 'fantome', ms: MS }); if (!ctx.alive || !list) return list ? [] : none();
+    const MS = calm(45000, 1.2), list = await start('🔦 Éteignez la lumière !', 'Penche ton téléphone : ta lumière va du même côté sur le grand écran.', { game: 'fantome', ms: MS }); if (!ctx.alive || !list) return list ? [] : none();
     const W = 1000, H = 440, R = slow() ? 105 : 84, HOLD = 900, score = new Map(), tally = h('div.fete-tally'), size = sizeFor(list.length, [40, 34, 28]);
     const paint = () => tally.replaceChildren(...[...list].sort((a, b) => (score.get(b) || 0) - (score.get(a) || 0)).map((p) => h('span.one', avatar(p, list.length > 8 ? 30 : 40), h('b', { translate: 'no' }, `${score.get(p) || 0} 👻`)))); paint();
     const put = (el, x, y) => { el.style.left = `${(x / W) * 100}%`; el.style.top = `${(y / H) * 100}%`; };
     const beams = new Map(list.map((p, i) => { const el = h('div.torche', { style: { '--pc': p.color, width: `${(R * 2 * (p.help ? 1.3 : 1) / W) * 100}%` } }, avatar(p, size)); return [p, { el, x: W / 2, y: H / 2, tx: ((i + 0.5) / list.length) * W, ty: H / 2, r: R * (p.help ? 1.3 : 1), px: 0, py: 0, awake: 0 }]; }));
     const ghosts = Array.from({ length: Math.min(6, 2 + Math.floor(list.length / 3)) }, () => ({ el: h('div.ghost', { html: DESSINS.fantome }) }));
     const spawn = (g, t) => { g.x = rnd(70, W - 70); g.y = rnd(70, H - 70); g.a = Math.random() * 6.28; g.gold = Math.random() < 0.16; g.hit = new Map(); g.from = t + rnd(300, 1200); g.v = (g.gold ? 130 : 78) / (slow() ? 1.6 : 1); g.el.classList.toggle('gold', g.gold); };
-    const room = deco('manoir', ghosts.map((g) => g.el), [...beams.values()].map((b) => b.el)); scene.replaceChildren(banner('👻 Trouvez les fantômes !'), timerBar(MS), room, tally);
+    const room = deco('manoir', ghosts.map((g) => g.el), [...beams.values()].map((b) => b.el)); scene.replaceChildren(banner('👻 Penchez le téléphone pour les trouver !'), timerBar(MS), room, tally);
     const t0 = now(); let old = t0, over = false; ghosts.forEach((g) => spawn(g, t0));
     const stop = loop((t) => {
       const dt = Math.min(0.1, (t - old) / 1000); old = t; beams.forEach((b) => { const q = Math.min(1, dt * 9); b.x += (b.tx - b.x) * q; b.y += (b.ty - b.y) * q; put(b.el, b.x, b.y);
@@ -285,13 +286,16 @@ export function capteurs(k) {
 
   // 🐌 La course d'escargots : à l'arrivée du temps, le moins avancé de ceux qui rampent encore gagne
   async function escargot() {
-    const MS = calm(33000, 1), list = await start('🐌 À vos marques… lentement !', 'Pose le doigt sur l’escargot et avance le moins possible, sans t’arrêter.', { game: 'escargot', ms: MS }); if (!ctx.alive || !list) return list ? [] : none();
+    const MS = calm(33000, 1), list = await start('🐌 À vos marques… lentement !', 'Regarde ton téléphone et pose le doigt sur l’escargot.', { game: 'escargot', ms: MS }); if (!ctx.alive || !list) return list ? [] : none();
     const pos = new Map(list.map((p) => [p, 0])), out = new Map(), t0 = now(), n = list.length, LH = clamp(Math.round(420 / (n > 8 ? Math.ceil(n / 2) : n)), 48, 82);
-    const row = new Map(list.map((p) => { const s = h('span.snail', svg('escargot'), avatar(p, Math.round(LH * 0.5))); return [p, { s, el: h('div.path', s) }]; })), msg = h('p.fc-msg', 'Le moins avancé gagne, mais s’arrêter fait sortir !');
-    scene.replaceChildren(banner('🐌 Lentement, mais sans s’arrêter'), timerBar(MS), deco('jardin', h('div.paths', { class: n > 8 ? 'two' : '', style: { '--lh': `${LH}px` } }, [...row.values()].map((r) => r.el))), msg);
+    const row = new Map(list.map((p) => { const s = h('span.snail', svg('escargot'), avatar(p, Math.round(LH * 0.5)), h('i.crown', '👑')); return [p, { s, el: h('div.path', s) }]; })), msg = h('p.fc-msg', '👑 Le moins avancé est en tête. Doigt arrêté ou levé : éliminé !');
+    scene.replaceChildren(banner('🐌 Le plus lent gagne, mais sans jamais s’arrêter !'), timerBar(MS), deco('jardin', h('div.paths', { class: n > 8 ? 'two' : '', style: { '--lh': `${LH}px` } }, [...row.values()].map((r) => r.el))), msg);
+    // couronne : le moins avancé de ceux qui rampent encore, pour que le but se voie
+    const lead = () => { const on = list.filter((p) => !out.has(p) && pos.get(p) > 0), min = Math.min(...on.map((p) => pos.get(p))); row.forEach((r, p) => r.s.classList.toggle('lead', on.includes(p) && pos.get(p) === min)); };
     k.live((p, m) => {
       const r = row.get(p), x = Number(m.x); if (!r || out.has(p) || !Number.isFinite(x)) return; pos.set(p, clamp(x, pos.get(p), 100)); r.s.style.setProperty('--x', (pos.get(p) / 100).toFixed(3)); r.s.classList.toggle('worry', !!m.w);
       if (m.o) { out.set(p, now() - t0); p.st.outs++; r.el.classList.add('off'); r.s.append(h('i.zz', '💤')); msg.replaceChildren(...mix('Sorti de la course : {0}', faces([p], 34, true))); sfx.bad(); }
+      lead();
     });
     if (!await play(list, MS, (p) => out.has(p))) return []; await ctx.wait(1000); if (!ctx.alive) return [];
     const moved = (p) => pos.get(p) > 0;

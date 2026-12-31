@@ -159,15 +159,16 @@ export function gaugeScene(zone) {
   };
 }
 
-/** ⚡ Réflexe : le feu et les voitures sur la ligne de départ. */
-export function lightsScene(players) {
-  const cars = new Map(players.map((p) => [p, h('div.car', h('span', { html: CAR(p.color) }), avatar(p, 40))])), word = h('div.word', 'Attendez…');
+/** ⚡ Réflexe : le feu et les voitures sur la ligne de départ. wins : manches déjà gagnées, en étoiles sur le pare-chocs (goal pour gagner). */
+export function lightsScene(players, wins, goal) {
+  const stars = new Map(players.map((p) => [p, h('span.stars', Array.from({ length: goal }, (_, i) => h('i', { class: i < wins.get(p) ? 'on' : '' }, '★')))]));
+  const cars = new Map(players.map((p) => [p, h('div.car', h('span', { html: CAR(p.color) }), avatar(p, 40), stars.get(p))])), word = h('div.word', 'Attendez…');
   const el = deco('lights', h('div.road'), h('div.lamp', h('i.r'), h('i.o'), h('i.g')), word, h('div.grid', { class: players.length > 8 ? 'many' : '' }, [...cars.values()]));
   return {
     el,
     go(txt) { el.classList.add('go'); word.textContent = txt; },
     burn(p) { const c = cars.get(p); c.classList.add('burnt'); c.append(mark('💨')); },
-    win(p, ...kids) { el.classList.add('won'); cars.get(p).classList.add('win'); word.replaceChildren(...kids); },
+    win(p, face, name, n) { el.classList.add('won'); const s = stars.get(p).children[n - 1]; s.classList.add('on'); move(s, [{ transform: 'scale(3)' }, { transform: 'none' }], { duration: 450 }); cars.get(p).classList.add('win'); word.replaceChildren(face, name); },
   };
 }
 

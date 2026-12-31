@@ -61,16 +61,31 @@
 .fc-ball { width: calc(var(--s, 50) * 1cqw); height: calc(var(--s, 50) * 1cqw); }
 .fc-ball svg { display: block; width: 100%; height: 100%; }
 .fc-frame.hide .fc-ball { visibility: hidden; }
-.fc-lamp { height: 34vh; aspect-ratio: 100 / 190; transition: transform 0.1s linear; }
+/* Chasse aux fantômes : le grand écran en petit, et dessous le téléphone qui penche comme le vrai */
+.fc-aim { display: grid; justify-items: center; gap: 22px; width: 100%; }
+.fc-aim .tv { position: relative; width: min(74%, 300px, 46vh); aspect-ratio: 1000 / 520; margin: 24px 0; border-radius: 14px; border: 5px solid #aab3dd; background: linear-gradient(#0c0f33, #2c2a6b); }
+.fc-aim .light { position: absolute; left: 50%; top: 50%; width: 17%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); background: #ffe9a8; box-shadow: 0 0 18px 6px rgba(255, 233, 168, 0.7); transition: opacity 0.3s; }
+.fc-aim.asleep .light { opacity: 0.3; }
+.fc-aim .dir { position: absolute; font-style: normal; font-size: 30px; line-height: 1; color: rgba(255, 255, 255, 0.35); }
+.fc-aim .dir.l { left: -44px; top: calc(50% - 15px); } .fc-aim .dir.r { right: -44px; top: calc(50% - 15px); }
+.fc-aim .dir.u { top: -38px; left: calc(50% - 15px); } .fc-aim .dir.d { bottom: -38px; left: calc(50% - 15px); }
+.fc-aim .dir.want { color: #ffe600; animation: fc-want 0.5s ease-in-out infinite alternate; } .fc-aim .dir.ok { color: #21c56b; }
+@keyframes fc-want { to { transform: scale(1.45); } }
+.fc-aim .tel { display: block; height: 19vh; aspect-ratio: 9 / 17; padding: 5px; border-radius: 14px; background: #0a0c1c; box-shadow: 0 0 0 3px #aab3dd; }
+.fc-aim .tel b { display: block; height: 100%; border-radius: 9px; background: radial-gradient(circle at 50% 0, #ffe9a8, #ff8a00 38%, #262c5e 72%); }
+@media (max-height: 680px) { .fc-aim { gap: 14px; } .fc-aim .tv { width: min(58%, 210px); } .fc-aim .tel { height: 14vh; } }
+.fc-kitchen .fc-aim .tv { width: 70%; pointer-events: none; }
 .fc-score { font-size: 34px; }
 .fc-crib { width: min(78vw, 44vh); transform-origin: 50% 100%; }
 .pleure { display: none; }
-.fc-track { height: 62vh; border-radius: 26px; overflow: hidden; background: repeating-linear-gradient(#5cc06f 0 8%, #54b567 8% 16%); }
-.fc-track .goal { position: absolute; left: 0; right: 0; top: 0; height: 26px; background: repeating-conic-gradient(#fff 0 25%, #14172e 0 50%) 0 0 / 26px 26px; }
+.fc-track { height: 56vh; border-radius: 26px; overflow: hidden; background: repeating-linear-gradient(#5cc06f 0 8%, #54b567 8% 16%); }
+.fc-track .toofar { position: absolute; left: 0; right: 0; top: 0; padding: 7px; text-align: center; font-weight: 800; color: #fff; background: #c0102a; }
+.fc-track .up { position: absolute; left: 0; right: 0; bottom: 110px; text-align: center; font-size: 44px; font-style: normal; animation: fc-monte 1s ease-in-out infinite alternate; }
+.fc-track.go .up { display: none; } @keyframes fc-monte { to { transform: translateY(-22px); } }
+.fc-awake { display: grid; justify-items: center; gap: 4px; font-weight: 700; } .fc-awake .fc-meter i { background: #21c56b; } .fc-low .fc-awake .fc-meter i { background: #e8112d; }
 .fc-snailbox { position: absolute; inset: 0; }
 .fc-snail { position: absolute; left: calc(50% - 60px); bottom: 10px; width: 120px; }
-.fc-track .ring { position: absolute; left: 0; bottom: 0; height: 10px; width: 100%; background: #fff; }
-.fc-track.danger { box-shadow: inset 0 0 0 9px #e8112d; } .fc-track.danger .ring { background: #e8112d; }
+.fc-track.danger { box-shadow: inset 0 0 0 9px #e8112d; }
 
 /* ——— Sur le grand écran : une colonne par joueur ——— */
 .fete-field.capt { height: auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 12px clamp(8px, 2.6cqw, 36px); padding: clamp(28px, 6vh, 60px) 14px 16px; }
@@ -121,6 +136,10 @@
 .fete-field.disco.stop { background: linear-gradient(#59607c, #22263d); }
 .fc-star { font-size: clamp(74px, 15vh, 130px); line-height: 1.15; } .capt:where(.fete-field).many .fc-star { font-size: 8vh; }
 .fc-star .star { display: inline-block; }
+/* pas assez dansé : prévenu sur le grand écran et sur le téléphone */
+.fc-star { position: relative; } .fc-star .warn { display: none; position: absolute; left: 50%; bottom: -0.2em; transform: translateX(-50%); padding: 0.15em 0.6em; border-radius: 99px; background: #ffe600; color: #1a0b3b; font-size: clamp(14px, 2.4vh, 22px); line-height: 1.3; white-space: nowrap; }
+.fete-field.disco:not(.stop) .lazy .warn { display: block; }
+.fc-meter.weak { box-shadow: 0 0 0 3px #ffe600; } .fc-meter.weak i { background: #ff5a4f; }
 .fete-field.atelier { background: radial-gradient(circle, rgba(20, 23, 46, 0.35) 0 3px, transparent 4px) 0 0 / 34px 34px, linear-gradient(#ffc53d, #e08a00); }
 .fc-wood { position: relative; width: 78%; aspect-ratio: 0.62; overflow: hidden; }
 .fc-wood .screw { position: absolute; left: 25%; top: 0; width: 50%; aspect-ratio: 0.5; transition: transform 0.15s linear; }
@@ -170,9 +189,23 @@
 .jardin:where(.fete-field) .snail .fc-art { height: 100%; aspect-ratio: 150 / 100; }
 .jardin:where(.fete-field) .worry .fc-art { animation: fc-peur 0.12s infinite alternate; } @keyframes fc-peur { to { transform: translateX(3px); } }
 .jardin:where(.fete-field) .off { filter: grayscale(0.8); opacity: 0.65; } .jardin:where(.fete-field) .zz { font-style: normal; font-size: calc(var(--lh) * 0.45); align-self: flex-start; }
-@media (prefers-reduced-motion: reduce) { .fc-bed .crib, .jardin:where(.fete-field) .worry .fc-art { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .fc-bed .crib, .jardin:where(.fete-field) .worry .fc-art, .fc-track .up { animation: none; } }
+.jardin:where(.fete-field) .crown { display: none; font-style: normal; font-size: calc(var(--lh) * 0.42); line-height: 1; align-self: center; } .jardin:where(.fete-field) .lead .crown { display: block; }
 /* règles en images */
+.fete-how .fc-lanes { display: grid; gap: 0.15em; width: 88%; } .fete-how .fc-lanes i { display: flex; align-items: center; gap: 0.12em; font-style: normal; border-bottom: 3px dashed #5cc06f; } .fete-how .fc-lanes i + i { padding-left: 42%; }
 .fete-how .tel.fc-down { transform: rotate(180deg); }
 .fete-how .tel.fc-down .e { transform: rotate(180deg); }
 .fete-how .tel.fc-lean { transform: rotate(48deg); }
 .fete-how .lamp.fc-light { background: #ffe9a8; box-shadow: 0 0 0.4em #ffe9a8; }
+/* Règles de la chasse aux fantômes : le téléphone penche, la lumière suit */
+.fete-how .tel.fc-aiming { animation: fc-vise 5s ease-in-out infinite; }
+.fete-how .lamp.aimed { position: absolute; font-size: 0.45em; animation: fc-suit 5s ease-in-out infinite; }
+.fete-how .fc-sweep, .fete-how .fc-caught { position: absolute; inset: 0; display: grid; place-items: center; }
+.fete-how .fc-sweep .art { position: absolute; left: 62%; top: 16%; z-index: 1; animation: fc-montre 3.6s ease-in-out infinite; }
+.fete-how .fc-sweep .lamp { position: absolute; left: 0; top: 22%; animation: fc-balaie 3.6s ease-in-out infinite; }
+.fete-how .fc-caught > * { grid-area: 1 / 1; } .fete-how .fc-caught .art { z-index: 1; }
+@keyframes fc-vise { 0%, 100%, 25%, 50%, 75% { transform: perspective(4em) rotateZ(0deg); } 8%, 17% { transform: perspective(4em) rotateZ(-26deg); } 33%, 42% { transform: perspective(4em) rotateZ(26deg); } 58%, 67% { transform: perspective(4em) rotateX(-38deg); } 83%, 92% { transform: perspective(4em) rotateX(38deg); } }
+@keyframes fc-suit { 0%, 100%, 25%, 50%, 75% { transform: none; } 8%, 17% { transform: translateX(-1.4em); } 33%, 42% { transform: translateX(1.4em); } 58%, 67% { transform: translateY(-0.8em); } 83%, 92% { transform: translateY(0.8em); } }
+@keyframes fc-balaie { 0%, 100% { left: 2%; } 50%, 75% { left: 60%; } }
+@keyframes fc-montre { 0%, 36%, 90%, 100% { opacity: 0; } 50%, 78% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .fete-how .fc-aiming, .fete-how .fc-light, .fete-how .fc-sweep .art, .fc-aim .dir { animation: none !important; } .fete-how .tel.fc-aiming { transform: rotateZ(22deg); } .fete-how .lamp.aimed { transform: translateX(1.4em); } .fete-how .fc-sweep .lamp { left: 60%; } }
