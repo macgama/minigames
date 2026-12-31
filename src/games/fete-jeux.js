@@ -10,6 +10,7 @@ import { sfx, vibrate } from '../core/sfx.js';
 import { ROUGE, BLEU, VERT, JAUNE, SUR_JAUNE, INKS } from '../data/encres.js';
 import { avatar, chip, chips, faces, faceOf, mix, names, say, ptsTxt } from './fete-ui.js';
 import { sumoBody, bike, stageScene, lineup, liarScene, museum, villageScene, campScene, auctionScene, tavern, dieArt, islandScene, vault, seaScene, fleetLine } from './fete-decors-jeux.js';
+import { essaiBoard, essaiCard } from './essais.js';
 import { WORDS as MIMES } from './mime-express.js';
 import { WORDS as QUI } from './qui-suis-je.js';
 import { WORDS as DESSINS } from './qui-a-dessine.js';
@@ -32,7 +33,7 @@ export const EPREUVES_JEUX = [
   { id: 'encheres-folles', icon: '🔨', name: 'Enchères Folles', how: 'Tu as 1000 pièces. À chaque caisse mystère, mise en secret : la plus haute mise l’emporte et paie. Trésor ou arnaque ? Le plus riche après 4 caisses gagne.', min: 2 },
   { id: 'de-menteur', icon: '🎲', name: 'Dé Menteur', how: 'Tes dés sont cachés sur ton téléphone. L’annonce monte : « au moins 4 dés de ⚃ sur toute la table ». Dis « Menteur ! » dès qu’elle devient fausse, mais pas avant. Bluffer est permis ! 3 manches.', min: 2, phone: true },
   { id: 'nombre-mystere', icon: '🔢', name: 'Nombre Mystère', how: 'Un nombre est caché. Tout le monde propose le sien en même temps, puis l’écran resserre les limites. Le plus proche marque 1 point, celui qui le trouve 5.' },
-  { id: 'code-secret', icon: '🔐', name: 'Code Secret', how: 'Trouvez le code de 4 couleurs différentes. Toutes les propositions s’affichent : ✅ bien placée, 🟡 mal placée. Servez-vous des essais des autres !' },
+  { id: 'code-secret', icon: '🔐', name: 'Code Secret', how: 'Trouvez le code de 4 couleurs différentes. Chaque joueur a son tableau à l’écran : ✅ bien placée, 🟡 mal placée. Servez-vous aussi des essais des autres !' },
   { id: 'bataille-navale', icon: '🚢', name: 'Bataille Navale', how: 'Une flotte est cachée. Tout le monde tire en même temps sur une case : touché +2, et +2 de plus si le bateau coule. 7 salves.' },
 ];
 
@@ -401,25 +402,28 @@ export function jeux(k) {
     return finScore(score);
   }
 
-  // 🔐 Code secret : les essais de tous s'affichent
+  // 🔐 Code secret : une fiche par joueur, toujours à la même place, avec ses essais dans l'ordre
   async function code() {
-    const start = here(), secret = pickN([0, 1, 2, 3, 4, 5], 4), R = 6, best = new Map(), hist = []; let win = [];
+    const start = here(), secret = pickN([0, 1, 2, 3, 4, 5], 4), R = 6, best = new Map(), tries = new Map(); let win = [];
     const check = (g) => { const ok = g.filter((c, i) => c === secret[i]).length, all = [0, 1, 2, 3, 4, 5].reduce((n, c) => n + Math.min(g.filter((x) => x === c).length, secret.includes(c) ? 1 : 0), 0); return [ok, all - ok]; };
-    const tones = secret.map((c) => INKS[c][1]), dots = (g) => g.map((c) => h('i', { style: { background: INKS[c][1] } }));
-    const lines = (list) => h('div.fp-lines', { translate: 'no' }, list.map((x) => h('div.fp-line', { class: x.ok === 4 ? 'best' : '' }, avatar(x.p, 34), dots(x.g), h('b', { style: { marginLeft: 'auto' } }, `✅${x.ok} 🟡${x.near}`))));
+    const tones = secret.map((c) => INKS[c][1]);
+    const of = (p) => tries.get(p) || [], crowd = () => shown().length > 3, shown = () => [...players.values()].filter((p) => !p.gone || tries.has(p));
+    // un essai manqué laisse une ligne vide : la ligne 3 est l'essai 3 pour tout le monde
+    const sheets = (fresh = 0) => h('div', essaiBoard(shown().map((p) => essaiCard({ who: [avatar(p, crowd() ? 26 : 34), h('span.nom', { translate: 'no' }, p.name)], color: p.color, essais: of(p), rows: R, fresh: of(p)[fresh - 1] ? fresh : 0 }))), h('p.legende', '✅ bonne couleur bien placée · 🟡 bonne couleur mal placée'));
     const choices = INKS.map(([t, c, f]) => ({ t, c, f }));
     let r = 0;
     for (; r < R && !win.length; r++) {
-      const got = await ask({ label: '🔐 4 couleurs, dans l’ordre', choices, count: 4, cols: 3, ms: 28000, draw: (info, bar, loc) => scene.replaceChildren(head(`🔐 Essai ${r + 1} sur ${R}`), banner('Quel est le code ?'), vault(hist.length ? lines(hist.slice(0, 12)) : muted('✅ bonne couleur bien placée · 🟡 bonne couleur mal placée')), bar, info, loc) });
+      const got = await ask({ label: '🔐 4 couleurs, dans l’ordre', choices, count: 4, cols: 3, ms: 28000, tries: Object.fromEntries([...tries].map(([p, l]) => [p.id, l])), draw: (info, bar, loc) => scene.replaceChildren(head(`🔐 Essai ${r + 1} sur ${R}`), banner('Quel est le code ?'), vault(sheets(), { wide: crowd() }), bar, info, loc) });
       if (!ctx.alive) return [];
       const seen = [...got].map(([p, a]) => { const [ok, near] = check(a.k); return { p, g: a.k, ok, near, v: ok * 10 + near * 4 }; }).sort((a, b) => b.v - a.v);
-      seen.forEach((x) => best.set(x.p, Math.max(best.get(x.p) || 0, x.v))); hist.unshift(...seen); hist.sort((a, b) => b.v - a.v); // les essais les plus utiles restent affichés
+      seen.forEach((x) => best.set(x.p, Math.max(best.get(x.p) || 0, x.v)));
+      seen.forEach((x) => { if (!tries.has(x.p)) tries.set(x.p, []); tries.get(x.p)[r] = { g: x.g.map((c) => INKS[c][1]), ok: x.ok, near: x.near }; });
       win = seen.filter((x) => x.ok === 4).map((x) => x.p); win.forEach((p) => { p.st.right++; });
       pause('Regarde l’écran'); win.length ? sfx.win() : sfx.ok();
-      scene.replaceChildren(banner(win.length ? say(win.length > 1 ? '{0} ont trouvé !' : '{0} a trouvé !', names(win)) : 'Pas encore…'), vault(lines(seen), win.length ? { code: tones, open: true } : {}));
+      scene.replaceChildren(banner(win.length ? say(win.length > 1 ? '{0} ont trouvé !' : '{0} a trouvé !', names(win)) : 'Pas encore…'), vault(sheets(r + 1), { wide: crowd(), ...(win.length ? { code: tones, open: true } : {}) }));
       await ctx.wait(calm(win.length ? 3400 : 4800)); if (!ctx.alive) return [];
     }
-    if (!win.length) { scene.replaceChildren(banner('Le code était :'), vault(lines(hist.slice(0, 12)), { code: tones })); sfx.bad(); await ctx.wait(calm(3200)); if (!ctx.alive) return []; }
+    if (!win.length) { scene.replaceChildren(banner('Le code était :'), vault(sheets(), { wide: crowd(), code: tones })); sfx.bad(); await ctx.wait(calm(3200)); if (!ctx.alive) return []; }
     return fin((p) => (!start.includes(p) ? null : win.includes(p) ? 1000 : best.get(p) || null), (p) => (win.includes(p) ? '🔓 trouvé !' : best.has(p) ? `✅ ${Math.floor(best.get(p) / 10)} au mieux` : '–'));
   }
 
