@@ -1731,5 +1731,7 @@
   "Langue / Language / Sprache / Lingua / Idioma",
   "(pointer: coarse)",
   "0 0 0 4px #ffd23f, 0 0 26px #ffd23f",
-  "0 0 0 5px #ffd23f, 0 0 30px #ffd23f"
+  "0 0 0 5px #ffd23f, 0 0 30px #ffd23f",
+  "0 8px 24px rgba(0,0,0,.45), inset 0 0 0 .5em {0}",
+  "inset 0 0 0 2px {0}"
 ]
