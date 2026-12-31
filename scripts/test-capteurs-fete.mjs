@@ -31,7 +31,7 @@ function robot({ kind, skill }) {
   const rub = (t) => { const [w, h] = size(); if (!st.rub) { st.rub = true; point('pointerdown', w / 2, h / 2); } point('pointermove', w / 2 + Math.sin(t / 40) * w * 0.4, h / 2 + Math.cos(t / 55) * h * 0.3); };
   const unrub = () => { if (st.rub) { st.rub = false; point('pointerup', 5, 5); } };
   const G = {
-    bougies(t) { $('.fc-zone ~ .fete-motion .btn')?.click(); if (touch || /ne fait rien/.test($('.fc-zone + .muted')?.textContent)) (t % 3000 < 2300 ? rub(t) : unrub()); }, // bouton du micro, ou doigt si le souffle ne fait rien
+    bougies(t) { $('.fc-zone ~ .fete-motion .btn')?.click(); if (touch || /n’entend pas/.test($('.fc-swap')?.textContent)) (t % 3000 < 2300 ? rub(t) : unrub()); }, // bouton du micro, ou doigt si le souffle ne fait rien
     bille(t) {
       const b = $('.ball'), s = $('.star'); if (!b || !s) return; const p = (e, k) => parseFloat(e.style[k]), dx = p(s, 'left') - p(b, 'left'), dy = (p(s, 'top') - p(b, 'top')) * 1.3, vx = p(b, 'left') - (st.lx ?? 50), vy = (p(b, 'top') - (st.ly ?? 50)) * 1.3; st.lx = p(b, 'left'); st.ly = p(b, 'top');
       st.t0 ||= t; if (t - st.t0 < 1500) return; const c = (v, m) => Math.max(-m, Math.min(m, v)), ax = c(dx * 0.012 - vx * 0.35, 0.35 * skill), ay = c(dy * 0.012 - vy * 0.35, 0.28 * skill);
@@ -111,7 +111,7 @@ async function run(id) {
     await shot(pads[0], 'depart-tel');
     for (const [n, txt] of [['vite', 'Trop vite, ralentis'], ['mou', 'Avance un peu'], ['dodo', 'Endormi : ton doigt']]) told.push(pads[1].waitForFunction((s) => document.querySelector('.fete-pad .big-msg')?.textContent.includes(s), txt, { timeout: 45000, polling: 30 }).then(() => shot(pads[1], n + '-tel'), () => txt));
   }
-  for (const [n, ms] of [['1', 7500], ['2', 9000]]) { await host.waitForTimeout(ms); await shot(host, n); for (const i of [0, 2]) await shot(pads[i], `${n}-tel${i}`); }
+  for (const [n, ms] of [['1', 7500], ['2', 9000]]) { await host.waitForTimeout(ms); await shot(host, n); for (const i of [0, 2, 3]) await shot(pads[i], `${n}-tel${i}`); }
   let seen = null; if (id === 'statue') { // qui danse trop peu doit être prévenu pendant la musique, sur son téléphone et sur le grand écran
     const spy = () => { window.__seen = {}; setInterval(() => { const m = document.querySelector('.fete-pad .big-msg')?.textContent; if (/PLUS FORT|HARDER/.test(m)) window.__seen.warn = true; document.querySelectorAll('.disco:not(.stop) .lazy .who-name').forEach((e) => { window.__seen[e.textContent] = true; }); }, 30); };
     for (const p of [host, ...pads]) await p.evaluate(spy);

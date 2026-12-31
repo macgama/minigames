@@ -38,21 +38,24 @@ export function capteursPad({ wrap, m, me, push, stop, loop, offs, alive }) {
     let n = 0, before = 0, lit = [], p = 0, calm = 0, hold = 0;
     const serve = () => { lit = Array.from({ length: GATEAUX[n] }, () => { const el = h('i.candle', h('b')); return { el, on: true }; }); cake.replaceChildren(h('div.candles', lit.map((c) => c.el)), art('gateau')); };
     // le doigt marche dès le départ sans micro, et prend le relais si le micro n'entend rien
-    const r = rub(), box = zone('', r.on, cake), ask = h('div.fete-motion');
-    let mic = null, finger = false, deaf = 0;
-    const blow = () => { title.textContent = '🎂 SOUFFLE !'; sub.textContent = 'Souffle sur le bas du téléphone, là où tu parles.'; };
+    const r = rub(), box = zone('', r.on, cake), ask = h('div.fete-motion'), hand = h('span.fc-rubhand', '👆');
+    let mic = null, finger = false, deaf = 0, rubbed = 0;
+    /** Le souffle ne marche pas : on dit pourquoi, et une main montre le geste jusqu'à ce que le joueur frotte. */
+    const swap = (why) => { finger = true; rubbed = 0; title.textContent = '👆 FROTTE LE GÂTEAU !'; sub.replaceChildren(h('b', why), h('span', 'Frotte vite le gâteau avec ton doigt : les bougies s’éteignent aussi.')); sub.classList.add('fc-swap'); box.append(hand); pop(title); };
+    const blow = () => { finger = false; deaf = 0; hand.remove(); sub.classList.remove('fc-swap'); title.textContent = '🎂 SOUFFLE !'; sub.textContent = 'Souffle sur le bas du téléphone, là où tu parles.'; };
     const plug = async () => { const f = await openMic(); if (!alive()) { closeMic(); return; } if (!f) return; mic = f; ask.replaceChildren(); blow(); };
     const force = (dt) => {
       const f = mic ? mic(dt) : 0, g = clamp((r.get(dt) - 250) / 1500, 0, 1);
       deaf = f > 0.2 ? Math.max(0, deaf - dt * 2) : deaf + dt;
-      if (!finger && deaf > 4) { finger = true; sub.textContent = 'Ton souffle ne fait rien ? Frotte le gâteau avec ton doigt.'; }
+      if (!finger && deaf > 3) { swap('🎤 Ton téléphone n’entend pas ton souffle'); vibrate([120, 60, 120]); }
+      if (finger && g > 0.2 && (rubbed += dt) > 0.6) hand.remove();
       return finger ? Math.max(f, g) : f;
     };
     wrap.replaceChildren(title, box, sub, ask); serve(); offs.push(closeMic);
     const ready = await micReady(); if (!alive()) return;
     if (ready) plug();
     else {
-      finger = true; title.textContent = '🎂 FROTTE VITE !'; sub.textContent = 'Frotte le gâteau avec ton doigt pour éteindre les bougies.';
+      swap('🎤 Ton téléphone n’a pas accès au micro');
       if (canMic()) ask.replaceChildren(h('button.btn', { onclick: async () => { if (await askMic()) plug(); else ask.replaceChildren(); } }, '🎤 Autoriser le micro'));
     }
     const turn = (c, on) => { c.on = on; c.el.classList.toggle('out', !on); };

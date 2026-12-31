@@ -18,7 +18,7 @@ import { BOUGIES, GATEAUX, BILLE, plateauBille, VERRES, niveaux, temps, tempsMs,
 
 /** phone : il faut un téléphone ; motion, mic : accès au capteur de mouvement ou au micro demandé pendant les règles. */
 export const EPREUVES_CAPTEURS = [
-  { id: 'bougies', icon: '🎂', name: 'Souffle les bougies', how: 'Souffle vraiment sur ton téléphone pour éteindre les bougies de 3 gâteaux. Si tu t’arrêtes trop longtemps, elles se rallument !', phone: true, mic: true },
+  { id: 'bougies', icon: '🎂', name: 'Souffle les bougies', how: 'Souffle vraiment sur ton téléphone pour éteindre les bougies de 3 gâteaux. Si tu t’arrêtes trop longtemps, elles se rallument ! Si ton téléphone n’entend pas ton souffle, frotte le gâteau avec ton doigt.', phone: true, mic: true },
   { id: 'bille', icon: '🎱', name: 'La bille', how: 'Incline ton téléphone pour faire rouler ta bille jusqu’aux étoiles. Attention aux trous, il y en a de plus en plus !', phone: true, motion: true },
   { id: 'crepe', icon: '🥞', name: 'La crêpe', how: 'Fais sauter ta crêpe d’un petit coup vers le haut, puis garde le téléphone bien à plat pour la rattraper. Dès la 3e d’affilée, elle vaut 2 points.', phone: true, motion: true },
   { id: 'verre', icon: '🥤', name: 'Au ras du verre', how: 'Penche ton téléphone sur le côté pour verser, redresse-le pile sur le trait. 5 verres, et zéro point si ça déborde !', phone: true, motion: true },
@@ -63,7 +63,7 @@ export function capteurs(k) {
     const MS = calm(35000, 1.4), list = await start('🎂 Prenez votre souffle !', 'Souffle sur le bas de ton téléphone, là où tu parles.', { game: 'bougies', ms: MS }); if (!ctx.alive || !list) return list ? [] : none();
     const got = new Map(), done = [], C = columns(list, 'anniv', () => { const cs = h('div.candles'); return { el: h('div.fc-cake', cs, svg('gateau')), cs, n: -1 }; }, `0/${BOUGIES}`);
     const paint = (p, v) => { const c = C.of(p); let n = 0, r = v; while (n < 2 && r >= GATEAUX[n]) r -= GATEAUX[n++]; if (n !== c.n) { c.n = n; c.cs.replaceChildren(...Array.from({ length: GATEAUX[n] }, () => h('i.candle', h('b')))); } [...c.cs.children].forEach((e, i) => e.classList.toggle('out', i >= GATEAUX[n] - r)); setVal(c, `${v}/${BOUGIES}`); };
-    list.forEach((p) => paint(p, 0)); scene.replaceChildren(banner('🎂 Soufflez !'), timerBar(MS), C.el);
+    list.forEach((p) => paint(p, 0)); scene.replaceChildren(banner('🎂 Soufflez !'), h('p.fc-tip', '👆 Les bougies ne s’éteignent pas ? Frottez le gâteau sur votre téléphone !'), timerBar(MS), C.el);
     let first = 0;
     k.live((p, m) => { const v = int(m.v, BOUGIES); if (v == null || !list.includes(p) || done.includes(p)) return; got.set(p, v); paint(p, v); if (v < BOUGIES) return; done.push(p); first ||= now(); C.of(p).col.classList.add('won'); done.length === 1 ? sfx.win() : sfx.ok(); });
     if (!await play(list, MS, (p) => done.includes(p) || (first && now() - first > 9000))) return [];

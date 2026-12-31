@@ -13,6 +13,10 @@
 .fc-cake { display: grid; width: min(80vw, 44vh, 340px); }
 .fete-pad .fc-cake { padding-top: 40px; }
 .fc-zone > .fc-cake { margin: 0 auto; }
+.fc-swap { display: grid; gap: 4px; max-width: min(92vw, 420px); padding: 12px 16px; border-radius: 16px; background: #ffd23f; color: #1b1330; font-size: 18px; line-height: 1.3; text-align: center; }
+.fc-rubhand { position: absolute; left: 50%; top: 58%; margin-left: -0.5em; font-size: 84px; line-height: 1; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5)); animation: fc-rubhand 0.8s ease-in-out infinite alternate; }
+@keyframes fc-rubhand { from { transform: translateX(-100px); } to { transform: translateX(100px); } }
+.fc-tip { margin: 0; text-align: center; font-size: clamp(18px, 1.8vw, 30px); font-weight: 700; }
 .fc-cake .candles { display: flex; justify-content: space-evenly; padding: 0 9%; margin-bottom: -9%; z-index: 1; }
 .fc-cake .candle { position: relative; width: 5%; aspect-ratio: 0.22; border-radius: 4px; background: repeating-linear-gradient(135deg, #3a8bff 0 6px, #fff 6px 12px); }
 .fc-cake .candle b { position: absolute; left: 50%; bottom: 92%; width: 170%; aspect-ratio: 0.62; border-radius: 50% 50% 50% 50% / 70% 70% 30% 30%; background: radial-gradient(circle at 50% 78%, #fff 0 14%, #ffe600 30%, #ff8a00 72%); transform: translateX(-50%) skewX(calc(var(--w, 0) * -34deg)); transform-origin: 50% 100%; }
@@ -189,7 +193,7 @@
 .jardin:where(.fete-field) .snail .fc-art { height: 100%; aspect-ratio: 150 / 100; }
 .jardin:where(.fete-field) .worry .fc-art { animation: fc-peur 0.12s infinite alternate; } @keyframes fc-peur { to { transform: translateX(3px); } }
 .jardin:where(.fete-field) .off { filter: grayscale(0.8); opacity: 0.65; } .jardin:where(.fete-field) .zz { font-style: normal; font-size: calc(var(--lh) * 0.45); align-self: flex-start; }
-@media (prefers-reduced-motion: reduce) { .fc-bed .crib, .jardin:where(.fete-field) .worry .fc-art, .fc-track .up { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .fc-rubhand, .fc-bed .crib, .jardin:where(.fete-field) .worry .fc-art, .fc-track .up { animation: none; } }
 .jardin:where(.fete-field) .crown { display: none; font-style: normal; font-size: calc(var(--lh) * 0.42); line-height: 1; align-self: center; } .jardin:where(.fete-field) .lead .crown { display: block; }
 /* règles en images */
 .fete-how .fc-lanes { display: grid; gap: 0.15em; width: 88%; } .fete-how .fc-lanes i { display: flex; align-items: center; gap: 0.12em; font-style: normal; border-bottom: 3px dashed #5cc06f; } .fete-how .fc-lanes i + i { padding-left: 42%; }
