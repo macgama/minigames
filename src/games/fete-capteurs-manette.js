@@ -386,22 +386,28 @@ export function capteursPad({ wrap, m, me, push, stop, loop, offs, alive }) {
 
   // 🐌 La course d'escargots : avancer le moins possible, sans jamais s'arrêter
   function escargot() {
-    const snail = art('escargot', 'fc-snail'), ring = h('i.ring'), title = big('🐌 Pose le doigt sur l’escargot'), sub = hint('Avance vers le haut, le plus lentement possible, sans t’arrêter !');
-    let x = 0, y0 = null, mark = 0, at = 0, on = false, over = false; const WAIT = 950 * ease;
+    const snail = art('escargot', 'fc-snail'), bar = h('i'), title = big('🐌 Pose le doigt sur l’escargot'), sub = hint('Et ne le lève plus jusqu’à la fin !');
+    const START = 3500, WAIT = 950 * ease; let x = 0, y0 = null, mark = 0, at = 0, on = false, over = false, said = 0, x1 = 0, t1 = 0, fast = false;
     const out = (txt) => { if (over) return; over = true; sfx.bad(); end('💤', txt, { x: r1(x), o: 1 }); };
+    const put = (el, txt) => { if (el.dataset.txt !== txt) { el.dataset.txt = txt; el.textContent = txt; } };
+    /** Conseil du moment ; une alerte passe tout de suite et reste lisible un instant. */
+    const coach = (t, txt, alert) => { if (!alert && t - said < 600) return; if (alert) said = t; put(title, txt); };
     const H = () => track.clientHeight - 90, track = zone('fc-track', (type, px, py) => {
-      if (type === 'down') { y0 = py + (x / 100) * H(); if (!on) { on = true; at = Math.max(performance.now(), t0 + 3500); title.textContent = '🐌 Doucement…'; } }
-      if (type === 'move' && age() < 3500) { y0 = py; return; } // rien ne compte avant le départ
+      if (type === 'down') { y0 = py + (x / 100) * H(); if (!on) { on = true; at = Math.max(performance.now(), t0 + START); } }
+      if (type === 'move' && age() < START) { y0 = py; return; } // rien ne compte avant le départ
       if (type === 'move' && y0 != null) { x = clamp(Math.max(x, ((y0 - py) / H()) * 100), 0, 100); snail.style.bottom = `${10 + (x / 100) * H()}px`; }
-      if (type === 'up' && on) { if (age() > 3500) out('Tu as levé le doigt !'); else { on = false; y0 = null; } }
-    }, h('i.goal'), h('div.fc-snailbox', snail), ring);
-    wrap.replaceChildren(title, track, sub);
+      if (type === 'up' && on) { if (age() > START) out('Tu as levé le doigt !'); else { on = false; y0 = null; } }
+    }, h('div.toofar', 'Trop loin : éliminé'), h('i.up', '⬆️'), h('div.fc-snailbox', snail));
+    wrap.replaceChildren(title, h('div.fc-awake', h('span', '💤 Jauge vide : il s’endort'), h('div.fc-meter', bar)), track, sub); bar.style.width = '100%';
     loop((t) => {
       if (age() > m.ms) { if (!over) { over = true; end('🐌', 'Quel escargot !', { x: r1(x) }); } return; }
-      if (age() < 3500) { sub.textContent = `Départ dans ${Math.ceil((3500 - age()) / 1000)}…`; return; }
+      if (age() < START) { put(title, on ? '☝️ Garde le doigt posé' : '🐌 Pose le doigt sur l’escargot'); put(sub, `Départ dans ${Math.ceil((START - age()) / 1000)}…`); return; }
       if (!on) return out('Pas de doigt au départ !'); if (x - mark >= 0.5) { mark = x; at = t; }
-      const k = clamp(1 - (t - at) / WAIT, 0, 1); ring.style.width = `${k * 100}%`; track.classList.toggle('danger', k < 0.45); sub.textContent = 'Si la barre se vide, l’escargot s’endort !'; push({ x: r1(x), w: k < 0.45 ? 1 : 0 });
-      if (x >= 100) return out('Trop rapide pour un escargot !'); if (k <= 0) out('Il s’est endormi !');
+      if (!t1) t1 = t; if (t - t1 > 1000) { fast = (x - x1) * (m.ms - START) > 100 * (t - t1); x1 = x; t1 = t; } // à cette allure, il finirait tout en haut
+      const k = clamp(1 - (t - at) / WAIT, 0, 1), low = k < 0.45; bar.style.width = `${k * 100}%`; track.classList.toggle('go', x > 3); track.parentNode?.classList.toggle('fc-low', low); track.classList.toggle('danger', low);
+      if (low) coach(t, '⚠️ Avance un peu !', true); else if (fast) coach(t, '✋ Trop vite, ralentis !', true); else coach(t, '🐌 Glisse tout doucement');
+      put(sub, `Encore ${Math.ceil((m.ms - age()) / 1000)} s à tenir`); push({ x: r1(x), w: low ? 1 : 0 });
+      if (x >= 100) return out('Trop loin, trop vite !'); if (k <= 0) out('Endormi : ton doigt s’est arrêté !');
     });
   }
 

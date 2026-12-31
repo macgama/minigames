@@ -78,12 +78,14 @@
 .fc-score { font-size: 34px; }
 .fc-crib { width: min(78vw, 44vh); transform-origin: 50% 100%; }
 .pleure { display: none; }
-.fc-track { height: 62vh; border-radius: 26px; overflow: hidden; background: repeating-linear-gradient(#5cc06f 0 8%, #54b567 8% 16%); }
-.fc-track .goal { position: absolute; left: 0; right: 0; top: 0; height: 26px; background: repeating-conic-gradient(#fff 0 25%, #14172e 0 50%) 0 0 / 26px 26px; }
+.fc-track { height: 56vh; border-radius: 26px; overflow: hidden; background: repeating-linear-gradient(#5cc06f 0 8%, #54b567 8% 16%); }
+.fc-track .toofar { position: absolute; left: 0; right: 0; top: 0; padding: 7px; text-align: center; font-weight: 800; color: #fff; background: #c0102a; }
+.fc-track .up { position: absolute; left: 0; right: 0; bottom: 110px; text-align: center; font-size: 44px; font-style: normal; animation: fc-monte 1s ease-in-out infinite alternate; }
+.fc-track.go .up { display: none; } @keyframes fc-monte { to { transform: translateY(-22px); } }
+.fc-awake { display: grid; justify-items: center; gap: 4px; font-weight: 700; } .fc-awake .fc-meter i { background: #21c56b; } .fc-low .fc-awake .fc-meter i { background: #e8112d; }
 .fc-snailbox { position: absolute; inset: 0; }
 .fc-snail { position: absolute; left: calc(50% - 60px); bottom: 10px; width: 120px; }
-.fc-track .ring { position: absolute; left: 0; bottom: 0; height: 10px; width: 100%; background: #fff; }
-.fc-track.danger { box-shadow: inset 0 0 0 9px #e8112d; } .fc-track.danger .ring { background: #e8112d; }
+.fc-track.danger { box-shadow: inset 0 0 0 9px #e8112d; }
 
 /* ——— Sur le grand écran : une colonne par joueur ——— */
 .fete-field.capt { height: auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 12px clamp(8px, 2.6cqw, 36px); padding: clamp(28px, 6vh, 60px) 14px 16px; }
@@ -187,8 +189,10 @@
 .jardin:where(.fete-field) .snail .fc-art { height: 100%; aspect-ratio: 150 / 100; }
 .jardin:where(.fete-field) .worry .fc-art { animation: fc-peur 0.12s infinite alternate; } @keyframes fc-peur { to { transform: translateX(3px); } }
 .jardin:where(.fete-field) .off { filter: grayscale(0.8); opacity: 0.65; } .jardin:where(.fete-field) .zz { font-style: normal; font-size: calc(var(--lh) * 0.45); align-self: flex-start; }
-@media (prefers-reduced-motion: reduce) { .fc-bed .crib, .jardin:where(.fete-field) .worry .fc-art { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .fc-bed .crib, .jardin:where(.fete-field) .worry .fc-art, .fc-track .up { animation: none; } }
+.jardin:where(.fete-field) .crown { display: none; font-style: normal; font-size: calc(var(--lh) * 0.42); line-height: 1; align-self: center; } .jardin:where(.fete-field) .lead .crown { display: block; }
 /* règles en images */
+.fete-how .fc-lanes { display: grid; gap: 0.15em; width: 88%; } .fete-how .fc-lanes i { display: flex; align-items: center; gap: 0.12em; font-style: normal; border-bottom: 3px dashed #5cc06f; } .fete-how .fc-lanes i + i { padding-left: 42%; }
 .fete-how .tel.fc-down { transform: rotate(180deg); }
 .fete-how .tel.fc-down .e { transform: rotate(180deg); }
 .fete-how .tel.fc-lean { transform: rotate(48deg); }
