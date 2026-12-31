@@ -17902,4 +17902,5 @@ export default {
   "Regardez tous votre téléphone : la voyante y découvre un rôle": "Everyone, look at your phone: the seer is learning a role",
   "Regarde ton téléphone : tes dés sont dessus !": "Look at your phone: your dice are on it!",
   "Regarde ton téléphone : tes dés et ta réponse y sont !": "Look at your phone: your dice and your answer are there!",
+  "Remplis la barre sur ton téléphone, écoute la musique ici": "Fill the bar on your phone, listen to the music here",
 };

@@ -8,9 +8,10 @@
 export const REGARDE = 'Regarde ton téléphone !';
 export const REPONDS = 'Réponds sur ton téléphone';
 
-/** Mini-jeux qui se jouent en regardant le téléphone. Absents : ceux où tout se voit ou s'entend sur le grand écran (bouteille, bougies, dégaine, statue, fantôme, ordres, tarte, guidon). « pincer » change à chaque étape. */
+/** Mini-jeux qui se jouent en regardant le téléphone. Absents : ceux où tout se voit ou s'entend sur le grand écran (bouteille, bougies, dégaine, fantôme, ordres, tarte, guidon). « pincer » change à chaque étape. */
 const MINI = {
   oeuf: 'Surveille ton œuf sur ton téléphone, les consignes sont ici',
+  statue: 'Remplis la barre sur ton téléphone, écoute la musique ici',
   bebe: 'Regarde ton téléphone : il te dit si tu berces bien',
   maracas: 'Regarde ton téléphone : le rythme défile dessus !',
   dessin: 'Dessine sur ton téléphone !',

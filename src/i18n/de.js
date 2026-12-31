@@ -17813,4 +17813,5 @@ export default {
   "Regardez tous votre téléphone : la voyante y découvre un rôle": "Schaut alle aufs Handy: Die Seherin erfährt dort eine Rolle",
   "Regarde ton téléphone : tes dés sont dessus !": "Schau auf dein Handy: Dort sind deine Würfel!",
   "Regarde ton téléphone : tes dés et ta réponse y sont !": "Schau auf dein Handy: Dort sind deine Würfel und deine Antwort!",
+  "Remplis la barre sur ton téléphone, écoute la musique ici": "Fülle den Balken auf deinem Handy, hör hier auf die Musik",
 };
