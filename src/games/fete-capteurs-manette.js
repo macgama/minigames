@@ -307,20 +307,36 @@ export function capteursPad({ wrap, m, me, push, stop, loop, offs, alive }) {
     });
   }
 
-  // 🔦 Chasse aux fantômes : le téléphone devient une lampe de poche
+  // 🔦 Chasse aux fantômes : on penche le téléphone, la lumière va du même côté sur le grand écran
   async function fantome() {
-    const sub = hint('Vise le grand écran : penche à gauche ou à droite, lève ou baisse le téléphone.'), title = big('🔦 Éclaire les fantômes !'); let home = null, last = null, fx = 0, fy = 0;
-    const lamp = art('lampe', 'fc-lamp'), btn = h('button.btn.btn-lg', { onclick: () => { home = null; } }, '🎯 Recentrer ma lampe'); wrap.replaceChildren(title, lamp, sub, btn);
-    loop(() => { if (age() > m.ms) end('👻', 'Fin de la chasse !', {}); });
+    const title = big('🔦 Prêt ?'), sub = hint(''), dirs = ['l', 'r', 'u', 'd'].map((d) => h('i.dir', { class: d, translate: 'no' }, { l: '◀', r: '▶', u: '▲', d: '▼' }[d])), light = h('i.light'), tel = h('i.tel', h('b')), did = {};
+    const aim = h('div.fc-aim', h('div.tv', light, dirs), tel), btn = h('button.btn.btn-lg', { onclick: () => { home = null; } }, '🎯 Remettre ma lumière au milieu');
+    let home = null, x = 0, y = 0, mx = 0, my = 0, still = performance.now(); wrap.replaceChildren(title, aim, sub, btn);
+    const show = () => { light.style.left = `${50 + x * 42}%`; light.style.top = `${50 + y * 40}%`; tel.style.transform = `perspective(300px) rotateZ(${x * 32}deg) rotateX(${y * 40}deg)`; };
+    // une consigne à la fois : les flèches passent au vert quand la lumière est allée de ce côté
+    // mine : notre texte dans le titre. On compare le nœud, pas les mots, car la traduction change les mots.
+    let said = '', mine = null, hold = 0; const say = (a, b) => { if (said === a && title.firstChild === mine) return; said = a; title.textContent = a; mine = title.firstChild; sub.textContent = b; };
+    const coach = (t) => {
+      if (Math.hypot((x - mx) * 500, (y - my) * 220) > 26) { mx = x; my = y; still = t; } // même mesure que le grand écran pour la lampe qui s'endort
+      if (x < -0.5) did.l = true; if (x > 0.5) did.r = true; if (y < -0.5) did.u = true; if (y > 0.5) did.d = true;
+      if (mine && title.firstChild !== mine) { if (!hold) hold = t + 1100; if (t < hold) return; did.l = did.r = did.u = did.d = true; } hold = 0; // « Attrapé ! » reste affiché un instant, et le geste est compris
+      const step = !did.l || !did.r ? 1 : !did.u || !did.d ? 2 : 3; dirs.forEach((el, i) => { const d = 'lrud'[i]; el.classList.toggle('ok', !!did[d]); el.classList.toggle('want', !did[d] && step === (i < 2 ? 1 : 2)); }); aim.classList.toggle('asleep', t - still > 1700);
+      if (step === 1) say('Penche à gauche, puis à droite', 'Ta lumière va du même côté sur le grand écran.');
+      else if (step === 2) say('Relève le haut, puis baisse-le', 'Ta lumière monte et descend.');
+      else if (t - still > 1700) say('😴 Ta lampe s’éteint : bouge !', 'Continue de pencher le téléphone pour la rallumer.');
+      else say('👻 Cherche partout !', 'Les fantômes sont invisibles. Garde-les dans ta lumière pour les attraper.');
+    };
+    let ready = false; loop((t) => { if (age() > m.ms) return end('👻', 'Fin de la chasse !', {}); if (ready) coach(t); });
     const ok = await motion(); if (!alive()) return;
     if (ok) {
+      ready = true; still = performance.now();
       tilt((a) => {
         const p = Math.atan2(a.sy, a.z), r = Math.asin(clamp(a.sx, -1, 1)); home ||= { p, r }; const wrapA = Math.atan2(Math.sin(p - home.p), Math.cos(p - home.p)), R = 0.42;
-        last = { x: clamp((r - home.r) / R, -1, 1), y: clamp(-wrapA / R, -1, 1) }; lamp.style.transform = `rotate(${last.x * 30}deg)`; push({ x: r2(last.x), y: r2(last.y) });
+        x = clamp((r - home.r) / R, -1, 1); y = clamp(-wrapA / R, -1, 1); show(); push({ x: r2(x), y: r2(y) });
       }); return;
     }
-    btn.remove(); sub.textContent = 'Glisse le doigt pour déplacer ta lampe sur le grand écran.'; let from = null;
-    const box = zone('fc-kitchen', (type, x, y) => { if (type === 'move' && from) { fx = clamp(fx + ((x - from[0]) / box.clientWidth) * 2.2, -1, 1); fy = clamp(fy + ((y - from[1]) / box.clientHeight) * 2.2, -1, 1); push({ x: r2(fx), y: r2(fy) }); } from = type === 'up' ? null : [x, y]; }); lamp.replaceWith(box); box.append(lamp); push({ x: 0, y: 0 });
+    btn.remove(); say('👆 Glisse le doigt ici', 'Ta lumière suit ton doigt sur le grand écran. Cherche les fantômes invisibles et garde-les dedans.'); let from = null;
+    const box = zone('fc-kitchen', (type, px, py) => { if (type === 'move' && from) { x = clamp(x + ((px - from[0]) / box.clientWidth) * 2.2, -1, 1); y = clamp(y + ((py - from[1]) / box.clientHeight) * 2.2, -1, 1); show(); push({ x: r2(x), y: r2(y) }); } from = type === 'up' ? null : [px, py]; }); aim.replaceWith(box); tel.remove(); dirs.forEach((d) => d.remove()); box.append(aim); push({ x: 0, y: 0 });
   }
 
   // 🫡 Les ordres du téléphone : la même suite partout, au même moment
@@ -370,22 +386,28 @@ export function capteursPad({ wrap, m, me, push, stop, loop, offs, alive }) {
 
   // 🐌 La course d'escargots : avancer le moins possible, sans jamais s'arrêter
   function escargot() {
-    const snail = art('escargot', 'fc-snail'), ring = h('i.ring'), title = big('🐌 Pose le doigt sur l’escargot'), sub = hint('Avance vers le haut, le plus lentement possible, sans t’arrêter !');
-    let x = 0, y0 = null, mark = 0, at = 0, on = false, over = false; const WAIT = 950 * ease;
+    const snail = art('escargot', 'fc-snail'), bar = h('i'), title = big('🐌 Pose le doigt sur l’escargot'), sub = hint('Et ne le lève plus jusqu’à la fin !');
+    const START = 3500, WAIT = 950 * ease; let x = 0, y0 = null, mark = 0, at = 0, on = false, over = false, said = 0, x1 = 0, t1 = 0, fast = false;
     const out = (txt) => { if (over) return; over = true; sfx.bad(); end('💤', txt, { x: r1(x), o: 1 }); };
+    const put = (el, txt) => { if (el.dataset.txt !== txt) { el.dataset.txt = txt; el.textContent = txt; } };
+    /** Conseil du moment ; une alerte passe tout de suite et reste lisible un instant. */
+    const coach = (t, txt, alert) => { if (!alert && t - said < 600) return; if (alert) said = t; put(title, txt); };
     const H = () => track.clientHeight - 90, track = zone('fc-track', (type, px, py) => {
-      if (type === 'down') { y0 = py + (x / 100) * H(); if (!on) { on = true; at = Math.max(performance.now(), t0 + 3500); title.textContent = '🐌 Doucement…'; } }
-      if (type === 'move' && age() < 3500) { y0 = py; return; } // rien ne compte avant le départ
+      if (type === 'down') { y0 = py + (x / 100) * H(); if (!on) { on = true; at = Math.max(performance.now(), t0 + START); } }
+      if (type === 'move' && age() < START) { y0 = py; return; } // rien ne compte avant le départ
       if (type === 'move' && y0 != null) { x = clamp(Math.max(x, ((y0 - py) / H()) * 100), 0, 100); snail.style.bottom = `${10 + (x / 100) * H()}px`; }
-      if (type === 'up' && on) { if (age() > 3500) out('Tu as levé le doigt !'); else { on = false; y0 = null; } }
-    }, h('i.goal'), h('div.fc-snailbox', snail), ring);
-    wrap.replaceChildren(title, track, sub);
+      if (type === 'up' && on) { if (age() > START) out('Tu as levé le doigt !'); else { on = false; y0 = null; } }
+    }, h('div.toofar', 'Trop loin : éliminé'), h('i.up', '⬆️'), h('div.fc-snailbox', snail));
+    wrap.replaceChildren(title, h('div.fc-awake', h('span', '💤 Jauge vide : il s’endort'), h('div.fc-meter', bar)), track, sub); bar.style.width = '100%';
     loop((t) => {
       if (age() > m.ms) { if (!over) { over = true; end('🐌', 'Quel escargot !', { x: r1(x) }); } return; }
-      if (age() < 3500) { sub.textContent = `Départ dans ${Math.ceil((3500 - age()) / 1000)}…`; return; }
+      if (age() < START) { put(title, on ? '☝️ Garde le doigt posé' : '🐌 Pose le doigt sur l’escargot'); put(sub, `Départ dans ${Math.ceil((START - age()) / 1000)}…`); return; }
       if (!on) return out('Pas de doigt au départ !'); if (x - mark >= 0.5) { mark = x; at = t; }
-      const k = clamp(1 - (t - at) / WAIT, 0, 1); ring.style.width = `${k * 100}%`; track.classList.toggle('danger', k < 0.45); sub.textContent = 'Si la barre se vide, l’escargot s’endort !'; push({ x: r1(x), w: k < 0.45 ? 1 : 0 });
-      if (x >= 100) return out('Trop rapide pour un escargot !'); if (k <= 0) out('Il s’est endormi !');
+      if (!t1) t1 = t; if (t - t1 > 1000) { fast = (x - x1) * (m.ms - START) > 100 * (t - t1); x1 = x; t1 = t; } // à cette allure, il finirait tout en haut
+      const k = clamp(1 - (t - at) / WAIT, 0, 1), low = k < 0.45; bar.style.width = `${k * 100}%`; track.classList.toggle('go', x > 3); track.parentNode?.classList.toggle('fc-low', low); track.classList.toggle('danger', low);
+      if (low) coach(t, '⚠️ Avance un peu !', true); else if (fast) coach(t, '✋ Trop vite, ralentis !', true); else coach(t, '🐌 Glisse tout doucement');
+      put(sub, `Encore ${Math.ceil((m.ms - age()) / 1000)} s à tenir`); push({ x: r1(x), w: low ? 1 : 0 });
+      if (x >= 100) return out('Trop loin, trop vite !'); if (k <= 0) out('Endormi : ton doigt s’est arrêté !');
     });
   }
 
