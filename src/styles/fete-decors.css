@@ -147,6 +147,9 @@
 .lights:where(.fete-field) .grid.many { flex-wrap: wrap; gap: 4px 12px; }
 .lights:where(.fete-field) .grid.many .car { flex: 0 0 8.4cqw; }
 .lights:where(.fete-field) .car .fete-av { --s: 36cqw !important; position: absolute; left: 50%; top: 27%; transform: translate(-50%, -50%); }
+.lights:where(.fete-field) .car .stars { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); display: flex; padding: 0 5cqw; border-radius: 99px; background: #14172e; font-size: 23cqw; line-height: 1.15; }
+.lights:where(.fete-field) .car .stars i { font-style: normal; color: #59608f; }
+.lights:where(.fete-field) .car .stars i.on { color: #ffe600; }
 .lights:where(.fete-field) .car.burnt { filter: grayscale(1); opacity: 0.65; }
 .lights:where(.fete-field) .car .badge { top: -14px; right: 0; font-size: 28px; }
 .lights:where(.fete-field).won .word { top: 9%; z-index: 4; display: grid; justify-items: center; gap: 4px; }

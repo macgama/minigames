@@ -27,6 +27,7 @@ function slowNet({ lag, skew }) {
 
 async function run(id) {
   const context = await browser.newContext({ locale: 'fr-FR' }); context.setDefaultTimeout(12000); const js = [], host = await context.newPage();
+  await context.route((u) => !/localhost|127\.0\.0\.1/.test(u.host), (r) => r.abort()); // sans la boutique : tous les jeux au choix
   host.on('pageerror', (e) => js.push(e.message)); await host.setViewportSize({ width: 1366, height: 768 }); await host.addInitScript(slowNet, { lag: 0, skew: 0 });
   await host.goto(BASE + '?relay=off&peer=off#/jeu/mode-fete'); await host.locator('.intro-card button.btn-primary').first().click();
   const [label, how] = SPEED[id] || EXACT[id];
