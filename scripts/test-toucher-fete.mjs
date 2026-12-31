@@ -51,7 +51,7 @@ async function run(id) {
     if (id === 'peche') { info = await (await host.waitForFunction(() => /.* sort le plus gros.*/.exec(document.querySelector('.fete .big-msg')?.textContent || '')?.[0])).jsonValue(); ok = info.startsWith('Léa'); }
   } else {
     // départ commun : la manette de Tom, presque sans retard, passe au gros bouton
-    await pads[1].locator('.fete-tap').waitFor({ timeout: 25000 }); const t = await host.evaluate(() => window.realNow()) + (id === 'rhythm' ? 780 : 0);
+    await pads[1].locator('.fete-tap').waitFor({ timeout: 25000 }); const t = await host.evaluate(() => window.realNow()) + (id === 'rhythm' ? 2980 : 0);
     await Promise.all(pads.map((p) => p.evaluate(({ t, how }) => how.forEach((x) => window.tapAt(t + x)), { t, how })));
     if (id === 'tour') {
       await wait(5500); const w = await host.evaluate(() => [...document.querySelectorAll('.fete-towers .blocks')].map((b) => [...b.querySelectorAll('.block:not(.mover)')].filter((x) => !x.getAnimations().length).map((x) => parseFloat(x.style.width))));
