@@ -11980,6 +11980,7 @@ export default {
   "{0} a mis {1} dans le brouillard": "{0} hat {1} in Nebel gehüllt",
   // src/games/fete-capteurs-manette.js
   "🎂 SOUFFLE !": "🎂 PUSTE!",
+  "Ton souffle ne fait rien ? Frotte le gâteau avec ton doigt.": "Dein Pusten bewirkt nichts? Reib mit dem Finger über den Kuchen.",
   "Souffle sur le bas du téléphone, là où tu parles.": "Puste unten auf das Handy, da, wo du hineinsprichst.",
   "🎂 FROTTE VITE !": "🎂 REIB SCHNELL!",
   "Frotte le gâteau avec ton doigt pour éteindre les bougies.": "Reib mit dem Finger über den Kuchen, um die Kerzen auszumachen.",

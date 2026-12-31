@@ -12004,6 +12004,7 @@ export default {
   "{0} a mis {1} dans le brouillard": "{0} ha metido a {1} en la niebla",
   // src/games/fete-capteurs-manette.js
   "🎂 SOUFFLE !": "🎂 ¡SOPLA!",
+  "Ton souffle ne fait rien ? Frotte le gâteau avec ton doigt.": "¿Tu soplido no hace nada? Frota la tarta con el dedo.",
   "Souffle sur le bas du téléphone, là où tu parles.": "Sopla en la parte baja del teléfono, por donde hablas.",
   "🎂 FROTTE VITE !": "🎂 ¡FROTA RÁPIDO!",
   "Frotte le gâteau avec ton doigt pour éteindre les bougies.": "Frota la tarta con el dedo para apagar las velas.",

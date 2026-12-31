@@ -89,7 +89,7 @@ import { EPREUVES_PLATEAU, plateau } from './fete-plateau.js';
 import { directScene, limitOf } from './fete-direct.js';
 import { moodOf } from './fete-decors-jeux.js';
 import { miniPad, motionBox, micBox } from './fete-manette.js';
-import { closeMic } from '../core/mic.js';
+import { askMic, closeMic } from '../core/mic.js';
 import { EPREUVES_CAPTEURS, capteurs } from './fete-capteurs.js';
 import { reactionLayer, reactionBar } from './fete-reactions.js';
 import { mineScene, beamMeter, BEAMS } from './fete-mine.js';
@@ -1897,9 +1897,9 @@ export function controller(root, params) {
   const helpButton = () => h('button.btn.btn-sm.fete-help-pad', { 'aria-pressed': String(!!me.help), onclick: () => { net.send({ type: 'help', id, on: !me.help }); vibrate(10); } }, me.help ? '⏳ Coup de pouce activé' : '⏳ Trop rapide ? Coup de pouce');
   const home = () => wrap.replaceChildren(mine(130), h('div.big-msg', photo ? 'Superbe !' : 'C’est bon !'), h('p.muted', { style: { margin: 0 } }, 'Regarde le grand écran, la partie va commencer.'), ...photoButtons(), helpButton());
   // ——— Règles, fin d'épreuve, fin de soirée ———
-  const goBtn = (txt) => {
+  const goBtn = (txt, mic) => {
     // petit délai : on évite de lancer sans le vouloir en tapant encore
-    const b = h('button.btn.btn-primary.btn-lg.btn-block', { disabled: true, style: { maxWidth: '360px', minHeight: '76px', fontSize: '22px' }, onclick: () => { b.disabled = true; vibrate(20); net.send({ type: 'go', id }); } }, txt);
+    const b = h('button.btn.btn-primary.btn-lg.btn-block', { disabled: true, style: { maxWidth: '360px', minHeight: '76px', fontSize: '22px' }, onclick: async () => { b.disabled = true; vibrate(20); if (mic) await askMic(); /* sans l'accord, on lance quand même : jeu au doigt */ if (b.isConnected) net.send({ type: 'go', id }); } }, txt);
     setTimeout(() => { b.disabled = false; }, 1200);
     return b;
   };
@@ -1942,7 +1942,7 @@ export function controller(root, params) {
     const mineToGo = m.boss === id || m.boss === '*';
     wrap.replaceChildren(m.final ? h('div.fete-final', '🔥 POINTS DOUBLÉS') : '', h('div.ic', { style: { fontSize: '60px', lineHeight: 1.1 } }, m.icon), h('div.big-msg', { style: { fontSize: '28px' } }, m.name),
       h('div.panel.how', { style: { padding: '16px 18px', fontSize: '18px', lineHeight: 1.4, maxWidth: '420px' } }, m.how), m.motion ? motionBox() : '', m.mic ? micBox() : '',
-      mineToGo ? goBtn('▶ Lancer l’épreuve') : h('p.muted', `Lis bien les règles ! ${m.bossName || '…'} lance l’épreuve.`),
+      mineToGo ? goBtn('▶ Lancer l’épreuve', m.mic) : h('p.muted', `Lis bien les règles ! ${m.bossName || '…'} lance l’épreuve.`),
       mineToGo ? h('p.faint', { style: { margin: 0 } }, 'Attends que tout le monde ait lu les règles.') : '', bonusBox, photo ? '' : h('button.btn.btn-sm', { onclick: camera }, '📸 Prendre ma photo'), helpButton(), ...(m.boss === id ? bossButtons() : []));
     paintBonus();
   };
