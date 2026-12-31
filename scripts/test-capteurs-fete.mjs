@@ -12,7 +12,8 @@ const ALL = ['bougies', 'bille', 'crepe', 'verre', 'maracas', 'degaine', 'statue
 const wanted = process.argv[2] ? process.argv[2].split(',') : ALL;
 
 // faux micro : 2 s de souffle, 0,7 s de silence
-const wav = (() => { const R = 16000, n = Math.round(R * 2.7), b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(R, 24); b.writeUInt32LE(R * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); let v = 0; for (let i = 0; i < n; i++) { v = v * 0.9 + (Math.random() - 0.5) * (i < R * 2 ? 0.5 : 0.002); b.writeInt16LE(Math.max(-32000, Math.min(32000, v * 32000)), 44 + i * 2); } const f = mkdtempSync(tmpdir() + '/souffle-') + '/souffle.wav'; writeFileSync(f, b); return f; })();
+const VOL = Number(process.env.VOL || 1); // VOL=0.03 : micro très faible ; VOL=0 : micro muet ; PROMPT=1 : micro pas encore autorisé
+const wav = (() => { const R = 16000, n = Math.round(R * 2.7), b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(R, 24); b.writeUInt32LE(R * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); let v = 0; for (let i = 0; i < n; i++) { v = v * 0.9 + (Math.random() - 0.5) * (i < R * 2 ? 0.5 : 0.002) * VOL; b.writeInt16LE(Math.max(-32000, Math.min(32000, v * 32000)), 44 + i * 2); } const f = mkdtempSync(tmpdir() + '/souffle-') + '/souffle.wav'; writeFileSync(f, b); return f; })();
 
 /** Dans la page du téléphone : capteurs et doigts pilotés en lisant l'écran, comme un joueur. */
 function robot({ kind, skill }) {
@@ -30,7 +31,7 @@ function robot({ kind, skill }) {
   const rub = (t) => { const [w, h] = size(); if (!st.rub) { st.rub = true; point('pointerdown', w / 2, h / 2); } point('pointermove', w / 2 + Math.sin(t / 40) * w * 0.4, h / 2 + Math.cos(t / 55) * h * 0.3); };
   const unrub = () => { if (st.rub) { st.rub = false; point('pointerup', 5, 5); } };
   const G = {
-    bougies(t) { if (touch) (t % 3000 < 2300 ? rub(t) : unrub()); },
+    bougies(t) { $('.fc-zone ~ .fete-motion .btn')?.click(); if (touch || /ne fait rien/.test($('.fc-zone + .muted')?.textContent)) (t % 3000 < 2300 ? rub(t) : unrub()); }, // bouton du micro, ou doigt si le souffle ne fait rien
     bille(t) {
       const b = $('.ball'), s = $('.star'); if (!b || !s) return; const p = (e, k) => parseFloat(e.style[k]), dx = p(s, 'left') - p(b, 'left'), dy = (p(s, 'top') - p(b, 'top')) * 1.3, vx = p(b, 'left') - (st.lx ?? 50), vy = (p(b, 'top') - (st.ly ?? 50)) * 1.3; st.lx = p(b, 'left'); st.ly = p(b, 'top');
       st.t0 ||= t; if (t - st.t0 < 1500) return; const c = (v, m) => Math.max(-m, Math.min(m, v)), ax = c(dx * 0.012 - vx * 0.35, 0.35 * skill), ay = c(dy * 0.012 - vy * 0.35, 0.28 * skill);
@@ -81,7 +82,7 @@ function robot({ kind, skill }) {
 const browser = await pw.chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-audio-capture=${wav}`, '--autoplay-policy=no-user-gesture-required', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
 let bad = 0;
 async function run(id) {
-  const context = await browser.newContext({ deviceScaleFactor: Number(process.env.SCALE || 1), locale: LANG === 'en' ? 'en-GB' : 'fr-FR', permissions: ['microphone'] }), js = [], host = await context.newPage(); await host.setViewportSize({ width: 1366, height: 768 }); host.on('pageerror', (e) => js.push(e.stack));
+  const context = await browser.newContext({ deviceScaleFactor: Number(process.env.SCALE || 1), locale: LANG === 'en' ? 'en-GB' : 'fr-FR', permissions: ['microphone'] }), js = []; await context.route(/\/minigames\/shop\//, (q) => q.abort()); /* boutique fermée : tous les jeux au choix */ const host = await context.newPage(); await host.setViewportSize({ width: 1366, height: 768 }); host.on('pageerror', (e) => js.push(e.stack));
   const q = `?relay=off&peer=off&lang=${LANG}`;
   await host.goto(`${BASE}${q}#/jeu/mode-fete`); await host.locator('.intro-card button.btn-primary').first().click(); await host.waitForSelector('.fete-valid');
   await host.evaluate(async (g) => { const { EPREUVES } = await import('/src/games/mode-fete.js'), { icon, name } = EPREUVES.find((e) => e.id === g), l = [...document.querySelectorAll('.fete-pick')].filter((x) => x.textContent.includes(icon)); (l.find((x) => x.textContent.endsWith(name)) || l[0]).click(); document.querySelector('.fete-valid button').click(); }, id);
@@ -96,7 +97,7 @@ async function run(id) {
       addEventListener(t, f, o) { super.addEventListener(t, (e) => setTimeout(() => f(e), lag), o); }
     }; }, Number(process.env.LAG));
     if (process.env.LAG) await p.addInitScript(() => { window.__feu = []; let was; setInterval(() => { const is = document.querySelector('.fete-pad .big-msg')?.textContent === 'FEU !'; if (is && !was) window.__feu.push(Date.now()); was = is; }, 4); });
-    await p.addInitScript(robot, { kind: kind === 'none' ? 'android' : kind, skill }); if (kind === 'none') await p.addInitScript(() => { navigator.permissions.query = () => Promise.resolve({ state: 'denied' }); });
+    await p.addInitScript(robot, { kind: kind === 'none' ? 'android' : kind, skill }); if (process.env.PROMPT && kind !== 'touch') await p.addInitScript(() => { navigator.permissions.query = () => Promise.resolve({ state: 'prompt' }); }); if (kind === 'none') await p.addInitScript(() => { navigator.permissions.query = () => Promise.resolve({ state: 'denied' }); });
     await p.goto(`${BASE}${q}#/manette?room=${room}`); await p.locator('input.input').fill(name); await p.locator('.fete-pad button.btn-primary, .fete-pad button').filter({ hasText: /^(Rejoindre|Join)/ }).first().click(); if (kind !== 'none') await p.evaluate((g) => window.__play(g), id); pads.push(p);
   }
   if (FULL) await host.evaluate(([room, n]) => { const bc = new BroadcastChannel('mg-party-' + room), N = ['Léonie', 'Tom', 'Maximilien', 'Lou', 'Noé', 'Jade', 'Hugo', 'Emma', 'Liam', 'Mia', 'Eva', 'Sam'].slice(0, n), say = (m) => bc.postMessage({ ...m, mid: Math.random().toString(36).slice(2) }); N.forEach((name, i) => { say({ type: 'join', id: 'c-f' + i, name, dev: 'c-f' + i }); setInterval(() => say({ type: 'alive', id: 'c-f' + i, dev: 'c-f' + i }), 4000); }); }, [room, FULL]);

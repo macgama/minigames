@@ -16897,6 +16897,7 @@ export default {
   "Regarde le grand écran, la course continue.": "Look at the big screen, the race goes on.",
   // jeux de capteurs (bougies, bille, crêpe…)
   "🎂 SOUFFLE !": "🎂 BLOW!",
+  "Ton souffle ne fait rien ? Frotte le gâteau avec ton doigt.": "Your breath does nothing? Rub the cake with your finger.",
   "Souffle sur le bas du téléphone, là où tu parles.": "Blow on the bottom of the phone, where you speak.",
   "🎂 FROTTE VITE !": "🎂 RUB FAST!",
   "Frotte le gâteau avec ton doigt pour éteindre les bougies.": "Rub the cake with your finger to put the candles out.",

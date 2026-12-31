@@ -11983,6 +11983,7 @@ export default {
   "{0} a mis {1} dans le brouillard": "{0} ha mandato {1} nella nebbia",
   // src/games/fete-capteurs-manette.js
   "🎂 SOUFFLE !": "🎂 SOFFIA!",
+  "Ton souffle ne fait rien ? Frotte le gâteau avec ton doigt.": "Il tuo soffio non fa niente? Strofina la torta con il dito.",
   "Souffle sur le bas du téléphone, là où tu parles.": "Soffia sulla parte bassa del telefono, dove parli.",
   "🎂 FROTTE VITE !": "🎂 STROFINA VELOCE!",
   "Frotte le gâteau avec ton doigt pour éteindre les bougies.": "Strofina la torta con il dito per spegnere le candeline.",

@@ -8,7 +8,7 @@ import '../styles/fete-capteurs.css';
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { onTilt, hasMotion } from '../core/motion.js';
-import { openMic, closeMic } from '../core/mic.js';
+import { openMic, closeMic, askMic, micReady, canMic } from '../core/mic.js';
 import { GATEAUX, BOUGIES, BILLE, plateauBille, VERRES, niveaux, verrePts, temps, tempsMs, FEU, duels, danses, TICKETS, tickets, ticketPts, doigtes, tailles, taille0, TAILLE_MS, ORDRES, ordres, ordresMs } from './fete-capteurs-suites.js';
 import { DESSINS, balle } from './fete-capteurs-dessins.js';
 
@@ -37,14 +37,23 @@ export function capteursPad({ wrap, m, me, push, stop, loop, offs, alive }) {
     const title = big('🎂 SOUFFLE !'), sub = hint('Souffle sur le bas du téléphone, là où tu parles.'), cake = h('div.fc-cake');
     let n = 0, before = 0, lit = [], p = 0, calm = 0, hold = 0;
     const serve = () => { lit = Array.from({ length: GATEAUX[n] }, () => { const el = h('i.candle', h('b')); return { el, on: true }; }); cake.replaceChildren(h('div.candles', lit.map((c) => c.el)), art('gateau')); };
-    wrap.replaceChildren(title, cake, sub); serve(); offs.push(closeMic);
-    const mic = await openMic(); if (!alive()) return;
-    let force;
-    if (mic) force = mic;
+    // le doigt marche dès le départ sans micro, et prend le relais si le micro n'entend rien
+    const r = rub(), box = zone('', r.on, cake), ask = h('div.fete-motion');
+    let mic = null, finger = false, deaf = 0;
+    const blow = () => { title.textContent = '🎂 SOUFFLE !'; sub.textContent = 'Souffle sur le bas du téléphone, là où tu parles.'; };
+    const plug = async () => { const f = await openMic(); if (!alive()) { closeMic(); return; } if (!f) return; mic = f; ask.replaceChildren(); blow(); };
+    const force = (dt) => {
+      const f = mic ? mic(dt) : 0, g = clamp((r.get(dt) - 250) / 1500, 0, 1);
+      deaf = f > 0.2 ? Math.max(0, deaf - dt * 2) : deaf + dt;
+      if (!finger && deaf > 4) { finger = true; sub.textContent = 'Ton souffle ne fait rien ? Frotte le gâteau avec ton doigt.'; }
+      return finger ? Math.max(f, g) : f;
+    };
+    wrap.replaceChildren(title, box, sub, ask); serve(); offs.push(closeMic);
+    const ready = await micReady(); if (!alive()) return;
+    if (ready) plug();
     else {
-      const r = rub(); force = (dt) => clamp((r.get(dt) - 250) / 1500, 0, 1);
-      title.textContent = '🎂 FROTTE VITE !'; sub.textContent = 'Frotte le gâteau avec ton doigt pour éteindre les bougies.';
-      const box = zone('', r.on); cake.replaceWith(box); box.append(cake);
+      finger = true; title.textContent = '🎂 FROTTE VITE !'; sub.textContent = 'Frotte le gâteau avec ton doigt pour éteindre les bougies.';
+      if (canMic()) ask.replaceChildren(h('button.btn', { onclick: async () => { if (await askMic()) plug(); else ask.replaceChildren(); } }, '🎤 Autoriser le micro'));
     }
     const turn = (c, on) => { c.on = on; c.el.classList.toggle('out', !on); };
     loop((t, dt) => {
