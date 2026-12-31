@@ -284,6 +284,7 @@ await Promise.all(Array.from({ length: Number(process.env.JOBS || 7) }, async ()
   for (let job; (job = jobs.shift());) {
     const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, locale: 'fr-FR' }), page = await context.newPage();
     const js = []; page.on('pageerror', (e) => js.push(e.stack || e.message));
+    await context.route((u) => !/localhost|127\.0\.0\.1/.test(u.host), (r) => r.abort()); // sans la boutique : tous les jeux au choix
     await page.addInitScript(fastClock, SPEED);
     await page.goto(BASE + '?relay=off&peer=off#/jeu/mode-fete');
     await page.locator('.intro-card button.btn-primary').first().click(); await page.waitForSelector('.fete-valid');

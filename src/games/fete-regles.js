@@ -49,7 +49,7 @@ const face3 = (f) => h('span.trio', f(0, 1), f(1, 1), f(2, 1));
 
 const RULES = {
   race: (c) => ['', [tapper(), 'Tape le plus vite possible'], [tv(both(art(ART.ROCKET(ROUGE), 1.7, 'fly'), e('🌙', 0.8)), 'night'), 'Chaque tap fait avancer ta fusée'], [both(c.face(0, 1.3), e('🏁', 1.2)), 'Le premier sur la Lune gagne', 'ok']],
-  reflex: () => ['3 manches', [tv(h('i.lamp.red')), 'Feu rouge : attends…'], [both(tv(h('i.lamp.green')), tapper()), 'Feu vert : tape vite !', 'ok'], [both(h('i.lamp.red'), tapper()), 'Trop tôt : grillé !', 'ko']],
+  reflex: () => ['3 victoires', [both(tv(h('i.lamp.red')), quiet()), 'Feu rouge : attends, sinon grillé !', 'ko'], [both(tv(h('i.lamp.green')), tapper()), 'Feu vert : le plus rapide gagne la manche', 'ok'], [both(e('⭐', 0.9), e('⭐', 0.9), e('⭐', 0.9)), 'Le premier à 3 manches gagne', 'ok']],
   count: () => ['3 manches', [both(tv(e('🐑', 1), 'grass'), tapper()), 'Un mouton passe : tape une fois', 'ok'], [both(tv(e('🐷', 1), 'grass'), quiet()), 'Un autre animal : ne tape pas', 'ko'], [tv(both(e('🐑', 0.9), e('↩️', 0.6)), 'grass'), 'Un demi-tour ne compte qu’une fois']],
   quiz: (c) => ['5 questions', [tv(big('?')), 'Lis la question sur le grand écran'], answer(1), fast(c)],
   fake: (c) => ['6 affirmations', [tv(e('🗞️', 1.1)), 'Une info étonnante s’affiche'], [stack([['✓', VERT], ['✕', ROUGE]]), 'Vraie ou fausse ? Choisis'], fast(c)],
