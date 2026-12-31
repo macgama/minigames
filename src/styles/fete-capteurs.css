@@ -12,6 +12,7 @@
 .fc-meter i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: inherit; background: linear-gradient(90deg, #ffc53d, #21c56b); }
 .fc-cake { display: grid; width: min(80vw, 44vh, 340px); }
 .fete-pad .fc-cake { padding-top: 40px; }
+.fc-zone > .fc-cake { margin: 0 auto; }
 .fc-cake .candles { display: flex; justify-content: space-evenly; padding: 0 9%; margin-bottom: -9%; z-index: 1; }
 .fc-cake .candle { position: relative; width: 5%; aspect-ratio: 0.22; border-radius: 4px; background: repeating-linear-gradient(135deg, #3a8bff 0 6px, #fff 6px 12px); }
 .fc-cake .candle b { position: absolute; left: 50%; bottom: 92%; width: 170%; aspect-ratio: 0.62; border-radius: 50% 50% 50% 50% / 70% 70% 30% 30%; background: radial-gradient(circle at 50% 78%, #fff 0 14%, #ffe600 30%, #ff8a00 72%); transform: translateX(-50%) skewX(calc(var(--w, 0) * -34deg)); transform-origin: 50% 100%; }
