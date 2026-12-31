@@ -160,7 +160,7 @@ export const EPREUVES = [
   { id: 'balloon', icon: '🎈', name: 'Ballon gourmand', how: 'Chaque tap gonfle ton ballon, plus il est gros plus il rapporte. S’il éclate : 0 point ! La limite secrète est la même pour tous et le ballon tremble quand elle approche. Si tu arrêtes de taper un instant, il est noué. 3 manches.' },
   { id: 'gauge', icon: '🎯', name: 'Stop la jauge', how: 'Un curseur va et vient : tapez quand il est dans la zone verte, de plus en plus petite. 5 manches.' },
   { id: 'simon', icon: '🙅', name: 'Ne tape PAS !', how: 'TAPE ! = tapez vite. NE TAPE PAS ! = surtout pas. Une erreur et vous êtes éliminé.' },
-  { id: 'rhythm', icon: '🥁', name: 'Dans le rythme', how: 'Tapez sur chaque temps du métronome… puis continuez quand il se tait. Le plus régulier gagne.' },
+  { id: 'rhythm', icon: '🥁', name: 'Dans le rythme', how: 'Tapez sur votre téléphone à chaque coup de tambour, dès le premier. Le son se coupe ? Continuez au même rythme ! Le plus régulier gagne.' },
   { id: 'blind', icon: '🔢', name: 'Compteur aveugle', how: 'Tapez exactement le nombre de fois demandé avant la fin du temps, sans compteur.' },
   { id: 'nerves', icon: '😬', name: 'Nerfs d’acier', how: 'La bombe explose à un moment secret. Tapez le plus tard possible… mais avant l’explosion !' },
   { id: 'higher', icon: '🃏', name: 'Plus ou moins', how: 'La carte suivante sera-t-elle plus haute ou plus basse ? Une erreur et vous êtes éliminé.' },
@@ -1413,16 +1413,20 @@ export default {
     // 🥁 Dans le rythme : 8 temps montrés, 8 temps à l'aveugle
     async function rhythmGame() {
       const BEAT = calm(650, 1.3), taps = new Map([...players.values()].map((p) => [p, []]));
-      const stage = drumScene([...players.values()]); let blind = false;
-      const info = h('p.muted', 'Écoutez le tempo…');
-      scene.replaceChildren(banner('🥁 Dans le rythme'), stage.el, info, localPads());
-      padState({ phase: 'play', label: '🥁 Tape en rythme !' });
-      await ctx.wait(800); if (!ctx.alive) return [];
+      const stage = drumScene([...players.values()]); let blind = false, called = false;
+      // sans consigne, on croit devoir seulement écouter les premiers coups : on dit tout de suite de taper, et où
+      const tel = [...players.values()].some((p) => !p.local), info = h('p.fc-msg', 'Un coup de tambour = tape une fois. Prêts ?');
+      const title = banner(tel ? '📱 Tapez sur votre téléphone dès le premier coup !' : '🥁 Tapez dès le premier coup !');
+      const idle = () => here().filter((p) => !taps.get(p)?.length), call = () => { const l = idle(); info.replaceChildren(...(l.length ? mix('👋 À toi de taper : {0}', faces(l, 34, true)) : ['👏 Tout le monde tape, continuez !'])); };
+      scene.replaceChildren(title, stage.el, info, localPads());
+      padState({ phase: 'play', label: '🥁 Tape ici à chaque coup de tambour !' });
+      await ctx.wait(calm(3000)); if (!ctx.alive) return [];
       const t0 = performance.now();
-      onTap = (p, age) => { taps.get(p).push(performance.now() - age - t0); if (!blind) stage.hop(p); }; // dans le noir, personne ne voit le rythme des autres
+      onTap = (p, age) => { taps.get(p).push(performance.now() - age - t0); if (!blind) { stage.hop(p); if (called) call(); } }; // dans le noir, personne ne voit le rythme des autres
       for (let b = 0; b < 16; b++) {
         if (b < 8) { sfx.count(); stage.beat(); }
-        if (b === 8) { blind = true; stage.dark(); info.textContent = '🤫 Continuez sans le son ni la lumière !'; }
+        if (b === 3) { called = true; call(); const l = idle().filter((p) => !p.local); if (l.length) padState({ phase: 'play', label: '🥁 Tape ici à chaque coup de tambour !', per: Object.fromEntries(l.map((p) => [p.id, '👇 TAPE ICI À CHAQUE COUP !'])) }); }
+        if (b === 8) { blind = true; stage.dark(); title.textContent = '🤫 Continuez de taper au même rythme !'; info.textContent = 'Plus de son ni de lumière : gardez le tempo dans votre tête'; padState({ phase: 'play', label: '🤫 Continue de taper au même rythme !' }); }
         await ctx.wait(Math.max(0, t0 + (b + 1) * BEAT - performance.now())); if (!ctx.alive) return [];
       }
       await ctx.wait(300); onTap = null;

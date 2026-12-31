@@ -26,7 +26,7 @@ function slowNet({ lag, skew }) {
 }
 
 async function run(id) {
-  const context = await browser.newContext({ locale: 'fr-FR' }); context.setDefaultTimeout(12000); const js = [], host = await context.newPage();
+  const context = await browser.newContext({ locale: 'fr-FR' }); context.setDefaultTimeout(12000); await context.route(/\/minigames\/shop\//, (q) => q.abort()); /* boutique fermée : tous les jeux au choix */ const js = [], host = await context.newPage();
   host.on('pageerror', (e) => js.push(e.message)); await host.setViewportSize({ width: 1366, height: 768 }); await host.addInitScript(slowNet, { lag: 0, skew: 0 });
   await host.goto(BASE + '?relay=off&peer=off#/jeu/mode-fete'); await host.locator('.intro-card button.btn-primary').first().click();
   const [label, how] = SPEED[id] || EXACT[id];
@@ -50,7 +50,7 @@ async function run(id) {
     if (id === 'peche') { info = await (await host.waitForFunction(() => /.* sort le plus gros.*/.exec(document.querySelector('.fete .big-msg')?.textContent || '')?.[0])).jsonValue(); ok = info.startsWith('Léa'); }
   } else {
     // départ commun : la manette de Tom, presque sans retard, passe au gros bouton
-    await pads[1].locator('.fete-tap').waitFor({ timeout: 25000 }); const t = await host.evaluate(() => window.realNow()) + (id === 'rhythm' ? 780 : 0);
+    await pads[1].locator('.fete-tap').waitFor({ timeout: 25000 }); const t = await host.evaluate(() => window.realNow()) + (id === 'rhythm' ? 2980 : 0);
     await Promise.all(pads.map((p) => p.evaluate(({ t, how }) => how.forEach((x) => window.tapAt(t + x)), { t, how })));
     if (id === 'tour') {
       await wait(5500); const w = await host.evaluate(() => [...document.querySelectorAll('.fete-towers .blocks')].map((b) => [...b.querySelectorAll('.block:not(.mover)')].filter((x) => !x.getAnimations().length).map((x) => parseFloat(x.style.width))));
