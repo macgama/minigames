@@ -164,7 +164,7 @@ function referee({ ids, opt }) {
         const f = () => { if (e !== E || S !== mine) return; if (!document.querySelector('.fete-field.dive')) return requestAnimationFrame(f); o.slice(0, 3).forEach((i, n) => { later(() => tap(bots[i]), 30 + n * 300); add(bots[i], slow ? 2 : 3 - n); }); tap(bots[o[3]]); }; f();
       }
       if (E.id === 'gauge') bots.forEach((b) => later(() => tap(b), 100 + rnd(1500)));
-      if (E.id === 'rhythm') { E.beat = mix([20, 120, 240, -1]); bots.forEach((b) => { const e = E.beat[b.i]; E.sc[b.i] = e < 0 ? 1 : 1000 - e; if (e < 0) every(b, 100, 112); }); } // un joueur tape sans arrêt
+      if (E.id === 'rhythm' && !E.beat) { E.beat = mix([20, 120, 240, -1]); bots.forEach((b) => { const e = E.beat[b.i]; E.sc[b.i] = e < 0 ? 1 : 1000 - e; if (e < 0) every(b, 100, 190); }); } // un joueur tape sans arrêt ; l'état « play » revient en cours d'épreuve, les décalages ne changent pas
       if (E.id === 'bomb') { const who = bots.find((b) => m.per[b.id]); E.hold = who; const mine = m; if (who && who.i) later(() => { if (S === mine) tap(who); }, 200 + rnd(500)); if (!who) say('bombe donnée à un absent'); }
     }
     /** Fin d'épreuve : valeur attendue par joueur (plus grand = mieux, null = rien). */
@@ -236,7 +236,7 @@ function referee({ ids, opt }) {
       if (!E || E.done || !scene()) return; const t = scene().textContent; if (t === lastTxt) return; const old = lastTxt; lastTxt = t;
       if (E.id === 'memo' && S?.phase === 'pause') { const c = '▲◆●■'.indexOf(t.slice(-1)); if (c >= 0 && t.includes('Mémorisez')) E.seen.push(c); }
       // 9e temps : le son se coupe, chacun continue avec son décalage
-      if (E.id === 'rhythm' && t.includes('Continuez sans') && !old.includes('Continuez sans')) bots.forEach((b) => { for (let k = 0; k < 8 && E.beat[b.i] > 0; k++) later(() => tap(b), k * (slow ? 845 : 650) + E.beat[b.i]); });
+      if (E.id === 'rhythm' && t.includes('Continuez de taper') && !old.includes('Continuez de taper')) bots.forEach((b) => { for (let k = 0; k < 8 && E.beat[b.i] > 0; k++) later(() => tap(b), k * (slow ? 845 : 650) + E.beat[b.i]); });
       if (E.id === 'simon') {
         const sg = (s) => (/TAPE PAS !/.test(s.replace('Ne tape PAS !', '')) ? 'no' : /TAPE !/.test(s) ? 'go' : ''), a = sg(old), b = sg(t);
         if (b && b !== a) { E.round++; E.sign = b; E.tapped = new Set(); E.alive.forEach((x) => { const err = Math.random() < 0.15; if ((b === 'go') !== err) { E.tapped.add(x); later(() => tap(x), 60 + rnd(200)); } }); }
