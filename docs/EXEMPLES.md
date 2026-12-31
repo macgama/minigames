@@ -16,6 +16,8 @@ node scripts/film/film.mjs manque                               # tous les jeux 
 JOBS=3 node scripts/film/film.mjs all en                        # tous, en anglais
 ```
 
+Un jeu nouveau ou changé se filme dans les cinq langues (fr, en, de, it, es) : relance la commande avec chaque langue.
+
 Regarde toujours la planche `KEEP/<jeu>.jpg` : le film doit montrer le bon geste et son résultat.
 
 - `coupes.mjs` : le moment à garder, et les variables du jeu montrées au robot.

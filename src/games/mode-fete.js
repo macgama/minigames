@@ -559,7 +559,7 @@ export default {
       /** Bouton d'une épreuve ou d'un jeu : numéro d'ordre, ou coche quand la soirée pioche au hasard. */
       const pickBtn = (id, title, txt, extra = '') => {
         const n = picked.indexOf(id) + 1;
-        return h('button.btn.btn-sm.fete-pick', { title, class: unfit(id) ? 'unfit' : '', 'aria-pressed': String(n > 0), onclick: () => toggle(id) }, n ? h('b', mix || everything || draw ? '✓' : `${n}.`) : '', h('span', txt), extra);
+        return h('button.btn.btn-sm.fete-pick', { 'data-id': id, title, class: unfit(id) ? 'unfit' : '', 'aria-pressed': String(n > 0), onclick: () => toggle(id) }, n ? h('b', mix || everything || draw ? '✓' : `${n}.`) : '', h('span', txt), extra);
       };
       // Une famille : son titre, combien sont choisies, et un bouton pour tout prendre ou tout enlever ; elle s'ouvre d'un clic
       const epIds = EPREUVES.map((E) => E.id), packs = session.packs ||= new Set();

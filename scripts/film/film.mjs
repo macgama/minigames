@@ -28,6 +28,8 @@ const estJeu = (id) => existsSync(join(ROOT, `src/games/${id}.js`));
 
 /** Images de la page, horodatées. */
 async function shoot(page, dir) {
+  // un point invisible qui clignote : sans rien qui bouge, Chrome peut garder pour lui la dernière image et le film reste figé
+  await page.evaluate(() => { const i = document.createElement('i'); i.style.cssText = 'position:fixed;right:0;bottom:0;width:2px;height:2px;z-index:99999;pointer-events:none;background:#000'; document.body.append(i); let on = 0; setInterval(() => { i.style.background = (on ^= 1) ? '#010101' : '#000'; }, 400); });
   mkdirSync(dir, { recursive: true }); const c = await page.context().newCDPSession(page), list = []; let i = 0;
   c.on('Page.screencastFrame', (e) => { const f = join(dir, `${String(i++).padStart(5, '0')}.jpg`); writeFileSync(f, Buffer.from(e.data, 'base64')); list.push([e.metadata.timestamp * 1000, f]); c.send('Page.screencastFrameAck', { sessionId: e.sessionId }).catch(() => {}); });
   await c.send('Page.startScreencast', { format: 'jpeg', quality: 90, everyNthFrame: 1 });
@@ -40,23 +42,23 @@ async function play(browser, id) {
   try {
     await context.route((u) => !/localhost|127\.0\.0\.1/.test(u.host), (r) => r.abort()); // sans la boutique : tous les jeux au choix
     // quelques variables internes des jeux sont montrées au robot, pour qu'il joue bien
-    for (const [file, list] of Object.entries(RETOUCHES)) if (!estJeu(file) || file === 'mode-fete' || file.startsWith('fete-')) await context.route((u) => u.pathname === `/src/games/${file}.js`, async (r) => { const res = await r.fetch(); let b = await res.text(); for (const [a, z] of list) { if (!b.includes(a)) throw new Error(`retouche introuvable dans ${file} : ${a}`); b = b.replace(a, () => z); } await r.fulfill({ response: res, body: b }); });
+    for (const [file, list] of Object.entries(RETOUCHES)) if (!estJeu(file) || file === 'mode-fete' || file.startsWith('fete-')) await context.route((u) => u.pathname === `/src/games/${file}.js`, async (r) => { const res = await r.fetch({ maxRetries: 3 }); let b = await res.text(); for (const [a, z] of list) { if (!b.includes(a)) throw new Error(`retouche introuvable dans ${file} : ${a}`); b = b.replace(a, () => z); } await r.fulfill({ response: res, body: b }); });
     // et chaque jeu joué sur téléphone laisse lire ses variables : window.__e('code')
-    if (estJeu(id)) await context.route((u) => u.pathname === `/src/games/${id}.js`, async (r) => { const res = await r.fetch(); let b = await res.text(); for (const [a, z] of RETOUCHES[id] || []) { if (!b.includes(a)) throw new Error(`retouche introuvable dans ${id} : ${a}`); b = b.replace(a, () => z); } b = b.replace(/((?:async )?start\(ctx\) \{)/, '$1 window.__e = (c) => eval(c); '); await r.fulfill({ response: res, body: b }); });
+    if (estJeu(id)) await context.route((u) => u.pathname === `/src/games/${id}.js`, async (r) => { const res = await r.fetch({ maxRetries: 3 }); let b = await res.text(); for (const [a, z] of RETOUCHES[id] || []) { if (!b.includes(a)) throw new Error(`retouche introuvable dans ${id} : ${a}`); b = b.replace(a, () => z); } b = b.replace(/((?:async )?start\(ctx\) \{)/, '$1 window.__e = (c) => eval(c); '); await r.fulfill({ response: res, body: b }); });
     const host = await context.newPage(); await host.setViewportSize({ width: TV[0], height: TV[1] }); host.on('pageerror', (e) => js.push('écran ' + e.message));
     const q = `?relay=off&peer=off&lang=${LANG}`;
     await host.goto(`${BASE}${q}#/jeu/mode-fete`); await host.locator('.intro-card button.btn-primary').first().click(); await host.waitForSelector('.fete-valid');
     await host.evaluate(async (g) => {
-      const { EPREUVES } = await import('/src/games/mode-fete.js'), { t } = await import('/src/core/i18n.js'), E = EPREUVES.find((e) => e.id === g), B = [...document.querySelectorAll('.fete button')];
+      const { EPREUVES } = await import('/src/games/mode-fete.js'), { t } = await import('/src/core/i18n.js'), B = [...document.querySelectorAll('.fete button')];
       B.find((x) => [t('Sans'), 'Sans'].includes(x.textContent.trim()))?.click();
-      const l = [...document.querySelectorAll('.fete-pick')].filter((x) => x.textContent.includes(E.icon)); (l.find((x) => [E.name, t(E.name)].some((y) => x.textContent.endsWith(y))) || l[0]).click(); document.querySelector('.fete-valid button').click();
+      document.querySelector(`.fete-pick[data-id="${g}"]`).click(); document.querySelector('.fete-valid button').click();
     }, id);
     await host.addStyleTag({ content: '.game-header{visibility:hidden!important}' });
     const room = (await host.locator('.fete .mono').first().textContent()).trim();
     const tel = await context.newPage(); await tel.setViewportSize({ width: TEL[0], height: TEL[1] }); if (estJeu(id)) await (await context.newCDPSession(tel)).send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); // comme un vrai téléphone : pas d'aide clavier
     tel.on('pageerror', (e) => js.push('téléphone ' + e.message));
     await tel.addInitScript(robot, { kind: 'android', skill: 1 }); await tel.addInitScript(lea, { id, room }); await tel.addInitScript(jeux);
-    await tel.goto(`${BASE}${q}#/manette?room=${room}`); await tel.evaluate(async () => { window.__t = (await import('/src/core/i18n.js')).t; }); await tel.addStyleTag({ content: 'body>p.faint,p.faint[style*="bottom: 12px"],.fete-emo-bar,.fete-emo-bar~*,.fete-net{visibility:hidden!important}' }); await tel.locator('input.input').fill(NOMS[0]); await tel.locator('.fete-pad .btn-primary').first().click(); await wait(500);
+    await tel.goto(`${BASE}${q}#/manette?room=${room}`); await tel.evaluate(async (l) => { window.__t = (await import('/src/core/i18n.js')).t; if (l === 'fr') return; const m = new Map(Object.entries((await import(`/src/i18n/${l}.js`)).default).map(([a, b]) => [b, a])); window.__fr = (s) => m.get(s) || m.get(s.trim()); }, LANG); await tel.addStyleTag({ content: 'body>p.faint,p.faint[style*="bottom: 12px"],.fete-emo-bar,.fete-emo-bar~*,.fete-net{visibility:hidden!important}' }); await tel.locator('input.input').fill(NOMS[0]); await tel.locator('.fete-pad .btn-primary').first().click(); await wait(500);
     await host.evaluate(tablee, { id, room, noms: NOMS.slice(1, n) }); await wait(900);
     await host.locator('.fete button', { hasText: /^🎉/ }).first().click();
     const dir = `${TMP}/${id}`, A = await shoot(host, dir + '/tv'), B = await shoot(tel, dir + '/tel');
