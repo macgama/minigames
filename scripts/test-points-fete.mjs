@@ -137,7 +137,7 @@ function referee({ ids, opt }) {
       const mix = (a) => a.sort(() => Math.random() - 0.5);
       if (E.id === 'race') { const r = mix([100, 150, 210, 300]); bots.forEach((b) => { E.sc[b.i] = 1000 - r[b.i]; every(b, r[b.i], 90); }); }
       if (E.id === 'count') cnt(mix([5, 11, 11, 17]), 90);
-      if (E.id === 'blind') { const n = +/\d+/.exec(L)[0], d = mix([0, 2, 2, 5]); cnt(d.map((x) => n - x), 120); bots.forEach((b) => { E.sc[b.i] = 100 - d[b.i]; }); }
+      if (E.id === 'blind') { const n = +/\d+/.exec(L)[0], d = mix([0, 2, 2, 5]); cnt(d.map((x) => n - x), 120); bots.forEach((b) => { E.sc[b.i] = (E.sc[b.i] || 1000) - d[b.i]; }); } // 3 manches : les écarts s'additionnent
       if (E.id === 'balloon' && !E.blow) { E.blow = true; cnt(mix([6, 10, 10, 30]), 150); } // l'état « play » est renvoyé à chaque ballon noué
       if (E.id === 'chrono' || E.id === 'nerves') { const at = E.id === 'chrono' ? mix([9800, 10500, 8700, 0]) : mix([1500, 3500, 5500, 0]); bots.forEach((b) => { if (!at[b.i]) return; E.sc[b.i] = E.id === 'chrono' ? 5000 - Math.abs(at[b.i] - 10000) : at[b.i]; later(() => tap(b), at[b.i]); }); }
       if (E.id === 'reflex') {

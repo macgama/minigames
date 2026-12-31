@@ -161,7 +161,7 @@ export const EPREUVES = [
   { id: 'gauge', icon: '🎯', name: 'Stop la jauge', how: 'Un curseur va et vient : tapez quand il est dans la zone verte, de plus en plus petite. 5 manches.' },
   { id: 'simon', icon: '🙅', name: 'Ne tape PAS !', how: 'TAPE ! = tapez vite. NE TAPE PAS ! = surtout pas. Une erreur et vous êtes éliminé.' },
   { id: 'rhythm', icon: '🥁', name: 'Dans le rythme', how: 'Tapez sur votre téléphone à chaque coup de tambour, dès le premier. Le son se coupe ? Continuez au même rythme ! Le plus régulier gagne.' },
-  { id: 'blind', icon: '🔢', name: 'Compteur aveugle', how: 'Tapez exactement le nombre de fois demandé avant la fin du temps, sans compteur.' },
+  { id: 'blind', icon: '🔢', name: 'Compteur aveugle', how: '3 manches : tapez exactement le nombre de fois demandé avant la fin du temps, sans compteur. Le plus petit écart total gagne.' },
   { id: 'nerves', icon: '😬', name: 'Nerfs d’acier', how: 'La bombe explose à un moment secret. Tapez le plus tard possible… mais avant l’explosion !' },
   { id: 'higher', icon: '🃏', name: 'Plus ou moins', how: 'La carte suivante sera-t-elle plus haute ou plus basse ? Une erreur et vous êtes éliminé.' },
   { id: 'capital', icon: '🏙️', name: 'Capitales', how: '6 pays : trouvez leur capitale. Juste et rapide = plus de points.' },
@@ -1434,16 +1434,26 @@ export default {
       const err = (p) => { const ts = taps.get(p); let s = 0; for (let b = 8; b < 16; b++) { const at = b * BEAT; s += Math.min(300, ...ts.map((t) => Math.abs(t - at)), 300); } s += 300 * Math.max(0, ts.filter((t) => t > 7.5 * BEAT).length - 9); return Math.min(300, Math.round(s / 8)); }; // taper sans arrêt ne donne pas un bon rythme
       return fin((p) => (taps.get(p).length ? -err(p) : null), (p) => `écart moyen ${err(p)} ms`);
     }
-    // 🔢 Compteur aveugle
+    // 🔢 Compteur aveugle : trois manches, le nombre grandit, les écarts s'additionnent
     async function blindCountGame() {
-      const secs = slow() ? 16 : 10, target = rnd(20, 40), n = new Map([...players.values()].map((p) => [p, 0]));
-      scene.replaceChildren(banner(`Tapez exactement ${target} fois`), boardScene(target), h('p.muted', `En ${secs} secondes. Aucun compteur… comptez dans votre tête !`), timerBar(secs * 1000 + 3000), localPads());
-      padState({ phase: 'countdown' });
-      await ctx.countdown(); if (!ctx.alive) return [];
-      padState({ phase: 'play', label: `🔢 Tape ${target} fois !` });
-      onTap = (p) => { n.set(p, n.get(p) + 1); };
-      await ctx.wait(secs * 1000); onTap = null; if (!ctx.alive) return [];
-      return fin((p) => (n.get(p) ? -Math.abs(n.get(p) - target) : null), (p) => `${n.get(p)} ${n.get(p) === target ? '🎯' : ''}`, `Il fallait ${target} taps`);
+      const ROUNDS = [[12, 19], [20, 29], [30, 40]], secs = slow() ? 16 : 10;
+      const everyone = [...players.values()], gaps = new Map(everyone.map((p) => [p, 0])), total = new Map(everyone.map((p) => [p, 0]));
+      for (const [r, range] of ROUNDS.entries()) {
+        const target = rnd(...range), n = new Map(everyone.map((p) => [p, 0])), off = (p) => Math.abs(n.get(p) - target);
+        const head = () => h('p.faint', `🔢 Manche ${r + 1} sur ${ROUNDS.length}`);
+        scene.replaceChildren(head(), banner(`Tapez exactement ${target} fois`), boardScene(target), h('p.muted', `En ${secs} secondes. Aucun compteur… comptez dans votre tête !`), timerBar(secs * 1000 + 3000), localPads());
+        padState({ phase: 'countdown' });
+        await ctx.countdown(); if (!ctx.alive) return [];
+        padState({ phase: 'play', label: `🔢 Tape ${target} fois !` });
+        onTap = (p) => { if (n.has(p)) n.set(p, n.get(p) + 1); };
+        await ctx.wait(secs * 1000); onTap = null; if (!ctx.alive) return [];
+        everyone.forEach((p) => { total.set(p, total.get(p) + n.get(p)); gaps.set(p, gaps.get(p) + off(p)); });
+        pause('Regarde l’écran'); sfx.ok();
+        const ranked = everyone.filter((p) => !p.gone).sort((a, b) => off(a) - off(b));
+        scene.replaceChildren(head(), banner(`Il fallait ${target} taps`), rows(ranked, (p) => `${n.get(p)} ${off(p) ? `(${n.get(p) > target ? '+' : ''}${n.get(p) - target})` : '🎯'}`));
+        await ctx.wait(calm(3800)); if (!ctx.alive) return [];
+      }
+      return fin((p) => (total.get(p) ? -gaps.get(p) : null), (p) => (gaps.get(p) ? `${gaps.get(p)} d’écart` : 'sans faute 🎯'), '3 manches · le plus petit écart total gagne');
     }
     // 😬 Nerfs d'acier : taper le plus tard possible avant l'explosion secrète
     async function nervesGame() {
