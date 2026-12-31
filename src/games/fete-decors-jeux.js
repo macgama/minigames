@@ -119,7 +119,7 @@ export function islandScene(max) {
 }
 
 /** 🔐 Le coffre-fort et le tableau des essais. code : couleurs du code, une fois connu ; open : porte ouverte. */
-export const vault = (lines, { code = null, open = false } = {}) => deco('vault', { class: open ? 'open' : '' }, h('div.door', art('dial', DIAL), h('div.lamps', { translate: 'no' }, [0, 1, 2, 3].map((i) => h('i', { class: code ? 'on' : '', style: code ? { background: code[i] } : {} }, code ? '' : '?')))), h('div.log', lines));
+export const vault = (lines, { code = null, open = false, wide = false } = {}) => deco('vault', { class: `${open ? 'open' : ''} ${wide ? 'wide' : ''}` }, h('div.door', art('dial', DIAL), h('div.lamps', { translate: 'no' }, [0, 1, 2, 3].map((i) => h('i', { class: code ? 'on' : '', style: code ? { background: code[i] } : {} }, code ? '' : '?')))), h('div.log', lines));
 
 /** 🚢 La mer. N cases de côté ; cell(c) : contenu d'une case ; cls(c) : ses classes ; ships : bateaux visibles [{ at, sunk }]. */
 export const seaScene = (N, { name, state, who = new Map(), ships = [] }) => deco('ocean', h('i.rose'), h('i.light'), h('div.fp-board.sea', { translate: 'no', style: { gridTemplateColumns: `repeat(${N}, var(--c))` } },

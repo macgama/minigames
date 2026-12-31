@@ -1,0 +1,29 @@
+/* Tableaux d'essais de Code Secret (games/essais.js). Les tailles suivent la largeur de la fiche (cqw). */
+.essais { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 270px)); justify-content: center; gap: 12px; width: 100%; }
+.essais.groupe, .essais.foule { gap: 8px; }
+.essais-fiche { container-type: inline-size; min-width: 0; border-radius: 14px; overflow: hidden; background: #171b36; border: 3px solid var(--pc); }
+.essais-fiche.on { box-shadow: 0 0 0 3px var(--pc), 0 0 22px var(--pc); }
+.essais-fiche .qui { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 5px 6px; background: color-mix(in srgb, var(--pc) 42%, #171b36); color: #fff; font-weight: 800; font-size: clamp(14px, 9cqw, 21px); line-height: 1.15; }
+.essais-fiche .qui > .nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.essais-fiche .lignes { display: grid; padding: 3px 0; }
+.essai { display: flex; align-items: center; gap: 1.5cqw; height: clamp(18px, 14.5cqw, 36px); padding: 0 3.5cqw 0 3cqw; font-weight: 800; line-height: 1; }
+.essai + .essai { border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.essai > small { flex: none; width: 6cqw; color: #aab4d8; font-size: min(7cqw, 16px); text-align: center; }
+.essai .pions { display: flex; gap: 1.2cqw; }
+.essai .pions i { flex: none; width: calc(42cqw / var(--len, 4)); aspect-ratio: 1; border-radius: 50%; box-shadow: inset 0 0 0 2px #0003; }
+.essai.empty .pions i { background: none; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.16); }
+.essai.empty > small { opacity: 0.5; }
+.essai .note { display: flex; margin-left: auto; gap: 1.5cqw; font-size: 7.8cqw; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* plus de 8 joueurs : sans numéro, les lignes restent en face les unes des autres */
+.foule .essai > small { display: none; }
+.foule .essai .pions i { width: calc(49cqw / var(--len, 4)); }
+.foule .essai .note { font-size: 8.6cqw; }
+.essai.new { background: rgba(255, 255, 255, 0.2); box-shadow: inset 4px 0 0 #fff; }
+.essai.won { background: rgba(255, 230, 0, 0.28); box-shadow: inset 4px 0 0 #ffe600; }
+.essais-fiche .code { display: flex; align-items: center; justify-content: center; gap: 2cqw; padding: 6px; border-top: 2px dashed rgba(255, 255, 255, 0.3); }
+.essais-fiche .code i { width: 11cqw; max-width: 24px; aspect-ratio: 1; border-radius: 50%; }
+/* Téléphone : ses propres essais au-dessus des boutons, et les couleurs déjà choisies */
+.essais-tel { width: min(84vw, 270px); }
+.essais-choix { display: flex; justify-content: center; gap: 10px; }
+.essais-choix i { width: 38px; aspect-ratio: 1; border-radius: 50%; box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.3); }
+@media (max-width: 700px) { .essais { grid-template-columns: repeat(min(var(--n), 2), minmax(0, 270px)); } .essais.foule { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; } }

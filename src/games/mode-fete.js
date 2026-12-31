@@ -95,6 +95,7 @@ import { EPREUVES_CAPTEURS, capteurs } from './fete-capteurs.js';
 import { reactionLayer, reactionBar } from './fete-reactions.js';
 import { mineScene, beamMeter, BEAMS } from './fete-mine.js';
 import { drawnRules } from './fete-regles.js';
+import { essaiCard } from './essais.js';
 import { cueOf, REPONDS } from './fete-regard.js';
 import '../styles/fete-regard.css';
 import { music, drumRoll, say as speak, hush, hasVoice, onVoices, openSound, sound } from './fete-son.js';
@@ -939,13 +940,14 @@ export default {
      * Pose une question à choix. Résout avec Map joueur -> {k, t} (k : réponse, ou tableau si count > 1 ; t : ms).
      * only : seuls ces joueurs répondent (out : texte affiché sur le téléphone des autres, par id).
      * labels : question propre à certains joueurs, par id ; cut : réponses impossibles, par id (ou '*' pour tous) ; cols > 2 : grille serrée.
+     * tries : essais déjà faits, par id (essais.js) : le téléphone montre les siens et les couleurs qu'il est en train de choisir.
      * draw(info) affiche la scène ; info est mis à jour à chaque réponse.
      */
     /** Joker : numéros de mauvaises réponses à cacher sur le téléphone du joueur, { idJoueur: [k, k] }. */
     const jokers = (n, good) => (good == null || n < 4 ? {} : Object.fromEntries(plays.filter((x) => x.id === 'joker').map((x) => [x.p.id, shuffle([...Array(n).keys()].filter((k) => k !== good)).slice(0, 2)])));
     /** Texte des téléphones qui ne jouent pas ce tour : { id: texte } pour tous sauf list. */
     const except = (list, text = 'Regarde l’écran') => Object.fromEntries([...players.values()].filter((p) => !list.includes(p)).map((p) => [p.id, text]));
-    function ask({ label, choices, ms, count = 1, cols = 2, fixed = false, good = null, only = null, out = only ? except(only) : undefined, labels, cut, cue, draw }) {
+    function ask({ label, choices, ms, count = 1, cols = 2, fixed = false, good = null, only = null, out = only ? except(only) : undefined, labels, cut, cue, tries, draw }) {
       ms = fixed ? calm(ms) : paced(ms);
       const due = () => (only || [...players.values()]).filter((p) => !p.gone); // ceux dont on attend la réponse
       return new Promise((res) => {
@@ -954,7 +956,7 @@ export default {
         const info = answered(got, due);
         draw(info.el, timerBar(ms), localChoices(choices.map((c, i) => ({ ...c, s: c.s || c.t, k: c.k ?? i })).filter((c) => !cut?.['*']?.includes(c.k)), only));
         const wait = due(), some = only && wait.length < [...players.values()].filter((p) => !p.gone).length && wait.length <= 8;
-        padState({ cue: cue ?? [REPONDS, false, some ? wait : null], phase: 'choose', q, label, out, count, cols, slow: slow(), labels, cut: cut || jokers(choices.length, good), choices: choices.map((c, i) => ({ k: c.k ?? i, t: c.t, c: c.c, f: c.f, s: c.s, p: c.p })) });
+        padState({ cue: cue ?? [REPONDS, false, some ? wait : null], phase: 'choose', q, label, out, count, cols, tries, slow: slow(), labels, cut: cut || jokers(choices.length, good), choices: choices.map((c, i) => ({ k: c.k ?? i, t: c.t, c: c.c, f: c.f, s: c.s, p: c.p })) });
         let over = false;
         const finish = () => { if (over) return; over = true; onPick = settled = recheck = null; res(got); };
         const check = recheck = () => { const l = due(); if (l.length && l.every((p) => got.has(p))) ctx.timeout(finish, 400); };
@@ -2023,7 +2025,8 @@ export function controller(root, params) {
   // Boutons de réponse (quiz, vote, couleurs…). count > 1 : une suite de touches (mémoire).
   const choose = (m) => {
     const need = Math.max(1, m.count || 1); let n = 0;
-    const prog = h('p.muted', need > 1 ? `0 / ${need}` : m.slow ? 'Prends ton temps' : 'Réponds vite !');
+    const mine = m.tries?.[id], slots = m.tries && h('div.essais-choix', Array.from({ length: need }, () => h('i')));
+    const prog = slots || h('p.muted', need > 1 ? `0 / ${need}` : m.slow ? 'Prends ton temps' : 'Réponds vite !');
     // même disposition que sur le grand écran : 2 colonnes, même ordre, mêmes couleurs
     const grid = h('div.fete-pad-tiles', { style: { '--n': m.cols }, class: `${m.cols === 1 ? 'one' : m.cols > 2 ? 'dense' : ''} ${m.cols > 2 ? '' : (m.choices || []).length > 8 ? 'many crowd' : (m.choices || []).length > 4 ? 'many' : ''}` }, (m.choices || []).map((c) => h('button', { disabled: !!(m.cut?.[id]?.includes(c.k) || m.cut?.['*']?.includes(c.k)),
       style: { background: c.c || '#555', color: c.f || '#fff', fontSize: String(c.t).length > 14 ? '18px' : '24px' },
@@ -2031,11 +2034,11 @@ export function controller(root, params) {
         e.preventDefault(); if (n >= need) return;
         n++; net.send({ type: 'pick', id, q: m.q, k: c.k, i: n - 1 }); vibrate(10);
         e.currentTarget.animate([{ transform: 'scale(.92)' }, { transform: 'scale(1)' }], { duration: 140 });
-        if (need > 1) prog.textContent = `${n} / ${need}  ${'●'.repeat(n)}`;
+        if (slots) slots.children[n - 1].style.background = c.c; else if (need > 1) prog.textContent = `${n} / ${need}  ${'●'.repeat(n)}`;
         if (n >= need) wrap.replaceChildren(c.p ? other(c.p, c.s, '#fff', 110) : h('div', { style: { fontSize: '70px' } }, need > 1 ? '🧩' : (c.s && c.s.length <= 2 ? c.s : '✔️')), h('div.big-msg', 'Réponse envoyée !'), need > 1 ? '' : h('p', { style: { fontWeight: 700 } }, c.t), h('p.muted', 'Regarde le grand écran.'));
       },
     }, c.p && minis.has(c.p) ? h('div', other(c.p, c.s, '#fff', 44)) : c.s && c.s !== c.t ? h('div.s', c.s) : '', c.t)));
-    wrap.replaceChildren(h('div.big-msg', { style: { fontSize: '22px' } }, m.labels?.[id] || m.label || 'Choisis !'), grid, prog);
+    wrap.replaceChildren(h('div.big-msg', { style: { fontSize: '22px' } }, m.labels?.[id] || m.label || 'Choisis !'), mine ? h('div.essais-tel', essaiCard({ who: tr('Tes essais'), color: me.color, essais: mine })) : '', ...(slots ? [slots, grid] : [grid, prog]));
   };
   // Pavé numérique (estimations)
   const numberPad = (m) => {
