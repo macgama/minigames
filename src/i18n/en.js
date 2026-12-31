@@ -17929,4 +17929,6 @@ export default {
   "Regarde ton téléphone : tes dés sont dessus !": "Look at your phone: your dice are on it!",
   "Regarde ton téléphone : tes dés et ta réponse y sont !": "Look at your phone: your dice and your answer are there!",
   "Remplis la barre sur ton téléphone, écoute la musique ici": "Fill the bar on your phone, listen to the music here",
+  "🎬 Exemple": "🎬 Example",
+  "Exemple de partie": "Example of a game",
 };

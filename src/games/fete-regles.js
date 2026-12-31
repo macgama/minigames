@@ -156,6 +156,6 @@ export function drawnRules(id, { players, slow, jeu }) {
   const [tag, ...cards] = R({ slow, face });
   return {
     tag, lines: cards.map((c) => t(c[1])),
-    el: h('div.fete-how', cards.map(([pic, txt, kind = ''], i) => h('div.step', { class: kind, style: { animationDelay: `${0.15 + i * 0.25}s` } }, h('div.pic', h('b.n', { translate: 'no' }, i + 1), pic, kind ? h('i.mark', kind === 'ok' ? '✓' : '✕') : ''), h('p', { translate: 'no' }, line(txt))))),
+    el: h('div.fete-how', { class: Object.hasOwn(RULES, id) ? '' : 'mots' }, cards.map(([pic, txt, kind = ''], i) => h('div.step', { class: kind, style: { animationDelay: `${0.15 + i * 0.25}s` } }, h('div.pic', h('b.n', { translate: 'no' }, i + 1), pic, kind ? h('i.mark', kind === 'ok' ? '✓' : '✕') : ''), h('p', { translate: 'no' }, line(txt))))),
   };
 }

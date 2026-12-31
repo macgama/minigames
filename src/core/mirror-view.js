@@ -95,13 +95,15 @@ export function mirrorView(box) {
     doc.documentElement.lang = document.documentElement.lang;
     doc.head.replaceChildren(...[...document.querySelectorAll('link[rel="stylesheet"], style')].map((s) => {
       const c = doc.importNode(s, true); if (s.href) { c.href = s.href; c.onload = fit; } return c;
-    }), Object.assign(doc.createElement('style'), { textContent: canvasRules() }), Object.assign(doc.createElement('style'), { textContent: 'html,body{overflow:hidden;height:100%}*{pointer-events:none!important}button,input{caret-color:transparent}' }));
+    }), Object.assign(doc.createElement('style'), { textContent: canvasRules() }), Object.assign(doc.createElement('style'), { textContent: 'video::-webkit-media-controls{display:none!important}html,body{overflow:hidden;height:100%}*{pointer-events:none!important}button,input{caret-color:transparent}' }));
   }
   const heavy = (v) => v.replace(/mg-pic:([a-z0-9]+)/g, (_, k) => pics.get(k) || 'data:,').replace(/url\((?!\s*["']?(?:data:|#))/gi, 'url(data:,');
   function setAttr(el, name, v) {
     if (/^on/i.test(name) || name === 'srcdoc') return;
     if (v == null) { el.removeAttribute(name); return; }
     v = heavy(String(v));
+    // film d'exemple des règles : seulement ceux de ce site, relus à notre propre adresse
+    if (el.localName === 'video' && name === 'src') { const m = v.match(/\/((?:assets|src\/exemples\/[a-z]{2})\/[\w-]+\.mp4)$/); if (m) { el.muted = true; el.src = new URL(m[1], location.origin + location.pathname).href; el.addEventListener('canplay', () => el.play().catch(() => {})); } return; } // ce cadre sans script ne lance pas une vidéo tout seul
     if (/^(src|href|xlink:href|srcset|poster|action|formaction)$/i.test(name) && !/^(data:image\/|#|\/logos\/)/.test(v)) return;
     try { el.setAttribute(name, v); } catch { /* nom refusé */ }
   }
