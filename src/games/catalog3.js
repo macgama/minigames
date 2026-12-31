@@ -36,7 +36,7 @@ export const GAMES_41_60 = [
     load: () => import('./duel-cowboys.js') },
   { id: 'cuisine-chrono', num: 45, title: 'Cuisine Chrono', emoji: '🍔', c1: '#ff5c3a', c2: '#ffd23f', cat: ['solo'], players: '1', duration: '90 s',
     tagline: 'Les commandes tombent, la file s’allonge. Empile les bons ingrédients dans le bon ordre.',
-    rules: ['Chaque commande montre une recette à empiler, de bas en haut.', 'Touche les ingrédients dans l’ordre, puis touche la commande pour servir.', 'Service rapide = pourboire. Erreur = assiette à la poubelle.'],
+    rules: ['Chaque commande montre une recette à empiler, de bas en haut.', 'Touche les ingrédients dans l’ordre, puis touche l’image de la commande pour la servir : elle ne part pas toute seule.', 'Service rapide = pourboire. Erreur = assiette à la poubelle.'],
     modes: [{ id: 'classic', label: 'Service du midi', desc: 'Burgers et sandwichs.' }, { id: 'rush', label: 'Coup de feu', desc: 'Pizzas en plus et commandes plus serrées.' }, { id: 'jour', label: 'Menu du jour', desc: 'Les mêmes commandes pour tout le monde aujourd’hui.' }],
     medals: { default: [300, 600, 900, 1200], rush: [300, 600, 900, 1200], jour: [300, 600, 900, 1200] }, fmt: pts,
     feats: { chef: F('👨‍🍳', 'Chef étoilé', '10 commandes sans erreur'), pourboire: F('💰', 'Gros pourboire', '5 pourboires maximum'), rush: F('🔥', 'Coup de feu maîtrisé', '900 pts en Coup de feu') },
