@@ -307,20 +307,36 @@ export function capteursPad({ wrap, m, me, push, stop, loop, offs, alive }) {
     });
   }
 
-  // 🔦 Chasse aux fantômes : le téléphone devient une lampe de poche
+  // 🔦 Chasse aux fantômes : on penche le téléphone, la lumière va du même côté sur le grand écran
   async function fantome() {
-    const sub = hint('Vise le grand écran : penche à gauche ou à droite, lève ou baisse le téléphone.'), title = big('🔦 Éclaire les fantômes !'); let home = null, last = null, fx = 0, fy = 0;
-    const lamp = art('lampe', 'fc-lamp'), btn = h('button.btn.btn-lg', { onclick: () => { home = null; } }, '🎯 Recentrer ma lampe'); wrap.replaceChildren(title, lamp, sub, btn);
-    loop(() => { if (age() > m.ms) end('👻', 'Fin de la chasse !', {}); });
+    const title = big('🔦 Prêt ?'), sub = hint(''), dirs = ['l', 'r', 'u', 'd'].map((d) => h('i.dir', { class: d, translate: 'no' }, { l: '◀', r: '▶', u: '▲', d: '▼' }[d])), light = h('i.light'), tel = h('i.tel', h('b')), did = {};
+    const aim = h('div.fc-aim', h('div.tv', light, dirs), tel), btn = h('button.btn.btn-lg', { onclick: () => { home = null; } }, '🎯 Remettre ma lumière au milieu');
+    let home = null, x = 0, y = 0, mx = 0, my = 0, still = performance.now(); wrap.replaceChildren(title, aim, sub, btn);
+    const show = () => { light.style.left = `${50 + x * 42}%`; light.style.top = `${50 + y * 40}%`; tel.style.transform = `perspective(300px) rotateZ(${x * 32}deg) rotateX(${y * 40}deg)`; };
+    // une consigne à la fois : les flèches passent au vert quand la lumière est allée de ce côté
+    // mine : notre texte dans le titre. On compare le nœud, pas les mots, car la traduction change les mots.
+    let said = '', mine = null, hold = 0; const say = (a, b) => { if (said === a && title.firstChild === mine) return; said = a; title.textContent = a; mine = title.firstChild; sub.textContent = b; };
+    const coach = (t) => {
+      if (Math.hypot((x - mx) * 500, (y - my) * 220) > 26) { mx = x; my = y; still = t; } // même mesure que le grand écran pour la lampe qui s'endort
+      if (x < -0.5) did.l = true; if (x > 0.5) did.r = true; if (y < -0.5) did.u = true; if (y > 0.5) did.d = true;
+      if (mine && title.firstChild !== mine) { if (!hold) hold = t + 1100; if (t < hold) return; did.l = did.r = did.u = did.d = true; } hold = 0; // « Attrapé ! » reste affiché un instant, et le geste est compris
+      const step = !did.l || !did.r ? 1 : !did.u || !did.d ? 2 : 3; dirs.forEach((el, i) => { const d = 'lrud'[i]; el.classList.toggle('ok', !!did[d]); el.classList.toggle('want', !did[d] && step === (i < 2 ? 1 : 2)); }); aim.classList.toggle('asleep', t - still > 1700);
+      if (step === 1) say('Penche à gauche, puis à droite', 'Ta lumière va du même côté sur le grand écran.');
+      else if (step === 2) say('Relève le haut, puis baisse-le', 'Ta lumière monte et descend.');
+      else if (t - still > 1700) say('😴 Ta lampe s’éteint : bouge !', 'Continue de pencher le téléphone pour la rallumer.');
+      else say('👻 Cherche partout !', 'Les fantômes sont invisibles. Garde-les dans ta lumière pour les attraper.');
+    };
+    let ready = false; loop((t) => { if (age() > m.ms) return end('👻', 'Fin de la chasse !', {}); if (ready) coach(t); });
     const ok = await motion(); if (!alive()) return;
     if (ok) {
+      ready = true; still = performance.now();
       tilt((a) => {
         const p = Math.atan2(a.sy, a.z), r = Math.asin(clamp(a.sx, -1, 1)); home ||= { p, r }; const wrapA = Math.atan2(Math.sin(p - home.p), Math.cos(p - home.p)), R = 0.42;
-        last = { x: clamp((r - home.r) / R, -1, 1), y: clamp(-wrapA / R, -1, 1) }; lamp.style.transform = `rotate(${last.x * 30}deg)`; push({ x: r2(last.x), y: r2(last.y) });
+        x = clamp((r - home.r) / R, -1, 1); y = clamp(-wrapA / R, -1, 1); show(); push({ x: r2(x), y: r2(y) });
       }); return;
     }
-    btn.remove(); sub.textContent = 'Glisse le doigt pour déplacer ta lampe sur le grand écran.'; let from = null;
-    const box = zone('fc-kitchen', (type, x, y) => { if (type === 'move' && from) { fx = clamp(fx + ((x - from[0]) / box.clientWidth) * 2.2, -1, 1); fy = clamp(fy + ((y - from[1]) / box.clientHeight) * 2.2, -1, 1); push({ x: r2(fx), y: r2(fy) }); } from = type === 'up' ? null : [x, y]; }); lamp.replaceWith(box); box.append(lamp); push({ x: 0, y: 0 });
+    btn.remove(); say('👆 Glisse le doigt ici', 'Ta lumière suit ton doigt sur le grand écran. Cherche les fantômes invisibles et garde-les dedans.'); let from = null;
+    const box = zone('fc-kitchen', (type, px, py) => { if (type === 'move' && from) { x = clamp(x + ((px - from[0]) / box.clientWidth) * 2.2, -1, 1); y = clamp(y + ((py - from[1]) / box.clientHeight) * 2.2, -1, 1); show(); push({ x: r2(x), y: r2(y) }); } from = type === 'up' ? null : [px, py]; }); aim.replaceWith(box); tel.remove(); dirs.forEach((d) => d.remove()); box.append(aim); push({ x: 0, y: 0 });
   }
 
   // 🫡 Les ordres du téléphone : la même suite partout, au même moment

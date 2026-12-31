@@ -61,7 +61,20 @@
 .fc-ball { width: calc(var(--s, 50) * 1cqw); height: calc(var(--s, 50) * 1cqw); }
 .fc-ball svg { display: block; width: 100%; height: 100%; }
 .fc-frame.hide .fc-ball { visibility: hidden; }
-.fc-lamp { height: 34vh; aspect-ratio: 100 / 190; transition: transform 0.1s linear; }
+/* Chasse aux fantômes : le grand écran en petit, et dessous le téléphone qui penche comme le vrai */
+.fc-aim { display: grid; justify-items: center; gap: 22px; width: 100%; }
+.fc-aim .tv { position: relative; width: min(74%, 300px, 46vh); aspect-ratio: 1000 / 520; margin: 24px 0; border-radius: 14px; border: 5px solid #aab3dd; background: linear-gradient(#0c0f33, #2c2a6b); }
+.fc-aim .light { position: absolute; left: 50%; top: 50%; width: 17%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); background: #ffe9a8; box-shadow: 0 0 18px 6px rgba(255, 233, 168, 0.7); transition: opacity 0.3s; }
+.fc-aim.asleep .light { opacity: 0.3; }
+.fc-aim .dir { position: absolute; font-style: normal; font-size: 30px; line-height: 1; color: rgba(255, 255, 255, 0.35); }
+.fc-aim .dir.l { left: -44px; top: calc(50% - 15px); } .fc-aim .dir.r { right: -44px; top: calc(50% - 15px); }
+.fc-aim .dir.u { top: -38px; left: calc(50% - 15px); } .fc-aim .dir.d { bottom: -38px; left: calc(50% - 15px); }
+.fc-aim .dir.want { color: #ffe600; animation: fc-want 0.5s ease-in-out infinite alternate; } .fc-aim .dir.ok { color: #21c56b; }
+@keyframes fc-want { to { transform: scale(1.45); } }
+.fc-aim .tel { display: block; height: 19vh; aspect-ratio: 9 / 17; padding: 5px; border-radius: 14px; background: #0a0c1c; box-shadow: 0 0 0 3px #aab3dd; }
+.fc-aim .tel b { display: block; height: 100%; border-radius: 9px; background: radial-gradient(circle at 50% 0, #ffe9a8, #ff8a00 38%, #262c5e 72%); }
+@media (max-height: 680px) { .fc-aim { gap: 14px; } .fc-aim .tv { width: min(58%, 210px); } .fc-aim .tel { height: 14vh; } }
+.fc-kitchen .fc-aim .tv { width: 70%; pointer-events: none; }
 .fc-score { font-size: 34px; }
 .fc-crib { width: min(78vw, 44vh); transform-origin: 50% 100%; }
 .pleure { display: none; }
@@ -184,3 +197,15 @@
 .fete-how .tel.fc-down .e { transform: rotate(180deg); }
 .fete-how .tel.fc-lean { transform: rotate(48deg); }
 .fete-how .lamp.fc-light { background: #ffe9a8; box-shadow: 0 0 0.4em #ffe9a8; }
+/* Règles de la chasse aux fantômes : le téléphone penche, la lumière suit */
+.fete-how .tel.fc-aiming { animation: fc-vise 5s ease-in-out infinite; }
+.fete-how .lamp.aimed { position: absolute; font-size: 0.45em; animation: fc-suit 5s ease-in-out infinite; }
+.fete-how .fc-sweep, .fete-how .fc-caught { position: absolute; inset: 0; display: grid; place-items: center; }
+.fete-how .fc-sweep .art { position: absolute; left: 62%; top: 16%; z-index: 1; animation: fc-montre 3.6s ease-in-out infinite; }
+.fete-how .fc-sweep .lamp { position: absolute; left: 0; top: 22%; animation: fc-balaie 3.6s ease-in-out infinite; }
+.fete-how .fc-caught > * { grid-area: 1 / 1; } .fete-how .fc-caught .art { z-index: 1; }
+@keyframes fc-vise { 0%, 100%, 25%, 50%, 75% { transform: perspective(4em) rotateZ(0deg); } 8%, 17% { transform: perspective(4em) rotateZ(-26deg); } 33%, 42% { transform: perspective(4em) rotateZ(26deg); } 58%, 67% { transform: perspective(4em) rotateX(-38deg); } 83%, 92% { transform: perspective(4em) rotateX(38deg); } }
+@keyframes fc-suit { 0%, 100%, 25%, 50%, 75% { transform: none; } 8%, 17% { transform: translateX(-1.4em); } 33%, 42% { transform: translateX(1.4em); } 58%, 67% { transform: translateY(-0.8em); } 83%, 92% { transform: translateY(0.8em); } }
+@keyframes fc-balaie { 0%, 100% { left: 2%; } 50%, 75% { left: 60%; } }
+@keyframes fc-montre { 0%, 36%, 90%, 100% { opacity: 0; } 50%, 78% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .fete-how .fc-aiming, .fete-how .fc-light, .fete-how .fc-sweep .art, .fc-aim .dir { animation: none !important; } .fete-how .tel.fc-aiming { transform: rotateZ(22deg); } .fete-how .lamp.aimed { transform: translateX(1.4em); } .fete-how .fc-sweep .lamp { left: 60%; } }

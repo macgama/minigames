@@ -28,7 +28,7 @@ export const EPREUVES_CAPTEURS = [
   { id: 'grattage', icon: '🎟️', name: 'Le ticket à gratter', how: 'Gratte le ticket avec ton doigt et devine l’image. Moins tu grattes, plus tu gagnes. 5 tickets.', phone: true },
   { id: 'doigts', icon: '🖐️', name: 'Doigts emmêlés', how: 'Pose un doigt sur chaque rond allumé et garde-les tous en même temps. Les ronds changent, tes doigts s’emmêlent !', phone: true },
   { id: 'pincer', icon: '🤏', name: 'Taille pile', how: 'Regarde bien la taille de la balle sur le grand écran, puis refais-la de mémoire en écartant deux doigts. 5 manches.', phone: true },
-  { id: 'fantome', icon: '👻', name: 'Chasse aux fantômes', how: 'Ton téléphone est une lampe de poche : vise le grand écran, trouve les fantômes et garde-les dans ta lumière pour les attraper.', phone: true, motion: true },
+  { id: 'fantome', icon: '👻', name: 'Chasse aux fantômes', how: 'Penche ton téléphone à gauche ou à droite, relève ou baisse le haut : ta lumière va du même côté sur le grand écran. Les fantômes sont invisibles : cherche partout, puis garde-les dans ta lumière pour les attraper.', phone: true, motion: true },
   { id: 'ordres', icon: '🫡', name: 'Les ordres du téléphone', how: 'Secoue, penche, retourne, tape : obéis à chaque ordre avant la fin du temps. Et quand il dit de ne plus bouger, ne bouge plus !', phone: true, motion: true },
   { id: 'bebe', icon: '👶', name: 'Endors le bébé', how: 'Berce ton téléphone de gauche à droite, lentement et régulièrement. Trop vite ou trop fort, le bébé se réveille. Le premier endormi gagne.', phone: true, motion: true },
   { id: 'escargot', icon: '🐌', name: 'La course d’escargots', how: 'Le plus lent gagne ! Garde le doigt sur l’escargot et glisse-le vers le haut sans jamais t’arrêter. Si ton doigt s’arrête ou se lève, l’escargot s’endort et tu es éliminé.', phone: true },
@@ -227,14 +227,14 @@ export function capteurs(k) {
 
   // 👻 Chasse aux fantômes : tout se passe sur le grand écran, les téléphones n'envoient que la direction de leur lampe
   async function fantome() {
-    const MS = calm(45000, 1.2), list = await start('🔦 Éteignez la lumière !', 'Vise le grand écran avec ton téléphone, comme avec une lampe de poche.', { game: 'fantome', ms: MS }); if (!ctx.alive || !list) return list ? [] : none();
+    const MS = calm(45000, 1.2), list = await start('🔦 Éteignez la lumière !', 'Penche ton téléphone : ta lumière va du même côté sur le grand écran.', { game: 'fantome', ms: MS }); if (!ctx.alive || !list) return list ? [] : none();
     const W = 1000, H = 440, R = slow() ? 105 : 84, HOLD = 900, score = new Map(), tally = h('div.fete-tally'), size = sizeFor(list.length, [40, 34, 28]);
     const paint = () => tally.replaceChildren(...[...list].sort((a, b) => (score.get(b) || 0) - (score.get(a) || 0)).map((p) => h('span.one', avatar(p, list.length > 8 ? 30 : 40), h('b', { translate: 'no' }, `${score.get(p) || 0} 👻`)))); paint();
     const put = (el, x, y) => { el.style.left = `${(x / W) * 100}%`; el.style.top = `${(y / H) * 100}%`; };
     const beams = new Map(list.map((p, i) => { const el = h('div.torche', { style: { '--pc': p.color, width: `${(R * 2 * (p.help ? 1.3 : 1) / W) * 100}%` } }, avatar(p, size)); return [p, { el, x: W / 2, y: H / 2, tx: ((i + 0.5) / list.length) * W, ty: H / 2, r: R * (p.help ? 1.3 : 1), px: 0, py: 0, awake: 0 }]; }));
     const ghosts = Array.from({ length: Math.min(6, 2 + Math.floor(list.length / 3)) }, () => ({ el: h('div.ghost', { html: DESSINS.fantome }) }));
     const spawn = (g, t) => { g.x = rnd(70, W - 70); g.y = rnd(70, H - 70); g.a = Math.random() * 6.28; g.gold = Math.random() < 0.16; g.hit = new Map(); g.from = t + rnd(300, 1200); g.v = (g.gold ? 130 : 78) / (slow() ? 1.6 : 1); g.el.classList.toggle('gold', g.gold); };
-    const room = deco('manoir', ghosts.map((g) => g.el), [...beams.values()].map((b) => b.el)); scene.replaceChildren(banner('👻 Trouvez les fantômes !'), timerBar(MS), room, tally);
+    const room = deco('manoir', ghosts.map((g) => g.el), [...beams.values()].map((b) => b.el)); scene.replaceChildren(banner('👻 Penchez le téléphone pour les trouver !'), timerBar(MS), room, tally);
     const t0 = now(); let old = t0, over = false; ghosts.forEach((g) => spawn(g, t0));
     const stop = loop((t) => {
       const dt = Math.min(0.1, (t - old) / 1000); old = t; beams.forEach((b) => { const q = Math.min(1, dt * 9); b.x += (b.tx - b.x) * q; b.y += (b.ty - b.y) * q; put(b.el, b.x, b.y);
