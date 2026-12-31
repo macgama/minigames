@@ -12,6 +12,7 @@
  *   state {phase:'ready', boss, name, icon, how}   règles ; le joueur 1 (boss) lance l'épreuve
  *   state {phase:'result', rows, tie, boss}        place et points de chacun ; {phase:'end', …} fin de soirée
  *   state {phase:'lobby'}                          retour au salon
+ *   (cue, dans padState : consigne du grand écran seulement, jamais envoyée ; voir fete-regard.js)
  *   part {to:'pads', key…}                         image souvenir par morceaux (core/blobs.js)
  * q : numéro de la question, renvoyé avec la réponse ; une réponse arrivée trop tard ne compte pas pour la question suivante.
  * to : état destiné à un seul téléphone (celui qui vient de se reconnecter) ; les autres l'ignorent.
@@ -94,6 +95,8 @@ import { EPREUVES_CAPTEURS, capteurs } from './fete-capteurs.js';
 import { reactionLayer, reactionBar } from './fete-reactions.js';
 import { mineScene, beamMeter, BEAMS } from './fete-mine.js';
 import { drawnRules } from './fete-regles.js';
+import { cueOf, REPONDS } from './fete-regard.js';
+import '../styles/fete-regard.css';
 import { music, drumRoll, say as speak, hush, hasVoice, onVoices, openSound, sound } from './fete-son.js';
 import { standingsScene, finalScene } from './fete-parcours.js';
 import { padClock, tapAge, LATE } from '../core/tap-clock.js';
@@ -224,13 +227,27 @@ export default {
     }, (need, m) => net.send({ type: 'need', to: m.from, ...need }));
     // Dernier écran envoyé aux manettes : renvoyé à un téléphone qui se reconnecte en pleine partie.
     let lastPad = null, qNow = 0, settled = null; // qNow : question en cours ; settled(p) : ce joueur y a déjà répondu
-    const padState = (m) => { lastPad = { type: 'state', ...m }; net.send(lastPad); };
+    const padState = ({ cue, ...m }) => { lastPad = { type: 'state', ...m }; net.send(lastPad); showCue(cue === undefined ? cueOf(m) : cue); };
     const roomUrl = () => `${location.href.split('#')[0]}#/manette?room=${session.room}`;
     let unsub = null;
     const listen = () => { unsub?.(); unsub = session.net.on(onMessage); };
     const players = session.players; // id -> {name,color,emoji,pos,local}
     let phase = 'lobby';
     const scene = h('div.center-stage.fete'); ctx.stage.append(scene);
+    // Consigne « Regarde ton téléphone » (fete-regard.js) : toujours en haut de la scène, quoi que l'épreuve y affiche
+    const cueBox = h('div.fete-regard', { role: 'status', hidden: true }), fill = scene.replaceChildren.bind(scene);
+    scene.replaceChildren = (...kids) => { fill(cueBox, ...kids); requestAnimationFrame(fitCue); };
+    // scène déjà pleine : elle se resserre pour que la consigne ne pousse rien hors de l'écran
+    const fitCue = () => { scene.classList.remove('serre'); if (!cueBox.hidden && scene.scrollHeight > scene.clientHeight + 2) scene.classList.add('serre'); };
+    let cueNow = '';
+    function showCue(c) {
+      const [txt, strong = true, who = null] = [c || ''].flat(), on = !!txt && [...players.values()].some((p) => !p.local && !p.gone), key = on ? txt + strong : '';
+      cueBox.hidden = !on; cueBox.classList.toggle('strong', strong);
+      if (on) cueBox.replaceChildren(h('span.tel', '📱'), h('b', txt), who ? faces(who, 32) : '');
+      if (on && key !== cueNow) cueBox.animate([{ transform: 'scale(.7)' }, { transform: 'scale(1.08)' }, { transform: 'none' }], { duration: 380 });
+      cueNow = key;
+      fitCue(); requestAnimationFrame(fitCue);
+    }
 
     const newStats = () => ({ right: 0, time: 0, taps: 0, outs: 0, hits: 0, places: [], ranks: [], climb: 0, did: [] });
     const welcome = (p) => net.send({ type: 'welcome', id: p.id, name: p.name, color: p.color, emoji: p.emoji, help: !!p.help, photo: p.wantPhoto ? 1 : 0, room: session.room });
@@ -928,7 +945,7 @@ export default {
     const jokers = (n, good) => (good == null || n < 4 ? {} : Object.fromEntries(plays.filter((x) => x.id === 'joker').map((x) => [x.p.id, shuffle([...Array(n).keys()].filter((k) => k !== good)).slice(0, 2)])));
     /** Texte des téléphones qui ne jouent pas ce tour : { id: texte } pour tous sauf list. */
     const except = (list, text = 'Regarde l’écran') => Object.fromEntries([...players.values()].filter((p) => !list.includes(p)).map((p) => [p.id, text]));
-    function ask({ label, choices, ms, count = 1, cols = 2, fixed = false, good = null, only = null, out = only ? except(only) : undefined, labels, cut, draw }) {
+    function ask({ label, choices, ms, count = 1, cols = 2, fixed = false, good = null, only = null, out = only ? except(only) : undefined, labels, cut, cue, draw }) {
       ms = fixed ? calm(ms) : paced(ms);
       const due = () => (only || [...players.values()]).filter((p) => !p.gone); // ceux dont on attend la réponse
       return new Promise((res) => {
@@ -936,7 +953,8 @@ export default {
         settled = (p) => got.has(p);
         const info = answered(got, due);
         draw(info.el, timerBar(ms), localChoices(choices.map((c, i) => ({ ...c, s: c.s || c.t, k: c.k ?? i })).filter((c) => !cut?.['*']?.includes(c.k)), only));
-        padState({ phase: 'choose', q, label, out, count, cols, slow: slow(), labels, cut: cut || jokers(choices.length, good), choices: choices.map((c, i) => ({ k: c.k ?? i, t: c.t, c: c.c, f: c.f, s: c.s, p: c.p })) });
+        const wait = due(), some = only && wait.length < [...players.values()].filter((p) => !p.gone).length && wait.length <= 8;
+        padState({ cue: cue ?? [REPONDS, false, some ? wait : null], phase: 'choose', q, label, out, count, cols, slow: slow(), labels, cut: cut || jokers(choices.length, good), choices: choices.map((c, i) => ({ k: c.k ?? i, t: c.t, c: c.c, f: c.f, s: c.s, p: c.p })) });
         let over = false;
         const finish = () => { if (over) return; over = true; onPick = settled = recheck = null; res(got); };
         const check = recheck = () => { const l = due(); if (l.length && l.every((p) => got.has(p))) ctx.timeout(finish, 400); };
@@ -950,7 +968,7 @@ export default {
         ctx.timeout(finish, ms);
       });
     }
-    function askNumber({ label, unit, ms, labels, only = null, draw }) {
+    function askNumber({ label, unit, ms, labels, only = null, cue, draw }) {
       ms = paced(ms);
       const due = () => (only || [...players.values()]).filter((p) => !p.gone);
       return new Promise((res) => {
@@ -958,7 +976,7 @@ export default {
         settled = (p) => got.has(p);
         const info = answered(got, due);
         draw(info.el, timerBar(ms), localNumbers());
-        padState({ phase: 'number', q, label, unit, labels });
+        padState({ cue, phase: 'number', q, label, unit, labels });
         let over = false;
         const finish = () => { if (over) return; over = true; onNum = settled = recheck = null; res(got); };
         const check = recheck = () => { const l = due(); if (l.length && l.every((x) => got.has(x))) ctx.timeout(finish, 400); };
@@ -968,7 +986,8 @@ export default {
     }
     /** Estimations, de la plus proche à la plus lointaine : [joueur, valeur, points]. +3, +2, +1, et +2 si c'est pile ; à égale distance, mêmes points. */
     const closest = (got, answer) => withPlaces([...got].map(([p, n]) => ({ p, n, v: -Math.abs(n - answer) }))).map((e) => [e.p, e.n, Math.max(0, 4 - e.place) + (e.v ? 0 : 2)]);
-    const pause = (text, per) => padState({ phase: 'pause', text, per });
+    /** cue : consigne du grand écran quand le téléphone montre un secret (fete-regard.js). */
+    const pause = (text, per, cue) => padState({ cue, phase: 'pause', text, per });
     /** Points pour une bonne réponse : 500 + bonus de vitesse jusqu'à 500 (rythme tranquille : toujours 1000). */
     const speedPts = (t, ms) => slow() ? 1000 : 500 + Math.round(500 * Math.max(0, 1 - t / paced(ms)));
     const qText = (txt, size = 34) => h('div', { style: { fontSize: `clamp(22px,4.5vw,${size}px)`, fontWeight: 800, textAlign: 'center', maxWidth: '900px', lineHeight: 1.2 } }, txt);
@@ -1175,7 +1194,7 @@ export default {
         await ctx.wait(2500); return fin(() => null, () => '');
       }
       const ms = calm(limitOf(durMs(g) / 1000, DUREE[g.id]), 1.5);
-      padState({ phase: 'countdown' });
+      padState({ phase: 'countdown', cue: cueOf({ phase: 'jeu' }) });
       scene.replaceChildren(h('div', { style: { fontSize: '70px' } }, g.emoji), banner('📱 À vos téléphones !'));
       await ctx.countdown(); if (!ctx.alive) return [];
       const live = directScene({ icon: g.emoji, title: g.title, players: all.filter((p) => !p.local), ms, diff, mood: moodOf(FAMILIES.find(([, l]) => l.includes(g.id))?.[0]) });
@@ -1761,7 +1780,7 @@ export default {
       }
       return finScore(bank, (p, n) => `${n} 🪙`);
     }
-    const kit = { ctx, scene, players, padState, pause, banner, localPads, fin, finScore, calm, paced, slow, timerBar, tilesGrid, byChoice, found, nailed, ask, askNumber, except, rows, darker, qText, pickNew, closest, names, crowd: CROWD, friends: () => session.mood === 'friends',
+    const kit = { ctx, scene, players, padState, cue: showCue, pause, banner, localPads, fin, finScore, calm, paced, slow, timerBar, tilesGrid, byChoice, found, nailed, ask, askNumber, except, rows, darker, qText, pickNew, closest, names, crowd: CROWD, friends: () => session.mood === 'friends',
       teams: () => session.teams && players.size >= 4, tap: (f) => { onTap = f; }, live: (f) => { onLive = f; },
       note: (p, text, buzz) => { if (!p.local) net.send({ type: 'note', to: p.id, text, buzz }); } };
     Object.assign(RUN, epreuves(kit), capteurs(kit), jeux(kit), plateau(kit));

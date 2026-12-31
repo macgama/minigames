@@ -4,6 +4,7 @@
  * les suites communes (mêmes ordres, mêmes verres…) viennent de fete-capteurs-suites.js.
  * capteurs(k) : mêmes outils que epreuves(k), plus here, left, loop, until, field et phones ajoutés par fete-epreuves.js.
  */
+import { REGARDE } from './fete-regard.js';
 import '../styles/fete-capteurs.css';
 import { h } from '../core/dom.js';
 import { sfx } from '../core/sfx.js';
@@ -212,11 +213,11 @@ export function capteurs(k) {
       val = new Map(); const goal = seq[r], ball = h('div.fc-ball', { html: balle(r), style: { '--s': goal } }), frame = h('div.fc-frame.look', ball), title = h('div.big-msg', '👀 Retenez cette taille !'), head = h('p.faint', `🤏 Manche ${r + 1} sur ${seq.length}`), field = deco('mesure', frame);
       scene.replaceChildren(head, title, field); sfx.pop();
       await ctx.wait(Math.max(0, t0 + r * L + T.show - now())); if (!ctx.alive) return [];
-      frame.classList.add('hide'); title.textContent = '🤏 À vous, de mémoire !'; field.after(timerBar(T.play)); sfx.go();
+      frame.classList.add('hide'); title.textContent = '🤏 À vous, de mémoire !'; k.cue(REGARDE); field.after(timerBar(T.play)); sfx.go();
       await ctx.wait(Math.max(0, t0 + r * L + T.show + T.play + 250 - now())); if (!ctx.alive) return [];
       const gap = (p) => Math.abs(val.get(p) - goal), pts = (p) => Math.max(0, Math.round(100 - gap(p) * (p.help ? 3 : 4))), order = [...val.keys()].sort((a, b) => gap(a) - gap(b));
       order.forEach((p) => score.set(p, (score.get(p) || 0) + Math.min(100, pts(p))));
-      frame.classList.remove('hide'); title.textContent = !order.length ? 'Personne n’a répondu !' : say('{0} a le meilleur coup d’œil !', order[0].name); order.length ? sfx.ok() : sfx.bad();
+      k.cue(null); frame.classList.remove('hide'); title.textContent = !order.length ? 'Personne n’a répondu !' : say('{0} a le meilleur coup d’œil !', order[0].name); order.length ? sfx.ok() : sfx.bad();
       scene.lastChild.remove(); field.replaceChildren(frame, h('div.fc-sizes', order.slice(0, 8).map((p) => h('span.one', h('div.fc-frame', h('div.fc-ball', { html: balle(r), style: { '--s': val.get(p) } }), h('i.want', { style: { '--s': goal } })), avatar(p, list.length > 6 ? 32 : 42), h('b', { translate: 'no' }, `+${Math.min(100, pts(p))}`)))));
       await ctx.wait(Math.max(0, t0 + (r + 1) * L - now())); if (!ctx.alive) return [];
     }
