@@ -26,7 +26,7 @@ export default {
     if (!ctx.alive) return;
     const R = race ? makeRng(race.seed) : ctx.rng;
     const deck = pickFresh(ctx, R, 'bluff-pixel', POOL, ROUNDS);
-    let round = 0, score = 0, bet = 1, raf = 0, t0 = 0, answered = false, streak = 0, bestStreak = 0, lives = LIVES, flash = false, correct = 0;
+    let round = 0, score = 0, bet = 1, raf = 0, t0 = 0, answered = false, streak = 0, bestStreak = 0, lives = LIVES, flash = false, correct = 0, good = null;
     const src = document.createElement('canvas'); src.width = src.height = 128;
     const sg = src.getContext('2d', { willReadFrequently: true });
     const view = h('canvas', { width: 320, height: 320, style: { width: 'min(68vw, 40vh, 320px)', height: 'auto', aspectRatio: '1', borderRadius: '24px', imageRendering: 'pixelated', background: '#fff', boxShadow: '0 20px 60px rgba(0,0,0,.45), 0 0 0 6px rgba(255,255,255,.08)' } });
@@ -74,6 +74,7 @@ export default {
       const wrong = [...R.shuffle(same).slice(0, nSame), ...R.shuffle(other).slice(0, 3 - nSame)].map((p) => p[1]);
       const opts = R.shuffle([name, ...wrong]);
       choices.replaceChildren(...opts.map((o) => h('button.btn.btn-lg', { style: { whiteSpace: 'normal', fontSize: '16px', minHeight: '56px' }, onclick: (e) => answer(o === name, e.currentTarget, name) }, o)));
+      good = choices.children[opts.indexOf(name)];
       info.textContent = round === 0 ? 'Choisis ta mise, puis devine !' : `Image ${round + 1} : ça accélère…`;
       const dur = Math.max(4500, 9000 - round * 450);
       t0 = performance.now(); let last = -1;
@@ -101,7 +102,7 @@ export default {
         streak = 0; lives--; gain = -40 * bet; sfx.bad(); vibrate([40, 30, 40]); ctx.shake(6);
       }
       score = Math.max(0, score + gain);
-      [...choices.children].forEach((b) => { b.style.pointerEvents = 'none'; if (b.textContent === name) b.style.background = 'rgba(61,220,151,.45)'; else b.style.opacity = 0.45; });
+      [...choices.children].forEach((b) => { b.style.pointerEvents = 'none'; if (b === good) b.style.background = 'rgba(61,220,151,.45)'; else b.style.opacity = 0.45; });
       if (btn && !ok) { btn.style.background = 'rgba(255,92,122,.35)'; btn.classList.add('anim-shake'); }
       info.replaceChildren(h('span', { style: { color: ok ? 'var(--ok)' : 'var(--bad)', fontSize: '20px', fontWeight: 800 } }, `${gain >= 0 ? '+' : ''}${gain} pts`), timeout ? ' · Trop tard ! −1 ❤️' : ok ? (streak > 1 ? ` · série de ${streak} 🔥` : '') : ' · −1 ❤️');
       hud(); round++; ctx.timeout(next, 1300);

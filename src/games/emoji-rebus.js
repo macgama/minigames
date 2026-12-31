@@ -59,7 +59,7 @@ export default {
     const pick = (o) => {
       if (locked || !cur) return; locked = true; paintJoker();
       const sec = (performance.now() - t0) / 1000, ok = o === cur.ans;
-      cur.btns.forEach((b) => { b.style.pointerEvents = 'none'; if (b.textContent === cur.ans) b.style.background = 'var(--ok)'; else if (b.textContent === o) b.style.background = 'var(--bad)'; else b.style.opacity = 0.45; });
+      cur.btns.forEach((b, k) => { b.style.pointerEvents = 'none'; if (cur.opts[k] === cur.ans) b.style.background = 'var(--ok)'; else if (cur.opts[k] === o) b.style.background = 'var(--bad)'; else b.style.opacity = 0.45; });
       if (ok) {
         streak++; good++; if (sec < 3) fast++;
         const speed = Math.max(0, Math.round(((TIME - sec) / TIME) * 60)), mult = 1 + Math.min(streak, 5) * 0.1;
@@ -74,7 +74,7 @@ export default {
     };
     const fifty = () => {
       if (!jokers || locked || !cur) return; jokers--; usedJoker = true;
-      R.shuffle(cur.btns.filter((b) => b.textContent !== cur.ans)).slice(0, 2).forEach((b) => { b.disabled = true; b.style.opacity = 0.25; });
+      R.shuffle(cur.btns.filter((b, k) => cur.opts[k] !== cur.ans)).slice(0, 2).forEach((b) => { b.disabled = true; b.style.opacity = 0.25; });
       sfx.pop(); paintJoker();
     };
     ctx.interval(() => {

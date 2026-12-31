@@ -65,7 +65,7 @@ export default {
     const pick = (o) => {
       if (!cur || cur.locked) return; cur.locked = true;
       const sec = (performance.now() - t0) / 1000, ok = o === cur.name;
-      cur.btns.forEach((b) => { b.style.pointerEvents = 'none'; if (b.textContent === cur.name) b.style.background = 'var(--ok)'; else if (b.textContent === o) b.style.background = 'var(--bad)'; else b.style.opacity = 0.45; });
+      cur.btns.forEach((b, k) => { b.style.pointerEvents = 'none'; if (cur.opts[k] === cur.name) b.style.background = 'var(--ok)'; else if (cur.opts[k] === o) b.style.background = 'var(--bad)'; else b.style.opacity = 0.45; });
       cur.revealed = true; draw();
       if (ok) { good++; if (sec < 2) fast++; const p = Math.round(50 + 100 * Math.max(0, 1 - sec / TIME)) * (hard ? 1 : 1); score += p; msg.textContent = sec < 2 ? `⚡ +${p}` : `+${p}`; msg.style.color = 'var(--ok)'; sfx.ok(); vibrate(10); }
       else { lives--; msg.textContent = o ? `C’était : ${cur.name}` : `⏰ C’était : ${cur.name}`; msg.style.color = 'var(--bad)'; sfx.bad(); ctx.shake(5); vibrate([30, 30, 30]); }

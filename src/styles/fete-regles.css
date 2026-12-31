@@ -155,7 +155,7 @@
 .fete-exemple:not(.sans) .fete-how { grid-template-columns: 1fr; gap: clamp(8px, 1.6vh, 16px); }
 .fete-exemple:not(.sans) .fete-how .step { grid-template: auto / clamp(100px, 10.5vw, 168px) 1fr; align-items: center; gap: 14px; }
 .fete-exemple:not(.sans) .fete-how .pic { height: clamp(72px, 13.5vh, 128px); padding: 4px; border-width: 3px; border-radius: 18px; font-size: clamp(25px, min(4.6vh, 2.5vw), 42px); }
-.fete-exemple:not(.sans) .fete-how p { font-size: clamp(16px, 1.55vw, 24px); text-align: left; }
+.fete-exemple:not(.sans) .fete-how p { font-size: clamp(16px, min(1.55vw, 2.45vh), 24px); text-align: left; }
 .fete-exemple:not(.sans) .fete-how :is(.n, .mark) { width: 26px; height: 26px; font-size: 15px; top: -7px; }
 .fete-exemple:not(.sans) .fete-how .n { left: -7px; }
 .fete-exemple:not(.sans) .fete-how .mark { right: -7px; }
@@ -164,7 +164,7 @@
 .fete-exemple:not(.sans) .mots .pic { display: contents; }
 .fete-exemple:not(.sans) .mots .pic > :not(.n) { display: none; }
 .fete-exemple:not(.sans) .mots .n { position: static; width: 32px; height: 32px; font-size: 18px; }
-.fete-exemple:not(.sans) .mots p { font-size: clamp(15px, min(1.45vw, 2.4vh), 23px); text-wrap: pretty; }
+.fete-exemple:not(.sans) .mots p { font-size: clamp(15px, min(1.45vw, 2.2vh), 23px); text-wrap: pretty; }
 @media (max-width: 900px) {
   .fete-exemple { grid-template-columns: 1fr; max-width: 640px; }
   .fete-exemple:not(.sans) .fete-how .pic { height: 74px; font-size: 27px; }

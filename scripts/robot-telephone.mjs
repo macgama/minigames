@@ -11,7 +11,8 @@ export function robot({ kind, skill }) {
   Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 });
   if (ios) Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)' });
   if (touch) { const q = navigator.permissions.query.bind(navigator.permissions); navigator.permissions.query = (d) => (d.name === 'microphone' ? Promise.resolve({ state: 'denied' }) : q(d)); navigator.mediaDevices.getUserMedia = () => Promise.reject(new Error('refusé')); }
-  const $ = (s) => document.querySelector('.fete-pad ' + s), txt = () => $('.big-msg')?.textContent || '', now = () => performance.now(), miss = () => Math.random() > skill;
+  const $ = (s) => document.querySelector('.fete-pad ' + s), txt = () => { const s = $('.big-msg')?.textContent || ''; return window.__fr?.(s) || s; }, // __fr : le texte français d'origine, quand on filme dans une autre langue
+    now = () => performance.now(), miss = () => Math.random() > skill;
   let pose = { x: 0, y: 0.7, z: 0.71 }, shake = [0, 0, 0], spin = 0;
   const point = (type, x, y, id = 1) => { const z = $('.fc-zone'); if (!z) return; const r = z.getBoundingClientRect(); z.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id, clientX: r.left + x, clientY: r.top + y })); };
   const size = () => { const z = $('.fc-zone'); return z ? [z.clientWidth, z.clientHeight] : [0, 0]; };

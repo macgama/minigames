@@ -25,6 +25,7 @@ export const RETOUCHES = {
     ['const field = guessField(em);', F('const field = guessField(em); window.__num = n;')],
     ['let holder = alive[rnd(0, alive.length - 1)];', F('let holder = alive[0];')], // la bombe commence chez Léa
   ],
+  'bluff-pixel': [['choices.replaceChildren(...opts.map(', F('window.__opts = opts; choices.replaceChildren(...opts.map(')]],
   'fete-jeux': [
     ['secret = pickN([0, 1, 2, 3, 4, 5], 4)', F('secret = [0, 2, 1, 5]')], // premier essai de Léa : une bien placée, deux mal placées
     ["subject = pickNew('fete:dessin', DESSINS, 1)[0]", F("subject = 'Un chat'")],
@@ -40,6 +41,8 @@ export const RETOUCHES = {
   ],
   'tap-royale': [
     ['setHead(T.name, T.tag);', F('setHead(T.name, T.tag); window.__e2 = (c) => eval(c);')],
+    ['const [word, col] = R.pick(COLORS);', F('const [word, col] = R.pick(COLORS); window.__word = word;')],
+    ['grid(2, R.shuffle(COLORS).map(([n, c]) =>', F('grid(2, R.shuffle(COLORS).map(([n, c], i) => (window.__order = i ? [...window.__order, n] : [n]) &&')],
     ['if (!opts.includes(n)) opts[0] = n;', F('if (!opts.includes(n)) opts[0] = n; window.__n = n;')],
     ['const want = inverse ? opp : icon;', F('const want = inverse ? opp : icon; window.__want = want;')],
     ['let step = 0, input = false;', F('let step = 0, input = false; window.__seq = seq;')],
