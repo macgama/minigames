@@ -39,6 +39,8 @@ Le routage se fait par `#/…` : aucune règle de réécriture serveur n’est n
 
 `node scripts/test-fuites-styles.mjs` : les styles du Mode Fête restent chargés quand on le quitte ; ce robot enchaîne toutes les fiches et tous les jeux et signale chaque règle de `fete*.css` qui les touche. Un décor s’écrit `.nom:where(.fete-field) …`, jamais `.nom …` seul.
 
+`node scripts/test-exemples-fete.mjs` : l’écran des règles de chaque jeu montre son film d’exemple. Un jeu nouveau ou dont l’affichage change doit être filmé à nouveau : voir [docs/EXEMPLES.md](docs/EXEMPLES.md).
+
 ## Version anglaise
 
 Le site est aussi en anglais britannique (bouton FR / EN, `?lang=en`, ou langue du navigateur). Les jeux restent écrits en français et sont traduits à l’affichage par `src/core/i18n.js` avec le dictionnaire `src/i18n/en.js`. `npm run i18n` liste les textes sans traduction. Voir [docs/TRADUCTION.md](docs/TRADUCTION.md).

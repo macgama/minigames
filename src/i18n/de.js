@@ -17840,4 +17840,6 @@ export default {
   "Regarde ton téléphone : tes dés sont dessus !": "Schau auf dein Handy: Dort sind deine Würfel!",
   "Regarde ton téléphone : tes dés et ta réponse y sont !": "Schau auf dein Handy: Dort sind deine Würfel und deine Antwort!",
   "Remplis la barre sur ton téléphone, écoute la musique ici": "Fülle den Balken auf deinem Handy, hör hier auf die Musik",
+  "🎬 Exemple": "🎬 Beispiel",
+  "Exemple de partie": "Beispiel einer Runde",
 };

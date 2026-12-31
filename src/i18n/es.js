@@ -17864,4 +17864,6 @@ export default {
   "Regarde ton téléphone : tes dés sont dessus !": "¡Mira tu teléfono: ahí están tus dados!",
   "Regarde ton téléphone : tes dés et ta réponse y sont !": "¡Mira tu teléfono: ahí están tus dados y tu respuesta!",
   "Remplis la barre sur ton téléphone, écoute la musique ici": "Llena la barra en tu teléfono, escucha la música aquí",
+  "🎬 Exemple": "🎬 Ejemplo",
+  "Exemple de partie": "Ejemplo de partida",
 };

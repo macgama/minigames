@@ -95,6 +95,7 @@ import { EPREUVES_CAPTEURS, capteurs } from './fete-capteurs.js';
 import { reactionLayer, reactionBar } from './fete-reactions.js';
 import { mineScene, beamMeter, BEAMS } from './fete-mine.js';
 import { drawnRules } from './fete-regles.js';
+import { withExample } from './fete-exemples.js';
 import { essaiCard } from './essais.js';
 import { cueOf, REPONDS } from './fete-regard.js';
 import '../styles/fete-regard.css';
@@ -742,7 +743,7 @@ export default {
       // le joueur 1 a perdu son téléphone : le suivant prend le relais
       onGone = () => { if (b?.gone) { b = boss(); showBoss(); pad(b?.id); } };
       scene.replaceChildren(h('p.faint', head), final ? h('div.fete-final', '🔥 MANCHE FINALE · points doublés') : '', h('div.fete-title.anim-pop', h('span.ic', G.icon), banner(G.name), drawn?.tag ? h('span.chip', drawn.tag) : ''),
-        drawn ? drawn.el : h('div.panel.fete-rules', h('div', G.how)),
+        withExample(G.id, drawn ? drawn.el : h('div.panel.fete-rules', h('div', G.how))),
         G.jeu ? h('p.muted.fete-same', '📱 Même partie pour tous, chacun sur son téléphone. La course est en direct ici !') : '', bonusFor ? played : '', hint, launch);
       sfx.go(); pad(b?.id); if (bonusFor) phones.forEach(sendHand);
       music('rules'); speak([G.name, ...(drawn ? drawn.lines : [G.how])]);

@@ -18,7 +18,7 @@ function serviceWorker() {
       const files = [];
       const walk = (d) => readdirSync(d).forEach((f) => { const p = join(d, f); statSync(p).isDirectory() ? walk(p) : files.push(relative(outDir, p).split('\\').join('/')); });
       walk(outDir);
-      const precache = files.filter((f) => !/(\.htaccess|sw\.js|og\.png)$/.test(f)).map((f) => (f === 'index.html' ? './' : f));
+      const precache = files.filter((f) => !/(\.htaccess|sw\.js|og\.png|\.mp4)$/.test(f)).map((f) => (f === 'index.html' ? './' : f));
       const version = createHash('sha1').update(precache.join()).update(String(Date.now())).digest('hex').slice(0, 10);
       writeFileSync(join(outDir, 'sw.js'), `// Généré au build — ne pas éditer.
 const CACHE = 'manigames-${version}';
