@@ -31,7 +31,7 @@ export const EPREUVES_CAPTEURS = [
   { id: 'fantome', icon: '👻', name: 'Chasse aux fantômes', how: 'Ton téléphone est une lampe de poche : vise le grand écran, trouve les fantômes et garde-les dans ta lumière pour les attraper.', phone: true, motion: true },
   { id: 'ordres', icon: '🫡', name: 'Les ordres du téléphone', how: 'Secoue, penche, retourne, tape : obéis à chaque ordre avant la fin du temps. Et quand il dit de ne plus bouger, ne bouge plus !', phone: true, motion: true },
   { id: 'bebe', icon: '👶', name: 'Endors le bébé', how: 'Berce ton téléphone de gauche à droite, lentement et régulièrement. Trop vite ou trop fort, le bébé se réveille. Le premier endormi gagne.', phone: true, motion: true },
-  { id: 'escargot', icon: '🐌', name: 'La course d’escargots', how: 'Fais avancer l’escargot avec ton doigt, le moins loin possible, sans jamais t’arrêter. S’il s’arrête, il s’endort et tu sors !', phone: true },
+  { id: 'escargot', icon: '🐌', name: 'La course d’escargots', how: 'Le plus lent gagne ! Garde le doigt sur l’escargot et glisse-le vers le haut sans jamais t’arrêter. Si ton doigt s’arrête ou se lève, l’escargot s’endort et tu es éliminé.', phone: true },
 ];
 
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
@@ -285,13 +285,16 @@ export function capteurs(k) {
 
   // 🐌 La course d'escargots : à l'arrivée du temps, le moins avancé de ceux qui rampent encore gagne
   async function escargot() {
-    const MS = calm(33000, 1), list = await start('🐌 À vos marques… lentement !', 'Pose le doigt sur l’escargot et avance le moins possible, sans t’arrêter.', { game: 'escargot', ms: MS }); if (!ctx.alive || !list) return list ? [] : none();
+    const MS = calm(33000, 1), list = await start('🐌 À vos marques… lentement !', 'Regarde ton téléphone et pose le doigt sur l’escargot.', { game: 'escargot', ms: MS }); if (!ctx.alive || !list) return list ? [] : none();
     const pos = new Map(list.map((p) => [p, 0])), out = new Map(), t0 = now(), n = list.length, LH = clamp(Math.round(420 / (n > 8 ? Math.ceil(n / 2) : n)), 48, 82);
-    const row = new Map(list.map((p) => { const s = h('span.snail', svg('escargot'), avatar(p, Math.round(LH * 0.5))); return [p, { s, el: h('div.path', s) }]; })), msg = h('p.fc-msg', 'Le moins avancé gagne, mais s’arrêter fait sortir !');
-    scene.replaceChildren(banner('🐌 Lentement, mais sans s’arrêter'), timerBar(MS), deco('jardin', h('div.paths', { class: n > 8 ? 'two' : '', style: { '--lh': `${LH}px` } }, [...row.values()].map((r) => r.el))), msg);
+    const row = new Map(list.map((p) => { const s = h('span.snail', svg('escargot'), avatar(p, Math.round(LH * 0.5)), h('i.crown', '👑')); return [p, { s, el: h('div.path', s) }]; })), msg = h('p.fc-msg', '👑 Le moins avancé est en tête. Doigt arrêté ou levé : éliminé !');
+    scene.replaceChildren(banner('🐌 Le plus lent gagne, mais sans jamais s’arrêter !'), timerBar(MS), deco('jardin', h('div.paths', { class: n > 8 ? 'two' : '', style: { '--lh': `${LH}px` } }, [...row.values()].map((r) => r.el))), msg);
+    // couronne : le moins avancé de ceux qui rampent encore, pour que le but se voie
+    const lead = () => { const on = list.filter((p) => !out.has(p) && pos.get(p) > 0), min = Math.min(...on.map((p) => pos.get(p))); row.forEach((r, p) => r.s.classList.toggle('lead', on.includes(p) && pos.get(p) === min)); };
     k.live((p, m) => {
       const r = row.get(p), x = Number(m.x); if (!r || out.has(p) || !Number.isFinite(x)) return; pos.set(p, clamp(x, pos.get(p), 100)); r.s.style.setProperty('--x', (pos.get(p) / 100).toFixed(3)); r.s.classList.toggle('worry', !!m.w);
       if (m.o) { out.set(p, now() - t0); p.st.outs++; r.el.classList.add('off'); r.s.append(h('i.zz', '💤')); msg.replaceChildren(...mix('Sorti de la course : {0}', faces([p], 34, true))); sfx.bad(); }
+      lead();
     });
     if (!await play(list, MS, (p) => out.has(p))) return []; await ctx.wait(1000); if (!ctx.alive) return [];
     const moved = (p) => pos.get(p) > 0;
