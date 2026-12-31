@@ -197,25 +197,30 @@ export function capteursPad({ wrap, m, me, push, stop, loop, offs, alive }) {
   // 🗿 Danse ou statue : le téléphone sent si on danse et si on se fige
   async function statue() {
     const seq = danses(m.seed, m.slow), title = big('💃 DANSE !'), bar = h('i'), pic = h('div.fc-dancer', '💃'), sub = hint('');
-    let v = 0, n = -1, sum = 0, secs = 0, bad = 0, moved = false, now = 0, done = false;
-    wrap.replaceChildren(title, pic, h('div.fc-meter', bar), sub);
+    let v = 0, n = -1, sum = 0, secs = 0, bad = 0, moved = false, now = 0, done = false, weak = false, rang = 0;
+    const meter = h('div.fc-meter', bar); wrap.replaceChildren(title, pic, meter, sub);
     const ok = await motion(); if (!alive()) return;
     let sense;
     if (ok) { let k = 0; tilt((a) => { k += (a.shake - k) * Math.min(1, a.dt * 8); }); sense = () => k; }
     else { const r = rub(), box = zone('fc-kitchen', r.on); pic.replaceWith(box); box.append(pic); sense = (dt) => r.get(dt) / 180; }
     loop((t, dt) => {
       now = sense(dt); const e = age(), i = seq.findIndex((s) => e >= s.at && e < s.end); if (i < 0) { if (e > seq[seq.length - 1].end) end('🗿', `Score : ${v}`, { v, l: 0 }); return; }
-      const s = seq[i]; if (i !== n) { n = i; sum = secs = bad = 0; moved = done = false; }
+      const s = seq[i]; if (i !== n) { n = i; sum = secs = bad = 0; moved = done = weak = false; }
       if (e < s.stop) {
-        sum += Math.min(6, now) * dt; secs += dt; const need = Math.min(1, sum / ((s.stop - s.at) / 1000) / (2 / ease));
-        title.textContent = '💃 DANSE !'; pic.textContent = e % 700 < 350 ? '💃' : '🕺'; bar.style.width = `${need * 100}%`; sub.textContent = ok ? 'Danse avec le téléphone en main jusqu’à remplir la barre.' : 'Frotte l’écran en rythme jusqu’à remplir la barre.';
-        push({ v, l: Math.round(clamp(now, 0, 9)) }); s.ok = need >= 1; return;
+        const goal = 2 / ease; sum += Math.min(6, now) * dt; secs += dt; const need = Math.min(1, sum / ((s.stop - s.at) / 1000) / goal), full = need >= 1;
+        // à ce rythme la barre ne sera pas pleine : on prévient tant qu'il est encore temps
+        weak = !full && secs > 1 && sum < goal * secs * (weak ? 1.1 : 1);
+        if (weak && t - rang > 2200) { rang = t; sfx.bad(); vibrate([90, 60, 90]); }
+        meter.classList.toggle('weak', weak); title.textContent = weak ? '⚠️ DANSE PLUS FORT !' : '💃 DANSE !'; pic.textContent = e % 700 < 350 ? '💃' : '🕺'; bar.style.width = `${need * 100}%`; sub.textContent = full ? '✅ Barre pleine ! Prépare-toi à te figer.' : weak ? 'Si la barre n’est pas pleine à la fin de la musique : 0 point.' : ok ? 'Danse avec le téléphone en main jusqu’à remplir la barre.' : 'Frotte l’écran en rythme jusqu’à remplir la barre.';
+        push({ v, l: Math.round(clamp(now, 0, 9)), w: weak ? 1 : 0 }); s.ok = full; return;
       }
       if (e - s.stop < 60 && !s.told) { s.told = true; vibrate(80); }
-      title.textContent = moved ? '😱 Tu as bougé !' : '🗿 STATUE !'; pic.textContent = moved ? '😱' : '🗿'; sub.textContent = s.ok ? (moved ? '+1' : 'Plus un geste !') : '😴 Pas assez dansé…';
+      meter.classList.toggle('weak', !s.ok);
+      if (!s.ok) { title.textContent = '😴 Pas assez dansé…'; pic.textContent = '😴'; sub.textContent = '0 point pour cette manche.'; push({ v, l: 0, w: 1 }); return; }
+      title.textContent = moved ? '😱 Tu as bougé !' : '🗿 STATUE !'; pic.textContent = moved ? '😱' : '🗿'; sub.textContent = moved ? '+1' : 'Plus un geste !';
       if (e - s.stop > 800 * ease && now > (ok ? 1.9 : 0.6) * ease) { bad += dt; if (bad > 0.12 && !moved) { moved = true; sfx.bad(); vibrate(200); } } else bad = 0;
       push({ v, l: 0, b: moved ? 1 : 0 });
-      if (!done && e > s.end - 250) { done = true; const g = (s.ok ? 1 : 0) + (s.ok && !moved ? 2 : 0); v += g; sub.textContent = `+${g}`; if (g > 1) sfx.ok(); push({ v, l: 0, b: moved ? 1 : 0 }, true); }
+      if (!done && e > s.end - 250) { done = true; const g = moved ? 1 : 3; v += g; sub.textContent = `+${g}`; if (g > 1) sfx.ok(); push({ v, l: 0, b: moved ? 1 : 0 }, true); }
     });
   }
 
