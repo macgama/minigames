@@ -4,6 +4,7 @@
  * Règle commune : tout le monde joue à chaque manche, et l'écran montre toujours où on en est.
  * Un secret (mot, rôle, dés) ne s'affiche que sur le téléphone concerné : ask({ out }), ask({ labels }) ou pause(texte, per).
  */
+import { cueOf } from './fete-regard.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
 import { ROUGE, BLEU, VERT, JAUNE, SUR_JAUNE, INKS } from '../data/encres.js';
@@ -188,7 +189,8 @@ export function jeux(k) {
       const group = left(groups[r]), others = left(here()).filter((p) => !groups[r].includes(p)); if (!group.length || !others.length) continue;
       const w = list[r], name = (x) => x.w || x, knows = hide ? others : group, seek = hide ? group : others;
       const opts = shuffle([w, ...pickN(words.filter((x) => name(x) !== name(w)), 5)]), good = opts.indexOf(w), choices = tint(opts.map(name));
-      const got = await ask({ label: hide ? `${icon} Qui es-tu ?` : `${icon} Quel est le mot ?`, choices, ms: 45000, fixed: true, only: seek, out: Object.fromEntries(knows.map((p) => [p.id, secret(w)])),
+      const cue = say(hide ? 'Regardez tous votre téléphone : {0} pour répondre, les autres pour le secret' : 'Regardez tous votre téléphone : {0} pour le mot secret, les autres pour répondre', names(group));
+      const got = await ask({ cue, label: hide ? `${icon} Qui es-tu ?` : `${icon} Quel est le mot ?`, choices, ms: 45000, fixed: true, only: seek, out: Object.fromEntries(knows.map((p) => [p.id, secret(w)])),
         draw: (info, bar, loc) => scene.replaceChildren(head(`${icon} Manche ${r + 1} sur ${G}`), banner(say(title, names(group))), stageScene(look, group), muted(tip), tilesGrid(choices), bar, info, loc) });
       if (!ctx.alive) return [];
       const right = [...got].filter(([, a]) => a.k === good).sort((a, b) => a[1].t - b[1].t);
@@ -212,7 +214,7 @@ export function jeux(k) {
     for (let r = 0; r < R; r++) {
       const list = left(start), liar = left(liars.slice(r % liars.length))[0] || list[0]; if (list.length < 3) break;
       const [truth, lie] = qs[r];
-      const got = await askNumber({ label: truth, labels: { [liar.id]: lie }, only: list, ms: 22000, draw: (info, bar) => scene.replaceChildren(head(`🤥 Manche ${r + 1} sur ${R}`), banner('Répondez en secret sur votre téléphone'), lineup(list, () => '?'), muted('Un intrus parmi vous a reçu une autre question… sans le savoir !'), bar, info) });
+      const got = await askNumber({ cue: 'Regarde ton téléphone : ta question est dessus !', label: truth, labels: { [liar.id]: lie }, only: list, ms: 22000, draw: (info, bar) => scene.replaceChildren(head(`🤥 Manche ${r + 1} sur ${R}`), banner('Répondez en secret sur votre téléphone'), lineup(list, () => '?'), muted('Un intrus parmi vous a reçu une autre question… sans le savoir !'), bar, info) });
       if (!ctx.alive) return [];
       const seen = () => lineup(list, (p) => (got.has(p) ? String(got.get(p)) : '–'));
       const tiles = playerTiles(list), cut = Object.fromEntries(list.map((p, i) => [p.id, [i]]));
@@ -235,7 +237,7 @@ export function jeux(k) {
     const gallery = (extra = () => '', frame = () => '#ffc928') => h('div.fd-gallery', { style: { '--n': cols, '--h': `${lines > 2 ? 12 : lines > 1 ? 21 : 38}vh` } }, start.map((p, i) => h('div.one', { style: { '--pc': frame(p) } }, pics.get(p).c, h('span', { translate: 'no' }, extra(p, i) || String(i + 1)))));
     const wall = (...a) => museum(gallery(...a));
     scene.replaceChildren(banner('🎨 Dessinez :'), h('div.big-msg', subject), muted('Sur votre téléphone. Les dessins apparaissent ici, sans nom !'));
-    padState({ phase: 'pause', text: `🎨 Dessine : ${subject}` }); await ctx.wait(calm(2600)); if (!ctx.alive) return [];
+    padState({ phase: 'pause', text: `🎨 Dessine : ${subject}`, cue: cueOf({ phase: 'mini', game: 'dessin' }) }); await ctx.wait(calm(2600)); if (!ctx.alive) return [];
     padState({ phase: 'mini', game: 'dessin', r: Math.random().toString(36).slice(2, 8), t: subject, ms });
     k.live((p, m) => {
       const d = pics.get(p); if (!d) return; const { g } = d;
@@ -266,19 +268,20 @@ export function jeux(k) {
     const role = (p) => (wolves.includes(p) ? '🐺 loup-garou' : p === seer ? '🔮 voyante' : '🧑‍🌾 villageois');
     const alive = () => start.filter((p) => !dead.includes(p) && !p.gone), pack = () => alive().filter((p) => wolves.includes(p));
     const village = (night) => villageScene(start, { night, off: (p) => dead.includes(p) || p.gone, role: (p) => (dead.includes(p) ? role(p) : '') });
-    pause('🧑‍🌾 Tu es villageois : démasque les loups !', { [seer.id]: '🔮 Tu es la voyante : chaque nuit, tu découvres un joueur', ...Object.fromEntries(wolves.map((w) => [w.id, nW > 1 ? `🐺 Tu es un loup, avec ${wolves.filter((x) => x !== w).map((x) => x.name).join(', ')}` : '🐺 Tu es le loup ! Ne te fais pas démasquer'])) });
+    pause('🧑‍🌾 Tu es villageois : démasque les loups !', { [seer.id]: '🔮 Tu es la voyante : chaque nuit, tu découvres un joueur', ...Object.fromEntries(wolves.map((w) => [w.id, nW > 1 ? `🐺 Tu es un loup, avec ${wolves.filter((x) => x !== w).map((x) => x.name).join(', ')}` : '🐺 Tu es le loup ! Ne te fais pas démasquer'])) }, 'Regarde ton téléphone : ton rôle secret est dessus !');
     scene.replaceChildren(banner('Regarde ton rôle en secret'), village(true), muted(`🐺 Loups cachés dans le village : ${nW}`));
     await ctx.wait(calm(7000)); if (!ctx.alive) return [];
     const kill = (p) => { dead.push(p); p.st.outs++; sfx.bad(); vibrate(200); };
     const over = () => !pack().length || pack().length * 2 >= alive().length;
     for (let day = 1; day <= 7 && !over(); day++) {
       const list = alive(), choices = playerTiles(list), W = pack();
-      const night = await ask({ label: '😴 Qui soupçonnes-tu ?', labels: { ...Object.fromEntries(W.map((w) => [w.id, '🐺 Qui veux-tu dévorer ?'])), [seer.id]: '🔮 Qui veux-tu démasquer ?' }, cut: Object.fromEntries(W.map((w) => [w.id, W.map((x) => list.indexOf(x))])), choices, ms: 20000, fixed: true, only: list, out: except(list, '👻 Tu es un fantôme. Chut…'),
+      const night = await ask({ cue: 'Regarde ton téléphone : ta question de la nuit est dessus !', label: '😴 Qui soupçonnes-tu ?', labels: { ...Object.fromEntries(W.map((w) => [w.id, '🐺 Qui veux-tu dévorer ?'])), [seer.id]: '🔮 Qui veux-tu démasquer ?' }, cut: Object.fromEntries(W.map((w) => [w.id, W.map((x) => list.indexOf(x))])), choices, ms: 20000, fixed: true, only: list, out: except(list, '👻 Tu es un fantôme. Chut…'),
         draw: (info, bar) => scene.replaceChildren(head(`🌙 Nuit ${day}`), banner('Le village s’endort…'), village(true), muted('Tout le monde répond sur son téléphone, en silence.'), bar, info) });
       if (!ctx.alive) return [];
       const eaten = topVote(new Map([...night].filter(([p]) => W.includes(p)))), look = night.get(seer), fears = topVote(new Map([...night].filter(([p]) => !W.includes(p) && p !== seer)));
       const target = list[eaten ?? list.findIndex((p) => !W.includes(p))], known = look && list[look.k];
-      pause('☀️ Le jour se lève', known ? { [seer.id]: `🔮 ${known.name} : ${wolves.includes(known) ? '🐺 C’est un loup !' : '😇 Pas un loup'}` } : undefined);
+      pause('☀️ Le jour se lève', known ? { [seer.id]: `🔮 ${known.name} : ${wolves.includes(known) ? '🐺 C’est un loup !' : '😇 Pas un loup'}` } : undefined,
+        dead.includes(seer) ? null : 'Regardez tous votre téléphone : la voyante y découvre un rôle'); // même si elle n'a rien demandé, pour ne pas la trahir
       kill(target);
       scene.replaceChildren(head(`☀️ Jour ${day}`), banner(say('Cette nuit, les loups ont dévoré {0}…', target.name)), village(false), fears == null ? '' : muted(say('🤔 Le village soupçonne surtout {0}.', list[fears].name)));
       await ctx.wait(calm(5000)); if (!ctx.alive) return [];
@@ -353,13 +356,13 @@ export function jeux(k) {
       const list = left(start); if (!list.length) break;
       const D = list.length <= 4 ? 5 : list.length <= 8 ? 4 : 3, dice = new Map(list.map((p) => [p, Array.from({ length: D }, () => rnd(1, 6)).sort()])), f = rnd(1, 6);
       const total = [...dice.values()].flat().filter((x) => x === f).length, all = D * list.length, stop = new Map(), hand = (p) => dice.get(p).map((x) => DE[x]).join(' ');
-      pause('🎲', Object.fromEntries(list.map((p) => [p.id, `🎲 Tes dés : ${hand(p)}`])));
+      pause('🎲', Object.fromEntries(list.map((p) => [p.id, `🎲 Tes dés : ${hand(p)}`])), 'Regarde ton téléphone : tes dés sont dessus !');
       scene.replaceChildren(head(`🎲 Manche ${r + 1} sur ${R}`), banner(`${all} dés sont cachés`), tavern(list), muted('Regarde tes dés sur ton téléphone. Tu peux dire ce que tu as… ou mentir !'));
       await ctx.wait(calm(4500)); if (!ctx.alive) return [];
       let c = Math.max(1, Math.floor(all / 6) - 1);
       for (; c <= total + 3 && stop.size < list.length; c++) {
         const inn = list.filter((p) => !stop.has(p) && !p.gone); if (!inn.length) break;
-        const got = await ask({ label: '🎲', labels: Object.fromEntries(inn.map((p) => [p.id, `${hand(p)} · Au moins ${c} × ${DE[f]} ?`])), choices: [{ t: 'J’y crois', s: '👍', c: VERT }, { t: 'Menteur !', s: '🤥', c: ROUGE }], cols: 1, ms: 9000, only: inn, out: except(inn, '🤥 Tu as dit « Menteur ! »'),
+        const got = await ask({ cue: 'Regarde ton téléphone : tes dés et ta réponse y sont !', label: '🎲', labels: Object.fromEntries(inn.map((p) => [p.id, `${hand(p)} · Au moins ${c} × ${DE[f]} ?`])), choices: [{ t: 'J’y crois', s: '👍', c: VERT }, { t: 'Menteur !', s: '🤥', c: ROUGE }], cols: 1, ms: 9000, only: inn, out: except(inn, '🤥 Tu as dit « Menteur ! »'),
           draw: (info, bar) => scene.replaceChildren(head(`🎲 Manche ${r + 1} sur ${R} · ${all} dés cachés`), banner('Au moins autant sur toute la table ?'), tavern(list, { claim: [c, f], tag: (p) => (stop.has(p) ? `🤥 ${stop.get(p)}` : '') }), bar, info) });
         if (!ctx.alive) return [];
         got.forEach((a, p) => { if (a.k === 1) stop.set(p, c); });

@@ -7,6 +7,7 @@
  *   k.ask({ only })      question posée seulement à certains joueurs ; k.except(liste, texte) : ce que lisent les autres
  * Équité : tout le monde a la même corde, le même cube, les mêmes taupes ; le hasard ne favorise personne.
  */
+import { cueOf } from './fete-regard.js';
 import { LATE } from '../core/tap-clock.js';
 import { h } from '../core/dom.js';
 import { sfx, vibrate } from '../core/sfx.js';
@@ -191,7 +192,7 @@ export function epreuves(k) {
     st.forEach((s, p) => { add(s, s.tower[0], '#8b90ad'); s.box.append(s.mover); s.mover.style.bottom = `${2.2 * BH}px`; });
     scene.replaceChildren(banner('🏗️ La tour'), h('div.fete-towers', start.map((p) => st.get(p).el)), localPads());
     await ready('🏗️ Tape pour lâcher ton bloc !'); if (!ctx.alive) return [];
-    scene.firstChild.after(timerBar(ms));
+    scene.children[1].after(timerBar(ms)); // le premier enfant est la consigne « Regarde ton téléphone »
     const begin = now(); st.forEach((s) => { s.t0 = begin; });
     // même vitesse pour tous au même étage ; un côté sur deux
     const at = (s, t) => { const n = s.tower.length, period = Math.max(1300, 2700 - 90 * n) * (slow() ? 1.7 : 1); return 50 + (n % 2 ? -1 : 1) * 44 * Math.cos(((t - s.t0) / period) * 2 * Math.PI); };
@@ -386,7 +387,7 @@ export function epreuves(k) {
   async function phones(m) {
     const list = here().filter((p) => !p.local);
     if (!list.length) { scene.replaceChildren(banner('📱'), h('p.muted', 'Cette épreuve se joue sur les téléphones : aucun téléphone n’est connecté, on passe.')); await ctx.wait(2500); return null; }
-    padState({ phase: 'countdown' }); await ctx.countdown(); if (!ctx.alive) return null;
+    padState({ phase: 'countdown', cue: cueOf({ phase: 'mini', game: m.game }) }); await ctx.countdown(); if (!ctx.alive) return null;
     padState({ phase: 'mini', r: nameless(), slow: slow(), at: Date.now(), ...m }); return list;
   }
 
@@ -535,7 +536,7 @@ export function epreuves(k) {
     for (let r = 0; r < ROUNDS; r++) {
       const p = order[r], good = start.indexOf(p), head = h('p.faint', `🌀 Manche ${r + 1} sur ${ROUNDS}`), pic = await deforme(p, kinds[r % kinds.length]); if (!ctx.alive) return [];
       let stop = () => {};
-      const got = await ask({ label: '🌀 Qui se cache là ?', choices, good, ms, draw: (inf, bar, loc) => { const t0 = now(), T = paced(ms) * 0.9; stop = loop((t) => pic.draw(Math.max(0, 1 - (t - t0) / T), t - t0)); scene.replaceChildren(head, pic.el, start.length > 8 ? '' : tiles(), bar, inf, loc); } }); // à plus de 8, les prénoms sont sur les téléphones
+      const got = await ask({ cue: start.length > 8 ? ['Regarde ici, puis choisis un prénom sur ton téléphone', false] : undefined, label: '🌀 Qui se cache là ?', choices, good, ms, draw: (inf, bar, loc) => { const t0 = now(), T = paced(ms) * 0.9; stop = loop((t) => pic.draw(Math.max(0, 1 - (t - t0) / T), t - t0)); scene.replaceChildren(head, pic.el, start.length > 8 ? '' : tiles(), bar, inf, loc); } }); // à plus de 8, les prénoms sont sur les téléphones
       stop(); if (!ctx.alive) return [];
       const right = [...got].filter(([, a]) => a.k === good).sort((x, y) => x[1].t - y[1].t), pts = (i) => (i === 0 && !slow() ? 3 : 2);
       right.forEach(([q, a], i) => { score.set(q, (score.get(q) || 0) + pts(i)); nailed(q, a.t); });

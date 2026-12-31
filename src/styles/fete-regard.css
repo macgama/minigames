@@ -1,0 +1,12 @@
+/* Mode Fête : consigne « Regarde ton téléphone » en haut du grand écran (fete-regard.js) */
+.fete-regard { display: flex; align-items: center; justify-content: center; gap: 10px; max-width: min(94%, 1100px); padding: 5px 20px; border-radius: 999px; border: 2px solid rgba(255, 255, 255, 0.35); background: rgba(20, 23, 46, 0.82); color: #fff; font-size: clamp(16px, 2.7vh, 24px); line-height: 1.2; text-align: center; }
+.fete-regard[hidden] { display: none; }
+.fete-regard.strong { padding-block: 7px; border-color: #14172e; background: #ffe600; color: #14172e; font-size: clamp(17px, 3vh, 34px); box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35); }
+.fete-regard .tel { flex: none; font-size: 1.25em; }
+.fete-regard.strong .tel { animation: fete-regard 1.6s ease-in-out infinite; }
+/* Scène trop haute pour l'écran : moins d'espace entre les éléments (classe posée par mode-fete.js) */
+.fete.serre { gap: clamp(4px, 0.8vh, 8px); padding-block: 6px; }
+.fete.serre > .fete-regard { padding-block: 2px; }
+@keyframes fete-regard { 0%, 60%, 100% { transform: none; } 70%, 90% { transform: rotate(-14deg); } 80% { transform: rotate(14deg); } }
+@media (max-width: 600px) { .fete-regard { border-radius: 18px; padding-inline: 14px; } }
+@media (prefers-reduced-motion: reduce) { .fete-regard.strong .tel { animation: none; } }
